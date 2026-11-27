@@ -263,6 +263,16 @@ export function sameTeam(a, b) {
 const sameFixture = (r, m) => r.home && r.away && m.home && m.away && Math.abs((r.ts || 0) - (m.ts || 0)) < 60 * 60e3
   && sameTeam(r.home.name, m.home.name) && sameTeam(r.away.name, m.away.name);
 
+// Keeps one copy of each game: same two teams, kick-off within 1 hour.
+export function dedupeFixtures(list) {
+  const kept = [];
+  for (const m of list) {
+    const dup = kept.some((k) => sameFixture(k, m));
+    if (!dup) kept.push(m);
+  }
+  return kept;
+}
+
 export function annotate(matches, liveList, resultList, now = Date.now()) {
   const L = new Map((liveList || []).map((x) => [Number(x.id), x]));
   const R = new Map((resultList || []).map((x) => [Number(x.id), x]));

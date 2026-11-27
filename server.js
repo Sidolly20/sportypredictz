@@ -11,7 +11,7 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 
 import { API_BASE, EMBEDDED_API, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
-import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, esc } from "./logic.js";
+import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, esc, dedupeFixtures } from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
 import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
@@ -113,7 +113,7 @@ function makeCtx(req, board, live) {
 // Live matches, with our pick attached when the match is on the board.
 function liveItems(matches, liveList) {
   const byId = new Map(matches.map((m) => [m.id, m]));
-  return (liveList || []).map((l) => byId.get(l.id) || annotate([l], [l], [])[0]);
+  return dedupeFixtures((liveList || []).map((l) => byId.get(l.id) || annotate([l], [l], [])[0]));
 }
 
 // Games that kicked off over 100 minutes ago but still have no final score in the live or results lists:

@@ -3,7 +3,7 @@
 // It is never put into any page.
 
 import { demoWindow, demoLive, demoResults, demoStandings } from "./demo.js";
-import { normMatch, num, todayKey, addDays, topPick, judge } from "./logic.js";
+import { normMatch, num, todayKey, addDays, topPick, judge, dedupeFixtures } from "./logic.js";
 import { fetchRecord, summarise } from "./pickLog.js";
 import { saveMatches, saveResults, loadMatchesBetween, loadMatch, loadFinished, saveSnapshot, STORE_ON, storeStatus, saveWeekend, loadWeekend } from "./store.js";
 
@@ -154,7 +154,7 @@ export async function getBoard() {
     if (p) await Promise.race([p, new Promise((r) => setTimeout(r, BOARD_WAIT_MS))]);
   }
   const cutoff = Date.now() - KEEP_STARTED_MS;
-  return { matches: board.matches.filter((m) => m.ts >= cutoff), updatedAt: board.updatedAt, error: board.error, loading: !!board.loading };
+  return { matches: dedupeFixtures(board.matches.filter((m) => m.ts >= cutoff)), updatedAt: board.updatedAt, error: board.error, loading: !!board.loading };
 }
 
 export const boardInfo = () => ({ matches: board.matches.length, loading: !!board.loading, pagesLoaded: board.pages, updatedAt: board.updatedAt ? new Date(board.updatedAt).toISOString() : null, error: board.error });
