@@ -6,7 +6,7 @@ import {
 , kickLabel} from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT } from "./content.js";
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
-import { resolveAcca } from "./accas.js";
+import { resolveAcca, historyAcca } from "./accas.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
 const GC_CODE = /^[a-z0-9-]{2,40}$/i.test(process.env.GOATCOUNTER_CODE || "") ? process.env.GOATCOUNTER_CODE : "";
@@ -425,6 +425,26 @@ const legWhen = (m) => {
 };
 const accaNote = (acca) => acca.manual ? `<p class="acca-note">Hand-picked by our team.</p>`
   : acca.tier ? `<p class="acca-note">Built from the best games available today, so confidence is lower than on a normal day.</p>` : "";
+
+// Track record under an accumulator page: the last 3 days' slips as small cards, every leg marked, the whole slip marked won or lost.
+function accaHistoryHtml(cat) {
+  const days = historyAcca(cat, 3);
+  const won = days.filter((d) => d.acca && d.acca.result === "won").length, lost = days.filter((d) => d.acca && d.acca.result === "lost").length;
+  const label = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  const card = ({ day, acca }) => {
+    if (!acca) return `<article class="ah-card ah-none"><header><b>${esc(label(day))}</b><span class="ah-res">No slip saved</span></header><p class="ah-empty">Nothing was published for this day.</p></article>`;
+    const res = acca.result || "open";
+    const tag = res === "won" ? "WON" : res === "lost" ? "LOST" : "Pending";
+    const legs = acca.legs.map((l) => {
+      const st = pickState(l.m, l.k), cls = st === "won" ? "won" : st === "lost" ? "lost" : "open", mark = st === "won" ? "✓" : st === "lost" ? "✗" : "–";
+      const r = resOf(l.m), score = r.state !== "pre" && r.h !== null && r.h !== undefined ? `${r.h}–${r.a}` : "–";
+      return `<li class="ah-leg ${cls}"><span class="ah-mk" aria-label="${cls === "won" ? "Won" : cls === "lost" ? "Lost" : "Not settled"}">${mark}</span><span class="ah-tm"><b>${esc(l.m.home.name)} v ${esc(l.m.away.name)}</b><small>${esc(l.label)} · ${Number(l.odd).toFixed(2)}</small></span><span class="ah-sc">${esc(score)}</span></li>`;
+    }).join("");
+    return `<article class="ah-card ah-${res}"><header><b>${esc(label(day))}</b><span class="ah-res">${tag}</span></header><p class="ah-meta">${plural(acca.legs.length, "leg")} · total odds <b>${acca.total.toFixed(2)}</b></p><ul>${legs}</ul></article>`;
+  };
+  const summary = won + lost ? `${won} won, ${lost} lost${days.some((d) => d.acca && !d.acca.result) ? ", the rest still to settle" : ""}.` : "Slips appear here as each day finishes.";
+  return `<section class="ah" aria-label="${esc(cat.name)} last 3 days"><div class="ah-head"><h2>${esc(cat.name)}: last 3 days</h2><p>${esc(summary)} Wins and losses both stay on the page.</p></div><div class="ah-grid">${days.map(card).join("")}</div></section>`;
+}
 const accaHtml = (name, acca, href = "") => acca
   ? `<section class="acca"><div class="acca-head"><h2>${href ? `<a href="${href}">${esc(name)}</a>` : esc(name)}</h2><span class="acca-total">${plural(acca.legs.length, "leg")} · Total odds <b>${acca.total.toFixed(2)}</b>${acca.result ? ` <span class="pst ${acca.result}">${acca.result === "won" ? "Won" : "Lost"}</span>` : ""}</span></div>
       ${accaNote(acca)}
@@ -893,7 +913,7 @@ export function categoryPage(ctx, { cat, matches }) {
   } else if (cat.kind === "acca") {
     const acca = resolveAcca(cat, upcoming);
     count = acca ? 1 : 0;
-    list = accaHtml(cat.name, acca);
+    list = accaHtml(cat.name, acca) + accaHistoryHtml(cat);
   } else {
     const items = rankPicks(cat.slug, matches).slice(0, 40);
     count = items.length;

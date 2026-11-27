@@ -32,7 +32,7 @@ export async function loadAccas() {
   if (!ON) return;
   try {
     const t = todayKey();
-    const rows = await sb(`${TABLE}?day=in.(${t},${addDays(t, 1)},${addDays(t, 2)})&select=*`);
+    const rows = await sb(`${TABLE}?day=in.(${addDays(t, -3)},${addDays(t, -2)},${addDays(t, -1)},${t},${addDays(t, 1)},${addDays(t, 2)})&select=*`);
     for (const r of rows || []) state.set(`${r.day}|${r.slug}`, { day: r.day, slug: r.slug, mode: r.mode, frozen: !!r.frozen, tier: r.tier || 0, legs: r.legs || [] });
     accaStatus.loaded = (rows || []).length;
     accaStatus.lastError = null;
@@ -62,8 +62,14 @@ const slimMatch = (m) => ({ id: m.id, ts: m.ts, kickoff: m.kickoff || null, home
 const slimLeg = (l) => ({ id: l.m.id, k: l.k, label: l.label, pct: l.pct, odd: l.odd, calc: !!l.calc, type: l.type || "pick", snap: slimMatch(l.m) });
 
 // A stored leg back into a leg with the live match attached. Prices refresh while the match has not started.
-function hydrate(leg) {
-  const m = latest.get(Number(leg.id)) || scoreFn(leg.snap);
+function hydrate(leg, rec) {
+  let m = latest.get(Number(leg.id)) || scoreFn(leg.snap);
+  // Remember the final score the first time it is seen, so a finished slip keeps its result after the feed forgets the match.
+  if (m.res && m.res.state === "ft" && m.res.h !== null && m.res.h !== undefined && m.res.a !== null && m.res.a !== undefined) {
+    if (!leg.fin || leg.fin.h !== m.res.h || leg.fin.a !== m.res.a) { leg.fin = { h: m.res.h, a: m.res.a }; if (rec) rec.finChanged = true; }
+  } else if (leg.fin && (!m.res || m.res.state !== "ft")) {
+    m = { ...m, res: { ...(m.res || {}), state: "ft", h: leg.fin.h, a: leg.fin.a, label: "FT" } };
+  }
   let { pct, odd, label, calc } = leg;
   if (!m.res || m.res.state === "pre") {
     const d = Object.values(marketsOf(m)).flat().find((x) => x.k === leg.k);
@@ -73,8 +79,10 @@ function hydrate(leg) {
 }
 
 function pack(rec) {
-  const legs = rec.legs.map(hydrate).sort((a, b) => a.m.ts - b.m.ts);
+  const legs = rec.legs.map((l) => hydrate(l, rec)).sort((a, b) => a.m.ts - b.m.ts);
   if (!legs.length) return null;
+  // Only records that are really stored get saved (a preview of a later day is not).
+  if (rec.finChanged) { rec.finChanged = false; if (state.get(keyOf(rec.slug, rec.day)) === rec) persist(rec); }
   const total = legs.reduce((p, l) => p * Number(l.odd), 1);
   const states = legs.map((l) => pickState(l.m, l.k));
   const settled = legs.every((l) => l.m.res && l.m.res.state === "ft");
@@ -113,6 +121,17 @@ export function resolveAcca(cat, upcoming, day = todayKey()) {
 }
 
 export const recordFor = (slug, day = todayKey()) => state.get(keyOf(slug, day)) || null;
+
+// The last few days' slips for one bet size, newest first, for the track record under the slip on its page.
+// A day with no stored slip comes back with acca = null.
+export function historyAcca(cat, n = 3) {
+  const out = [];
+  for (let i = 1; i <= n; i++) {
+    const day = addDays(todayKey(), -i), rec = state.get(keyOf(cat.slug, day));
+    out.push({ day, acca: rec ? pack(rec) : null });
+  }
+  return out;
+}
 
 // A later day (tomorrow, the day after): the hand-made slip if there is one, otherwise what the automatic builder would make
 // from that day's games. Nothing is saved until a game is added by hand. On the day itself resolveAcca takes over.
