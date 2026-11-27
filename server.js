@@ -18,7 +18,7 @@ import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, tgSnapshot, xMorningText, xResultsText, xIntent } from "./telegram.js";
-import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, potdPage, noticePage } from "./adminUi.js";
+import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -379,6 +379,7 @@ app.get("/admin", async (req, res) => {
       tg: { enabled: tgEnabled, chat: tgStatus.chat, storage: tgStatus.storage, lastError: tgStatus.lastError, morningDay: st.morningDay, resultsDay: st.resultsDay } }), slips);
   } catch (e) { console.error("Admin error:", e.message); res.status(500).send("Admin page error"); }
 });
+app.get("/admin/ui.js", (req, res) => res.set("Cache-Control", "no-cache").type("application/javascript").send(ADMIN_JS));
 app.get("/admin/slips/:slug", async (req, res) => {
   try {
     const d = await adminGate(req, res); if (!d) return;
@@ -422,6 +423,7 @@ const adminAction = (fn) => [adminForm, async (req, res) => {
     const days = potdDays().map((x) => x.key), day = days.includes(req.body.day) ? req.body.day : days[0];
     const d = await adminData();
     const ok = fn(cat, d, req.body, day);
+    if (req.get("X-Requested-With") === "fetch") return res.set("Cache-Control", "no-store").json({ ok: ok !== false });
     const base = `/admin/slips/${encodeURIComponent(cat.slug)}`, dq = `day=${encodeURIComponent(day)}`;
     const back = ADMIN_CATS.some(([k]) => k === req.body.cat) ? `${base}?${dq}&cat=${encodeURIComponent(req.body.cat)}&r=${encodeURIComponent("Slip updated.")}` : `${base}?${dq}&r=${encodeURIComponent("Slip updated.")}`;
     res.redirect(303, ok === false ? `${base}?${dq}&r=${encodeURIComponent("That change could not be made.")}` : back);

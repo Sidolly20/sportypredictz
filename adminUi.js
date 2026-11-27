@@ -67,11 +67,103 @@ label.f{display:block;font-weight:600;margin:0 0 14px}label.f small{display:bloc
 .np a{font-weight:700;text-decoration:underline;color:inherit}
 .np i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:20px;opacity:.7}
 .np-info{background:#1a2744;color:#eeeae0}.np-info a{color:#d8b467}.np-promo{background:linear-gradient(90deg,#b8933f,#e9c46a);color:#1a1300}.np-warning{background:#3a1d1b;color:#ffd9d4}
+
+.savechip{position:fixed;right:18px;bottom:18px;padding:9px 16px;border-radius:99px;background:#0b1220;color:#fff;font-weight:600;box-shadow:0 6px 20px rgba(15,23,42,.25);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:50}
+.savechip.show{opacity:1;transform:none}.savechip.ok{background:#15803d}.savechip.bad{background:#b91c1c}
 @media(max-width:700px){.day{grid-template-columns:1fr}}
 
 `;
 
-const doc = (title, inner) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · GoalDossier Admin</title><style>${CSS}</style></head><body>${inner}</body></html>`;
+
+export const ADMIN_JS = [
+"(function () {",
+"  var queue = [], busy = false, token = 0;",
+"  var chip = document.createElement('div');",
+"  chip.className = 'savechip'; chip.setAttribute('role', 'status'); document.body.appendChild(chip);",
+"  var hideTimer = null;",
+"  function say(text, cls) { chip.textContent = text; chip.className = 'savechip show ' + (cls || ''); clearTimeout(hideTimer); if (cls === 'ok') hideTimer = setTimeout(function () { chip.className = 'savechip'; }, 2200); }",
+"  function pending() { return queue.length + (busy ? 1 : 0); }",
+"  function swap(doc) {",
+"    ['live-tabs', 'live-days', 'live-kpi', 'live-slip', 'live-list'].forEach(function (id) {",
+"      var a = document.getElementById(id), b = doc.getElementById(id);",
+"      if (a && b) a.innerHTML = b.innerHTML;",
+"    });",
+"  }",
+"  function refresh() {",
+"    var mine = ++token;",
+"    return fetch(location.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })",
+"      .then(function (r) { return r.text(); })",
+"      .then(function (html) {",
+"        if (mine !== token || queue.length || busy) return;",
+"        swap(new DOMParser().parseFromString(html, 'text/html'));",
+"      }).catch(function () { /* the next click refreshes again */ });",
+"  }",
+"  function pump() {",
+"    if (busy) return;",
+"    busy = true;",
+"    var failed = 0;",
+"    (function next() {",
+"      var job = queue.shift();",
+"      if (!job) { busy = false; refresh().then(function () { say(failed ? 'Some changes could not be saved' : 'All changes saved', failed ? 'bad' : 'ok'); }); return; }",
+"      say('Saving ' + (pending()) + '...', '');",
+"      fetch(job.url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'fetch' }, body: job.body })",
+"        .then(function (r) { return r.json(); })",
+"        .then(function (j) { if (!j.ok) failed++; })",
+"        .catch(function () { failed++; })",
+"        .then(next);",
+"    })();",
+"  }",
+"  function recalc() {",
+"    var rows = document.querySelectorAll('#live-slip tbody tr[data-odd]'), n = 0, total = 1, chance = 1;",
+"    Array.prototype.forEach.call(rows, function (r) {",
+"      if (r.style.display === 'none') return;",
+"      n++; total *= Number(r.getAttribute('data-odd')) || 1;",
+"      chance *= (Number(r.getAttribute('data-pct')) / 100) || 1;",
+"    });",
+"    var set = function (k, v) { var el = document.querySelector('#live-kpi [data-k=\"' + k + '\"]'); if (el) el.textContent = v; };",
+"    set('total', n ? total.toFixed(2) : '\u2013'); set('legs', String(n)); set('chance', n ? Math.round(chance * 100) + '%' : '\u2013');",
+"    var tab = document.querySelector('#live-tabs .tab.on small'); if (tab) tab.textContent = n ? total.toFixed(2) : 'none';",
+"  }",
+"  function toBody(form) {",
+"    var parts = [];",
+"    Array.prototype.forEach.call(form.elements, function (el) { if (el.name) parts.push(encodeURIComponent(el.name) + '=' + encodeURIComponent(el.value)); });",
+"    return parts.join('&');",
+"  }",
+"  function optimistic(form) {",
+"    var action = form.getAttribute('action');",
+"    var tr = form.closest('tr');",
+"    if (action === '/admin/remove' && tr) { tr.style.display = 'none'; }",
+"    if (action === '/admin/add' && tr) {",
+"      var cell = form.parentNode; cell.innerHTML = '<span class=\"badge b-ok\">In slip</span>';",
+"      var body = document.querySelector('#live-slip tbody');",
+"      if (!body) {",
+"        var empty = document.querySelector('#live-slip .empty');",
+"        if (empty) { empty.outerHTML = '<div class=\"scroll\"><table><thead><tr><th>Match</th><th>Pick</th><th class=\"n\">Odds</th><th class=\"n\">Model</th><th></th></tr></thead><tbody></tbody></table></div>'; body = document.querySelector('#live-slip tbody'); }",
+"      }",
+"      if (body) Array.prototype.forEach.call(body.querySelectorAll('tr[data-mid=\"' + tr.getAttribute('data-mid') + '\"]'), function (old) { old.style.display = 'none'; });",
+"      if (body) {",
+"        var t = tr.children, row = document.createElement('tr');",
+"        row.innerHTML = '<td class=\"mt\">' + t[1].innerHTML + '</td><td>' + t[2].innerHTML + '</td><td class=\"n\">' + t[3].innerHTML + '</td><td class=\"n\">' + t[4].innerHTML + '</td><td class=\"n\"><span class=\"badge b-grey\">Saving</span></td>';",
+"        row.setAttribute('data-mid', tr.getAttribute('data-mid')); row.setAttribute('data-odd', tr.getAttribute('data-odd')); row.setAttribute('data-pct', tr.getAttribute('data-pct'));",
+"        body.appendChild(row);",
+"      }",
+"    }",
+"    if (action === '/admin/reset') { say('Resetting...', ''); }",
+"    recalc();",
+"  }",
+"  document.addEventListener('submit', function (e) {",
+"    var form = e.target;",
+"    if (!form.matches || !form.matches('form[data-ajax]')) return;",
+"    e.preventDefault();",
+"    queue.push({ url: form.getAttribute('action'), body: toBody(form) });",
+"    optimistic(form);",
+"    pump();",
+"  });",
+"  window.addEventListener('beforeunload', function (e) { if (pending()) { e.preventDefault(); e.returnValue = ''; } });",
+"})();"
+].join("\n");
+
+const doc = (title, inner) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · GoalDossier Admin</title><style>${CSS}</style></head><body>${inner}<script src="/admin/ui.js" defer></script></body></html>`;
 
 export function shell({ title, active, body, flash, slips = [] }) {
   const link = (href, label, key, extra = "") => `<a href="${href}" class="${active === key ? "on" : ""}">${label}${extra}</a>`;
@@ -119,22 +211,22 @@ export function slipPage({ cat, slips, acca, manual, target, markets, selected, 
   const chance = legs.length ? Math.round(legs.reduce((p, l) => p * (Number(l.pct) / 100 || 1), 1) * 100) : null;
   const tabs = slips.map((s) => `<a class="tab ${s.slug === cat.slug ? "on" : ""}" href="/admin/slips/${esc(s.slug)}?day=${esc(day)}">${esc(s.name)}<small>${s.legs ? odds(s.total) : "none"}</small></a>`).join("");
   const dayTabs = days.map((x) => `<a href="/admin/slips/${esc(cat.slug)}?day=${esc(x.key)}" class="${x.key === day ? "on" : ""}"><small>${esc(x.label)}</small><b>${esc(x.nice)}</b><span class="badge ${x.manual ? "b-blue" : "b-grey"}">${x.manual ? "Hand-picked" : "Automatic"}</span> <span>${x.games} games</span></a>`).join("");
-  const kpi = (l, v) => `<div class="card kpi"><small>${l}</small><b>${v}</b></div>`;
-  const legRows = legs.map((l) => `<tr><td class="mt"><b>${esc(l.home)} v ${esc(l.away)}</b><small>${esc(l.league)} · ${esc(l.when)}${l.score ? ` · ${esc(l.score)}` : ""}</small></td><td>${esc(l.label)}</td><td class="n">${odds(l.odd)}</td><td class="n">${Number.isFinite(l.pct) ? Math.round(l.pct) + "%" : "–"}</td>
-    <td class="n"><form class="inl" method="post" action="/admin/remove">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><input type="hidden" name="mid" value="${esc(l.id)}"><button class="btn dng sm" type="submit">Remove</button></form></td></tr>`).join("");
+  const kpi = (l, v, key) => `<div class="card kpi"><small>${l}</small><b${key ? ` data-k="${key}"` : ""}>${v}</b></div>`;
+  const legRows = legs.map((l) => `<tr data-mid="${esc(l.id)}" data-odd="${Number(l.odd)}" data-pct="${Number.isFinite(l.pct) ? l.pct : ""}"><td class="mt"><b>${esc(l.home)} v ${esc(l.away)}</b><small>${esc(l.league)} · ${esc(l.when)}${l.score ? ` · ${esc(l.score)}` : ""}</small></td><td>${esc(l.label)}</td><td class="n">${odds(l.odd)}</td><td class="n">${Number.isFinite(l.pct) ? Math.round(l.pct) + "%" : "–"}</td>
+    <td class="n"><form class="inl" data-ajax method="post" action="/admin/remove">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><input type="hidden" name="mid" value="${esc(l.id)}"><button class="btn dng sm" type="submit">Remove</button></form></td></tr>`).join("");
   const pills = markets.map((m) => `<a class="pill ${m.k === selected ? "on" : ""}" href="/admin/slips/${esc(cat.slug)}?day=${esc(day)}&cat=${encodeURIComponent(m.k)}">${esc(m.label)}<small>${m.count}</small></a>`).join("");
-  const rows = list.map((g) => `<tr><td class="n" style="text-align:left">${esc(g.when)}</td><td class="mt"><b>${esc(g.home)} v ${esc(g.away)}</b><small>${esc(g.league)}</small></td><td>${esc(g.pick)}</td><td class="n">${odds(g.odd)}</td><td class="n">${Number.isFinite(g.pct) ? Math.round(g.pct) + "%" : "–"}</td>
-    <td class="n">${g.inSlip ? `<span class="badge b-ok">In slip</span>` : `<form class="inl" method="post" action="/admin/add">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><input type="hidden" name="cat" value="${esc(selected)}"><input type="hidden" name="choice" value="${esc(g.choice)}"><button class="btn gold sm" type="submit">Add</button></form>`}</td></tr>`).join("");
+  const rows = list.map((g) => `<tr data-mid="${esc(String(g.choice).split("|")[0])}" data-odd="${Number(g.odd)}" data-pct="${Number.isFinite(g.pct) ? g.pct : ""}"><td class="n" style="text-align:left">${esc(g.when)}</td><td class="mt"><b>${esc(g.home)} v ${esc(g.away)}</b><small>${esc(g.league)}</small></td><td>${esc(g.pick)}</td><td class="n">${odds(g.odd)}</td><td class="n">${Number.isFinite(g.pct) ? Math.round(g.pct) + "%" : "–"}</td>
+    <td class="n">${g.inSlip ? `<span class="badge b-ok">In slip</span>` : `<form class="inl" data-ajax method="post" action="/admin/add">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><input type="hidden" name="cat" value="${esc(selected)}"><input type="hidden" name="choice" value="${esc(g.choice)}"><button class="btn gold sm" type="submit">Add</button></form>`}</td></tr>`).join("");
   const longNote = !manual && legs.length > (cat.acca && cat.acca.legs ? cat.acca.legs + 1 : 4) ? `<p class="note">The automatic slip has ${legs.length} legs at low odds each. Hand-pick a shorter one for a tidier post.</p>` : "";
   return { title: cat.name, active: cat.slug, flash, body: `<div class="top"><div><h1>${esc(cat.name)}</h1><p class="sub">Pick a day, then a market, and add the games you want. A hand-picked slip goes live by itself on its own day, so you can set today, tomorrow and the day after in one go. A day you leave alone stays automatic.</p></div><div>${modeBadge(manual)}</div></div>
-    <div class="tabs">${tabs}</div>
-    <div class="day">${dayTabs}</div>
-    <div class="grid g4" style="margin-bottom:18px">${kpi("Total odds", legs.length ? odds(acca.total) : "–")}${kpi("Target", `≈ ${odds(target)}`)}${kpi("Legs", legs.length)}${kpi("Combined model chance", chance === null ? "–" : chance + "%")}</div>
+    <div class="tabs" id="live-tabs">${tabs}</div>
+    <div class="day" id="live-days">${dayTabs}</div>
+    <div class="grid g4" id="live-kpi" style="margin-bottom:18px">${kpi("Total odds", legs.length ? odds(acca.total) : "–", "total")}${kpi("Target", `≈ ${odds(target)}`)}${kpi("Legs", legs.length, "legs")}${kpi("Combined model chance", chance === null ? "–" : chance + "%", "chance")}</div>
     ${longNote}
-    <div class="card" style="margin-bottom:18px"><div class="card-h"><h2>Slip for ${esc(cur.label.toLowerCase())}${cur.nice ? `, ${esc(cur.nice)}` : ""}</h2>${manual ? `<form class="inl" method="post" action="/admin/reset">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><button class="btn sm" type="submit">Go back to automatic</button></form>` : ""}</div>
-      ${legs.length ? `<div class="scroll"><table><thead><tr><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model</th><th></th></tr></thead><tbody>${legRows}</tbody></table></div>` : `<div class="empty">No slip yet. Not enough games with prices.</div>`}</div>
-    <div class="card"><div class="card-h"><h2>Add games</h2></div><div class="pills" style="margin-bottom:14px">${pills}</div>
-      ${selected ? (list.length ? `<p class="sub" style="margin:0 0 8px">${list.length} games for this market, strongest first, for ${esc(cur.label.toLowerCase())} only.</p><div class="scroll"><table><thead><tr><th>Kick-off</th><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">No games with prices for this market right now.</div>`) : `<div class="empty">Choose a market above to see the games.</div>`}</div>` };
+    <div id="live-slip"><div class="card" style="margin-bottom:18px"><div class="card-h"><h2>Slip for ${esc(cur.label.toLowerCase())}${cur.nice ? `, ${esc(cur.nice)}` : ""}</h2>${manual ? `<form class="inl" data-ajax method="post" action="/admin/reset">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><button class="btn sm" type="submit">Go back to automatic</button></form>` : ""}</div>
+      ${legs.length ? `<div class="scroll"><table><thead><tr><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model</th><th></th></tr></thead><tbody>${legRows}</tbody></table></div>` : `<div class="empty">No slip yet. Not enough games with prices.</div>`}</div></div>
+    <div id="live-list"><div class="card"><div class="card-h"><h2>Add games</h2></div><div class="pills" style="margin-bottom:14px">${pills}</div>
+      ${selected ? (list.length ? `<p class="sub" style="margin:0 0 8px">${list.length} games for this market, strongest first, for ${esc(cur.label.toLowerCase())} only.</p><div class="scroll"><table><thead><tr><th>Kick-off</th><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">No games with prices for this market right now.</div>`) : `<div class="empty">Choose a market above to see the games.</div>`}</div></div>` };
 }
 
 // ---------- Telegram and X ----------
