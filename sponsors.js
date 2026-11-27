@@ -2,7 +2,7 @@
 //
 // HOW IT WORKS
 // - Each placement on the site is a "slot". If a sponsor is booked for a slot, the sponsor shows there,
-//   clearly labelled "Sponsored". If nobody is booked, a slim "Partner with SportyPredictz" card shows instead,
+//   clearly labelled "Sponsored". If nobody is booked, a slim "Partner with GoalDossier" card shows instead,
 //   so brands who visit can see where they would appear and get in touch.
 // - Sponsor links are written with rel="sponsored nofollow noopener". That is what Google asks for on paid links.
 //

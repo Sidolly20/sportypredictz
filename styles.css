@@ -1,4 +1,4 @@
-/* SportyPredictz */
+/* GoalDossier */
 :root {
   --ink: #0a1020; --ink2: #0e1628; --panel: #121c32; --panel2: #1a2744;
   --line: rgba(238,234,224,0.09); --line2: rgba(238,234,224,0.18);
@@ -6,7 +6,7 @@
   --good: #58c79a; --bad: #e8685f; --draw: #4a5878;
   --text: #eeeae0; --mute: #98a2b8; --r: 12px;
   --serif: 'Newsreader', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
-  --display: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --body: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -1934,3 +1934,8 @@ h3 { font-family: var(--display); }
 .leg .legt .w-top { font-size: .72rem; text-align: center; }
 .leg[data-state="pre"] .legr { display: none; }
 .lgb-fx[data-state="wait"] .pst { display: none; }
+
+/* GoalDossier brand: football badge mark and display headings */
+.logo-mark { width: 28px; height: 28px; border: 0; border-radius: 8px; position: relative; flex: none;
+  background: url("/assets/goaldossier-mark.svg") center / contain no-repeat; box-shadow: 0 6px 16px -8px rgba(216, 180, 103, .65); }
+.logo-mark::after { content: none; }

@@ -1,7 +1,7 @@
 {
   "name": "sportypredictz",
   "version": "4.7.0",
-  "description": "SportyPredictz - football predictions, odds and live scores",
+  "description": "GoalDossier - football predictions, odds and live scores",
   "type": "module",
   "main": "server.js",
   "scripts": {

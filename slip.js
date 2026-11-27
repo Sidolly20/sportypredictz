@@ -127,7 +127,7 @@ function slipText(s) {
   const t = MODE_TEXT[s.mode].title;
   const dayName = DAY[s.day];
   const lines = s.legs.map((l, i) => `${i + 1}. ${l.match.h} v ${l.match.a}: ${l.pick} @ ${fmt(l.odd)}`);
-  return [`SportyPredictz AI slip`, `${s.target} odds · ${dayName} · ${t}`, ...lines, `Total odds: ${fmt(s.total)}`, `Information only. Not a guarantee. 18+ · Bet responsibly.`].join("\n");
+  return [`GoalDossier AI slip`, `${s.target} odds · ${dayName} · ${t}`, ...lines, `Total odds: ${fmt(s.total)}`, `Information only. Not a guarantee. 18+ · Bet responsibly.`].join("\n");
 }
 
 function popupHtml(s) {

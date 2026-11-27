@@ -1,4 +1,4 @@
-NEXT FIX - one zip (SportyPredictz repo, root folder)
+NEXT FIX - one zip (GoalDossier repo, root folder)
 
 Replace these files in the root of the repo, then commit:
   logic.js     - Under 3.5 market and picker; date labels for cards

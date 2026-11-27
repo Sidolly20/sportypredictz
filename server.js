@@ -1,4 +1,4 @@
-// server.js - SportyPredictz
+// server.js - GoalDossier
 // A real multi-page website: every page is built on the server, so phones and Google see full content at once.
 // It talks to your odds-api using a key kept in an environment variable. Browsers never see the key.
 
@@ -210,6 +210,33 @@ app.get("/predictions/:slug", route(({ req, ctx, board }) => {
   return page;
 }, { needsBoard: true }));
 
+// African football hub: one page that links to every African league the feed currently covers.
+// A league with no match data is not listed, so no thin pages are published. Add a league name here when its data arrives.
+const AFRICA_HUB = /nigeria|caf |botola|tunisia|ghana|kenya|south africa|psl/i;
+const AFRICA_BLURB = {
+  nigeria: "The Nigeria Premier Football League is the top domestic league in Nigeria. Its fixtures, table and predictions appear here as our data feed provides them.",
+  caf: "The CAF Champions League is Africa's top club competition. Its matches appear here as our data feed provides them.",
+  botola: "The Botola Pro is the top tier of Moroccan football. Its fixtures and predictions appear here as our data feed provides them.",
+  tunisia: "The Tunisian Ligue Professionnelle is the top tier of Tunisian football. Its fixtures and predictions appear here as our data feed provides them.",
+  ghana: "The Ghana Premier League is the top tier of Ghanaian football.",
+  kenya: "The Kenyan Premier League is the top tier of Kenyan football.",
+  "south africa": "The South African Premiership is the top tier of South African football.",
+};
+function africaBlurb(name) {
+  const n = String(name || "").toLowerCase();
+  const key = Object.keys(AFRICA_BLURB).find((k) => n.includes(k));
+  return key ? AFRICA_BLURB[key] : "Fixtures and predictions for this league appear here as our data feed provides them.";
+}
+app.get("/african-football-predictions", route(({ ctx }) => {
+  const leagues = [...seenLeagues.values()]
+    .filter((l) => AFRICA_HUB.test(`${l.name || ""} `))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const sections = leagues.map((l) => `<h2>${esc(l.name)}</h2><p>${esc(africaBlurb(l.name))}</p><p><a href="${leaguePath(l)}">Open the ${esc(l.name)} page</a> for fixtures, the table and predictions.</p>`).join("");
+  const empty = "<p>We are adding African league coverage as our data feed supports it. Check back soon.</p>";
+  const body = `<article class="prose page"><h1>African football predictions</h1><p>This page brings together the African leagues and competitions we cover. Predictions are estimates built from market odds and a model, not guarantees, and the leagues listed depend on the data our feed provides. Use the odds explainers on this site to read the numbers, and bet only where it is legal for you.</p>${sections || empty}<p>New to odds? Read our guides on <a href="/decimal-odds-explained">decimal odds</a>, <a href="/accumulator-odds-explained">accumulator odds</a>, and <a href="/bookmaker-margin-explained">bookmaker margin</a>.</p><p><b>18+ only.</b> Information only. We do not take bets.</p></article>`;
+  return { title: "African Football Predictions: Nigeria, CAF and North Africa | GoalDossier", desc: "Football predictions and fixtures for the African leagues and competitions we cover, including the Nigeria Premier Football League and the CAF Champions League.", path: "/african-football-predictions", body, ld: [] };
+}, { maxAge: 900 }));
+
 app.get("/leagues", route(({ ctx, board }) => {
   const counts = new Map();
   for (const m of board.matches) counts.set(m.league.id, (counts.get(m.league.id) || 0) + 1);
@@ -322,7 +349,7 @@ async function adminData() {
 }
 function sendAdmin(req, res, ctx, body, title = "Admin") {
   res.status(200).set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" }).type("html")
-    .send(V.layout(ctx, { title: `${title} | SportyPredictz`, desc: "Admin", path: "/admin", body, noindex: true }));
+    .send(V.layout(ctx, { title: `${title} | GoalDossier`, desc: "Admin", path: "/admin", body, noindex: true }));
 }
 const adminBox = (inner) => `<div class="wrap" style="max-width:760px;margin:24px auto;padding:0 14px">${inner}</div>`;
 const adminLogin = (msg = "") => adminBox(`<h1>Admin</h1>${msg ? `<p>${esc(msg)}</p>` : ""}<form method="post" action="/admin/login"><p><label>Password<br><input type="password" name="pw" autocomplete="current-password" required></label></p><p><button class="btn solid" type="submit">Log in</button></p></form>`);
@@ -415,7 +442,7 @@ app.get("/sitemap.xml", async (req, res) => {
     ["/leagues", 0.7], ["/results", 0.5], ["/track-record", 0.6], ["/advertise", 0.3],
     ...Object.keys(PAGES).map((s) => [`/${s}`, 0.3]),
     ...[...seenLeagues.values()].map((l) => [leaguePath(l), 0.6]),
-    ["/teams", 0.6],
+    ["/teams", 0.6], ["/african-football-predictions", 0.7],
     ...TEAMS.filter((t) => V.teamMatches(board.matches, t).length >= 2).map((t) => [`/team/${t.slug}`, 0.6]),
     ...board.matches.filter((m) => m.prediction && m.odds?.home_win && m.res?.state !== "live").slice(0, 400).map((m) => [matchPath(m), 0.5, dayKey(m.ts)])
   ];
@@ -428,8 +455,8 @@ app.use("/assets", express.static(path.join(__dirname, "assets"), { maxAge: "30d
 
 app.get("/site.webmanifest", (req, res) => {
   res.type("application/manifest+json").set("Cache-Control", "public, max-age=86400").send(JSON.stringify({
-    name: "SportyPredictz",
-    short_name: "SportyPredictz",
+    name: "GoalDossier",
+    short_name: "GoalDossier",
     description: "Football predictions, odds, live scores and results.",
     start_url: "/",
     scope: "/",
@@ -447,11 +474,11 @@ app.get("/llms.txt", (req, res, next) => {
   if (DEMO) return next();
   const origin = SITE_URL || `${req.protocol}://${req.get("host")}`;
   res.type("text/plain").set("Cache-Control", "public, max-age=86400").send([
-    "# SportyPredictz",
+    "# GoalDossier",
     "",
     "> Free football predictions for today and tomorrow. Each match shows the bookmaker-consensus odds, a model win probability and a pick where the numbers are strong enough. Live scores and final results are published as they happen.",
     "",
-    "SportyPredictz is an information site. It does not take bets and does not guarantee any result. Odds are a single market consensus price, not a bookmaker-by-bookmaker comparison.",
+    "GoalDossier is an information site. It does not take bets and does not guarantee any result. Odds are a single market consensus price, not a bookmaker-by-bookmaker comparison.",
     "",
     "## Main pages",
     `- [Predictions today](${origin}/football-predictions-today): today's matches with odds and picks`,
@@ -528,7 +555,7 @@ async function pingIndexNow() {
 setInterval(pingIndexNow, 60 * 60 * 1000).unref();
 
 app.listen(PORT, () => {
-  console.log(`SportyPredictz running on port ${PORT}`);
+  console.log(`GoalDossier running on port ${PORT}`);
   console.log(DEMO ? "ODDS_API_KEY_SPORTY is not set: showing DEMO data (and hiding from Google)." : `Using odds-api at ${API_BASE}`);
   if (oddsApi) oddsApi.startJobs();
   startBoardLoop();

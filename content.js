@@ -3,7 +3,7 @@
 
 import { num, fmtOdd, edgeOf, bestSide, longDate, clock } from "./logic.js";
 
-export const SITE_NAME = "SportyPredictz";
+export const SITE_NAME = "GoalDossier";
 
 // ---------- prediction categories ----------
 export const CATEGORIES = [
@@ -17,12 +17,15 @@ export const CATEGORIES = [
     h1: "Banker football predictions",
     intro: [
       "A banker is the pick you feel safest about: the match where one team is clearly ahead on the numbers. Here we list every upcoming match where the model rates one side at 62% or higher to win, strongest first.",
-      "Safe does not mean certain. A 70% pick still loses three times in ten, and short odds mean a small return when it lands. Use this list to find the matches worth a closer look, then open the match page to see the full picture before you decide."
+      "Safe does not mean certain. A 70% pick still loses three times in ten, and short odds mean a small return when it lands. Use this list to find the matches worth a closer look, then open the match page to see the full picture before you decide.",
+      "A banker pick is a result the model rates at 62% or better. That is an estimate of probability, not a promise. The useful question is whether the price already reflects that chance. A 62% pick at odds of 1.45 implies about 69%, so the bookmaker is more confident than the model. The same 62% pick at 2.00 implies 50%, which may leave value. Our odds explainer shows the working.",
+      "Bankers work best when read alongside the rest of the match: team news, injuries, and whether a side has anything to play for. The model cannot see a late change to the line-up, so check it before you decide anything."
     ],
     faq: [
       ["How is a banker pick chosen?", "We take the model's win probability for each side. If one side is at 62% or more, the match shows up here, ranked from highest to lowest."],
       ["Are banker picks guaranteed?", "No. Nothing in football is. Favourites lose all the time, which is why the odds next to each pick matter as much as the percentage."],
-      ["Why are the odds so low on some bankers?", "Because the bookmaker market agrees with the model. When both think a team is a strong favourite, the price drops."]
+      ["Why are the odds so low on some bankers?", "Because the bookmaker market agrees with the model. When both think a team is a strong favourite, the price drops."],
+      ["What does 62% mean on a banker?", "It is the model's estimated chance that the named result happens. Over many similar picks it should land about that often, but any single match can go either way."]
     ]
   },
   {
@@ -87,12 +90,15 @@ export const CATEGORIES = [
     h1: "Over 2.5 goals predictions",
     intro: [
       "Over 2.5 goals simply means three goals or more in the match, by either team. We list every upcoming match where the model rates that at 55% or higher, with the highest chances first.",
-      "Goals markets are less about who wins and more about how the game is likely to be played. Open a match page to see the expected goals for each side and the most likely scoreline."
+      "Goals markets are less about who wins and more about how the game is likely to be played. Open a match page to see the expected goals for each side and the most likely scoreline.",
+      "Over 2.5 goals wins when a match has three or more goals in total, counting both teams. Leagues differ a lot here. Some produce open, high-scoring games, while others are tighter. The model estimates the chance of over 2.5 from each team's scoring and conceding patterns, and that estimate sits next to the market price.",
+      "Compare the two. If the model gives over 2.5 a 60% chance and the price is 2.00 (50% implied), the model rates the bet higher than the market does. If the price is 1.50 (about 67% implied), the market already expects more goals than the model. The bookmaker margin explainer shows how to measure the margin in a price."
     ],
     faq: [
       ["What does over 2.5 goals mean?", "Three or more goals in total in normal time. A 2-1 result is over 2.5. A 1-1 draw is under."],
       ["Does stoppage time count?", "Yes. Goals in added time count. Extra time in a cup match does not."],
-      ["How do I find the matching under pick?", "Open the Under 2.5 goals page. It is the same model with the percentage the other way round."]
+      ["How do I find the matching under pick?", "Open the Under 2.5 goals page. It is the same model with the percentage the other way round."],
+      ["What is an over 2.5 goals bet?", "It wins if the match has three or more goals in total. A 2-1 result wins, and a 1-1 result loses."]
     ]
   },
   {
@@ -122,12 +128,15 @@ export const CATEGORIES = [
     h1: "Both teams to score predictions",
     intro: [
       "Both teams to score, often called BTTS or GG, wins if each side scores at least once, whatever the final result. We list matches where the model puts that at 55% or higher.",
-      "It is a popular market because you do not need to pick a winner. It helps to check the team news, though: a missing striker or a changed goalkeeper can swing it either way."
+      "It is a popular market because you do not need to pick a winner. It helps to check the team news, though: a missing striker or a changed goalkeeper can swing it either way.",
+      "Both teams to score, often shortened to BTTS, wins if each side scores at least once, whatever the final result. A 3-0 win loses, and so does a 2-0 win. The model estimates the chance of BTTS from how often each team scores and how often it concedes.",
+      "BTTS is usually easier to judge in matches between two attacking sides. When one team rarely scores away from home, the price tends to be shorter, because the market already expects a clean sheet. Check team news, since a missing striker can change the picture quickly."
     ],
     faq: [
       ["What does GG mean?", "Goal-goal. Another name for both teams to score."],
       ["Does the match need to be a draw?", "No. 3-1 and 2-2 both count. 2-0 does not."],
-      ["Where can I see the No option?", "On each match page. The 'one or none' price is shown next to the BTTS yes price."]
+      ["Where can I see the No option?", "On each match page. The 'one or none' price is shown next to the BTTS yes price."],
+      ["Does a 3-1 result win BTTS?", "Yes. Both teams scored at least once, so the bet wins. The size of the win does not matter for this bet."]
     ]
   },
   {
@@ -140,11 +149,14 @@ export const CATEGORIES = [
     h1: "Double chance predictions",
     intro: [
       "Double chance covers two of the three results in one bet: home or draw (1X), draw or away (X2), or home or away (12). You only lose if the one result you left out happens.",
-      "The prices on this page are calculated from the match result odds, so they are a guide and not a quoted bookmaker price. Always check the actual price with your bookmaker before you decide."
+      "The prices on this page are calculated from the match result odds, so they are a guide and not a quoted bookmaker price. Always check the actual price with your bookmaker before you decide.",
+      "A double chance bet covers two of the three results: home or draw (1X), away or draw (X2), or home or away (12). It wins if either of the two outcomes happens, so its price is shorter than a single result.",
+      "Double chance prices are worked out from the 1X2 prices, so the same bookmaker margin applies. The prices on this site are a guide calculated from the match odds, and real bookmaker prices can differ slightly. Covering two results makes a win more likely, but the return is smaller, so the choice is about price, not certainty."
     ],
     faq: [
       ["How are the double chance odds calculated?", "We combine the 1X2 prices mathematically. Real bookmaker prices can be slightly different."],
-      ["When does 1X or X2 make sense?", "When you think a team will not lose but you are less sure they will win."]
+      ["When does 1X or X2 make sense?", "When you think a team will not lose but you are less sure they will win."],
+      ["How does a 1X2 double chance work?", "1X means home win or draw. X2 means draw or away win. 12 means home win or away win, so a draw loses."]
     ]
   },
   {
@@ -175,12 +187,15 @@ export const CATEGORIES = [
     h1: "Accumulator tips",
     intro: [
       "We build four accas each day by stacking the most likely results until the total odds reach about 2, 3, 5 and 10. We keep to two picks per league, so a single bad day in one competition cannot sink everything.",
-      "Every extra leg lowers your chance of winning. A 5-odds acca of favourites can look comfortable on paper and still fall apart on one late goal. Stake small."
+      "Every extra leg lowers your chance of winning. A 5-odds acca of favourites can look comfortable on paper and still fall apart on one late goal. Stake small.",
+      "An accumulator combines several picks into one bet, and every pick must win. The price is the product of the individual prices, so returns grow quickly as you add legs, but the chance of the whole bet winning falls.",
+      "Our acca tips stack the most likely picks until the combined odds reach a target. The accumulator odds explainer shows the working, including why one losing leg loses the whole bet."
     ],
     faq: [
       ["How is the acca built?", "We take the picks with the highest model probability, skip anything priced below 1.12 or above 3.00, and add legs until the total odds reach the target."],
       ["Can the acca change during the day?", "Yes. If odds move or a match kicks off, the acca is rebuilt on the next refresh."],
-      ["What is the pick slip?", "A simple tracker on this site. It adds up your odds. It does not place bets."]
+      ["What is the pick slip?", "A simple tracker on this site. It adds up your odds. It does not place bets."],
+      ["Why do accumulators lose so often?", "Each leg must win, so the chance of the full bet is the chance of every leg multiplied together. Three picks at 60% each, if independent, win about 22% of the time."]
     ]
   },
 
@@ -377,12 +392,12 @@ export const CAT_BY_SLUG = Object.fromEntries(CATEGORIES.map((c) => [c.slug, c])
 
 // ---------- home page ----------
 export const HOME = {
-  title: "Football Predictions Today: Free Tips & Odds | SportyPredictz",
+  title: "Football Predictions Today: Free Tips & Odds | GoalDossier",
   desc: "Free football predictions for today and tomorrow: win probabilities, over/under and BTTS picks with odds for every match, live scores and a public track record.",
   // Evergreen guide shown on the home page. Plain text only; links are added in views.js.
   guide: [
     { h: "How we make football predictions", p: [
-      "Every match on SportyPredictz carries two sets of numbers side by side. The first is the bookmaker price, with the bookmaker's margin taken out so it reads as a fair chance. The second is a statistical model's own estimate of how likely each result is: a home win, a draw, an away win, goals and both teams to score. When the two agree, the price is fair. When they disagree, that match deserves a closer look.",
+      "Every match on GoalDossier carries two sets of numbers side by side. The first is the bookmaker price, with the bookmaker's margin taken out so it reads as a fair chance. The second is a statistical model's own estimate of how likely each result is: a home win, a draw, an away win, goals and both teams to score. When the two agree, the price is fair. When they disagree, that match deserves a closer look.",
       "A pick is only published when the model's chance clears a minimum for its market: 45% for a match result, 55% for goals and both teams to score, and 70% for double chance. A match that does not clear the bar is shown without a pick, instead of being forced into one."
     ] },
     { h: "How to read a prediction card", p: [
@@ -393,16 +408,16 @@ export const HOME = {
       "Every pick is saved before kick-off and marked won or lost against the 90-minute score. The track record page lists every settled pick, month by month, with the wins and the losses together. Nothing is removed afterwards."
     ] },
     { h: "Using predictions responsibly", p: [
-      "SportyPredictz is an information site. It does not take bets and does not promise winners. Predictions are estimates, team news can change a match after the numbers are set, and odds move. Bet only where it is legal, only if you are 18 or older, and only with money you can afford to lose."
+      "GoalDossier is an information site. It does not take bets and does not promise winners. Predictions are estimates, team news can change a match after the numbers are set, and odds move. Bet only where it is legal, only if you are 18 or older, and only with money you can afford to lose."
     ] }
   ],
   faq: [
-    ["Are the football predictions on SportyPredictz free?", "Yes. Reading every prediction, odds table, league page and the track record is free, with no account and no subscription."],
+    ["Are the football predictions on GoalDossier free?", "Yes. Reading every prediction, odds table, league page and the track record is free, with no account and no subscription."],
     ["How accurate are the predictions?", "Nobody can promise accuracy in football. The model gives probabilities, not certainties, so a 70% pick still loses three times in ten. The track record page shows how every settled pick performed, wins and losses together."],
     ["How are the predictions made?", "We take bookmaker odds, remove the margin to get a fair chance, and compare it with a statistical model's own probability for the result, the goals lines and both teams to score. A pick appears only when the model's chance clears a minimum for that market."],
     ["What is a banker pick?", "A banker is the match where the model is most sure of the result, rated at 62% or higher for one side. Safe does not mean certain, and short odds mean a small return when it lands."],
     ["What does market chance mean?", "It is the chance hidden in the bookmaker's price once the margin is removed. When our chance is higher than the market's, the price may be generous. When it is lower, the market is already shorter than our numbers."],
-    ["Can I bet on SportyPredictz?", "No. SportyPredictz does not take bets. Use a licensed bookmaker where gambling is legal, and only if you are 18 or older."],
+    ["Can I bet on GoalDossier?", "No. GoalDossier does not take bets. Use a licensed bookmaker where gambling is legal, and only if you are 18 or older."],
     ["How often is the data updated?", "Odds and probabilities refresh every few minutes through the day, and live scores update about every 15 to 30 seconds."],
     ["Which time zone are kick-off times in?", "Your own. Each kick-off is converted to the time zone of your device. Pages written for search engines show West Africa Time until your browser converts them."]
   ]
@@ -496,11 +511,11 @@ export const TEAM_BY_SLUG = Object.fromEntries(TEAMS_WITH_FACTS.map((t) => [t.sl
 
 export const PAGES = {
   "how-we-predict": {
-    title: "How Our Football Predictions Work | SportyPredictz",
-    desc: "How SportyPredictz builds football predictions: where the odds come from, how bookmaker margins are removed, what the model does, and what it cannot do.",
+    title: "How Our Football Predictions Work | GoalDossier",
+    desc: "How GoalDossier builds football predictions: where the odds come from, how bookmaker margins are removed, what the model does, and what it cannot do.",
     h1: "How our football predictions work",
     body: [
-      `<p>SportyPredictz is an information site. We do not take bets. Each prediction is an estimate built from two things: the bookmaker odds for a match, and a model read of how likely each result is.</p>`,
+      `<p>GoalDossier is an information site. We do not take bets. Each prediction is an estimate built from two things: the bookmaker odds for a match, and a model read of how likely each result is.</p>`,
       `<h2>Where the odds come from</h2><p>Odds are the prices bookmakers publish. Every bookmaker builds a margin into its prices, so the prices for all outcomes add up to more than 100%. We take that margin out to estimate the market's own chance for each outcome. That gives a fair comparison point for the model.</p>`,
       `<h2>What the model does</h2><p>The model gives a percentage chance for each result and market, such as a home win, a draw, over 2.5 goals or both teams to score. A pick is only shown when its chance clears the minimum for its category. Each category page says what it uses.</p>`,
       `<h2>What the model cannot do</h2><p>No model can predict a football result with certainty. Team news, injuries, weather and a single moment of play can change a match. A pick with a high chance can still lose, and a pick with a low chance can still win. Odds also move before kick-off.</p>`,
@@ -509,8 +524,8 @@ export const PAGES = {
     ]
   },
   contact: {
-    title: "Contact SportyPredictz",
-    desc: "Get in touch with SportyPredictz by email, WhatsApp or Telegram. Questions about a prediction, the site or a bug are welcome.",
+    title: "Contact GoalDossier",
+    desc: "Get in touch with GoalDossier by email, WhatsApp or Telegram. Questions about a prediction, the site or a bug are welcome.",
     h1: "Contact us",
     body: [
       `<p>Questions about a prediction, a page that looks wrong, or a bug you have spotted? Choose the channel that suits you.</p>`,
@@ -522,12 +537,12 @@ export const PAGES = {
     ]
   },
   "ai-football-predictions": {
-    title: "AI Football Predictions and Scout, Our AI Helper | SportyPredictz",
-    desc: "How AI football predictions work, how accurate they are, what the odds mean, and why no AI can guarantee a win. Meet Scout, the SportyPredictz AI helper.",
+    title: "AI Football Predictions and Scout, Our AI Helper | GoalDossier",
+    desc: "How AI football predictions work, how accurate they are, what the odds mean, and why no AI can guarantee a win. Meet Scout, the GoalDossier AI helper.",
     h1: "AI football predictions, explained honestly",
     body: [
       `<p class="lead"><img src="/assets/scout-logo.svg" width="64" height="64" alt="Scout AI logo" style="float:left;margin:0 14px 6px 0;border-radius:16px"> Let's be straight from the start. No AI can reliably tell you who wins a football match. What an AI can do well is read a lot of odds and numbers, very quickly, and show you what they seem to say. This page explains how that works here, what it can't do, and why we built it.</p>`,
-      `<h2>What is an AI football prediction?</h2><p>An AI football prediction is an estimate of what might happen in a match, worked out by a computer model rather than a hunch. On SportyPredictz the model looks at the bookmaker odds for each match, takes out the bookmaker's built-in margin to get a fairer chance, and sets that beside the model's own read. You get the numbers. You decide what to make of them.</p>`,
+      `<h2>What is an AI football prediction?</h2><p>An AI football prediction is an estimate of what might happen in a match, worked out by a computer model rather than a hunch. On GoalDossier the model looks at the bookmaker odds for each match, takes out the bookmaker's built-in margin to get a fairer chance, and sets that beside the model's own read. You get the numbers. You decide what to make of them.</p>`,
       `<h2>Meet Scout, the AI prediction helper</h2><p>Scout is the small assistant in the corner of the screen. Tap it and ask a question: how accurate the picks are, what the odds mean, where today's matches are, or how to use the notes page. Scout doesn't chat like a person and doesn't know anything about your bets. It answers from the same plain notes written on this page.</p>`,
       `<h2>Why we built it</h2><p>Football has a lot of matches every day, and checking the odds for each one by hand takes ages. We wanted something that gets through the numbers quickly, covers more games than one person could, and keeps the wording plain. Speed and reach are the reason. Accuracy is what we aim for, but it is not something we can promise.</p>`,
       `<h2>How accurate are AI football predictions?</h2><p>Honestly? Sometimes right, sometimes not. Football is full of surprises: a red card, a late injury, a deflected shot. A sensible pick can still lose. Over a long run you can check how the picks did on the <a href="/track-record">track record page</a>, and judge the whole record rather than one good weekend or one bad one.</p>`,
@@ -542,12 +557,12 @@ export const PAGES = {
       `<ul><li>Team news changes fast. Lineups and injuries can land after a pick is made.</li><li>Odds move. The price you see may not be the price you get.</li><li>Smaller leagues have less data, so their picks are less reliable.</li><li>Scout explains numbers. It cannot see the pitch, the weather or the mood in the dressing room.</li><li>Scout can misread a question. If an answer is off, rephrase it or read the page.</li></ul>`,
       `<h2>Before you act on any pick</h2><p>Check the team news, compare the price with another bookmaker, and decide the most you are willing to lose before you look at a single pick. If a pick makes you want to chase a loss, step away. The <a href="/responsible-gambling">responsible gambling page</a> explains the signs to watch for and where to get help.</p>`,
       `<h2>Questions people ask</h2>`,
-      `<details><summary>Is Scout a real person?</summary><p>No. Scout is an AI helper and it can make mistakes. It is not a tipster.</p></details><details><summary>Do I need to pay?</summary><p>No. Reading the predictions and using Scout is free.</p></details><details><summary>Can I use my voice?</summary><p>Yes. The <a href="/notes">notes page</a> has a microphone. Tap it, speak, and your words are typed out. Your notes stay in your own browser.</p></details><details><summary>Is this betting advice?</summary><p>No. SportyPredictz is an information site. We take no bets, and odds can change at any time.</p></details>`,
+      `<details><summary>Is Scout a real person?</summary><p>No. Scout is an AI helper and it can make mistakes. It is not a tipster.</p></details><details><summary>Do I need to pay?</summary><p>No. Reading the predictions and using Scout is free.</p></details><details><summary>Can I use my voice?</summary><p>Yes. The <a href="/notes">notes page</a> has a microphone. Tap it, speak, and your words are typed out. Your notes stay in your own browser.</p></details><details><summary>Is this betting advice?</summary><p>No. GoalDossier is an information site. We take no bets, and odds can change at any time.</p></details>`,
       `<p><b>18+ only.</b> Please bet responsibly, only where it is legal where you live, and only what you can afford to lose.</p>`
     ]
   },
   notes: {
-    title: "Notes with Voice | SportyPredictz",
+    title: "Notes with Voice | GoalDossier",
     desc: "Write your football notes and speak them with the microphone. Your notes stay in your own browser.",
     h1: "Your notes",
     noindex: true,
@@ -560,11 +575,11 @@ export const PAGES = {
     ]
   },
   about: {
-    title: "About SportyPredictz",
-    desc: "SportyPredictz is a free football predictions site: market odds, model probabilities, live scores and league tables in one place.",
-    h1: "About SportyPredictz",
+    title: "About GoalDossier",
+    desc: "GoalDossier is a free football predictions site: market odds, model probabilities, live scores and league tables in one place.",
+    h1: "About GoalDossier",
     body: [
-      "<p>SportyPredictz started with a simple annoyance: checking a football match meant opening four different sites for odds, form, live scores and the league table. We put the useful parts on one fast page.</p>",
+      "<p>GoalDossier started with a simple annoyance: checking a football match meant opening four different sites for odds, form, live scores and the league table. We put the useful parts on one fast page.</p>",
       "<p>For every upcoming match you can see the market odds for the result, goals and both-teams-to-score, next to a probability from a statistical model. Where the two disagree, we point it out.</p>",
       "<h2>What we are not</h2>",
       "<p>We are not a bookmaker and we do not take bets. We do not sell tips, and we do not promise winners. Football is unpredictable and anyone who says otherwise is selling something.</p>",
@@ -575,8 +590,8 @@ export const PAGES = {
     ].join("")
   },
   "how-it-works": {
-    title: "How SportyPredictz Predictions Work",
-    desc: "How to read the probabilities, odds, model edge and accumulator tips on SportyPredictz, and what they can and cannot tell you.",
+    title: "How GoalDossier Predictions Work",
+    desc: "How to read the probabilities, odds, model edge and accumulator tips on GoalDossier, and what they can and cannot tell you.",
     h1: "How our predictions work",
     body: [
       "<h2>Model probability</h2>",
@@ -593,12 +608,67 @@ export const PAGES = {
       "<p>A model does not know about a late injury, a changed line-up or a team with nothing to play for. Always check team news before you decide.</p>"
     ].join("")
   },
+  "decimal-odds-explained": {
+    title: "Decimal Odds Explained: How to Read and Work Out Football Betting Odds | GoalDossier",
+    desc: "What decimal odds mean, how to work out your return and profit, how fractional and American odds convert, and how accumulator odds multiply.",
+    h1: "Decimal odds explained",
+    body: [
+      "<p>Most football betting odds you will see in Nigeria, Ghana, Kenya and South Africa are decimal odds, and most bookmakers show them that way by default. This page explains what the number means, how to work out what you would get back, and how to read the other formats you may come across. It is information only, not a guide to which bet to place.</p>",
+      "<h2>What a decimal price means</h2>",
+      "<p>The number is the total you get back for each unit staked, including your stake. A price of 2.50 on a stake of 10 returns 25 in total, which is a profit of 15. The formula is simple: return = stake x odds, and profit = stake x (odds minus 1).</p>",
+      "<h2>Working out the implied chance</h2>",
+      "<p>Divide 1 by the decimal price to get the chance the bookmaker is pricing in. A price of 2.50 implies a 40% chance (1 / 2.50 = 0.40). Lower prices mean the result is seen as more likely. Across all outcomes of one match, the implied chances add up to a little over 100%. The extra is the bookmaker's margin.</p>",
+      "<h2>Fractional and American odds</h2>",
+      "<p>Fractional odds, common in the UK and Ireland, are the profit per unit staked. To convert, add 1 to the fraction: 5/2 is 2.50 in decimal, and 6/4 is 2.50 as well. American odds, common in the United States, come in two forms. A positive number such as +150 means 150 profit on a stake of 100, which is 2.50 in decimal. A negative number such as -200 means you must stake 200 to win 100, which is 1.50 in decimal.</p>",
+      "<h2>Accumulator odds multiply</h2>",
+      "<p>In an accumulator, every pick must win, and the decimal prices multiply. Three legs at 1.50, 2.00 and 1.80 give 5.40 in total (1.50 x 2.00 x 1.80 = 5.40). A stake of 10 would return 54 if all three land. Each extra leg lowers the chance that the whole bet wins, which is why accumulator prices look large.</p>",
+      "<h2>Check before you bet</h2>",
+      "<p>A price shown here is a guide. Bookmaker prices move, and the price you can actually get is the one on your bookmaker's own screen when you place the bet. Read their terms for stakes, void rules and withdrawals, and check what the rules are where you live.</p>",
+      "<p><b>18+ only.</b> Bet only where it is legal for you, only what you can afford to lose, and take a break if it stops being fun. Help is available from responsible gambling services in your country.</p>"
+    ].join("")
+  },
+  "accumulator-odds-explained": {
+    title: "How to Calculate Accumulator Odds: Worked Examples | GoalDossier",
+    desc: "How to work out accumulator (acca) odds by hand, what happens when one leg loses, and why the chance of a whole accumulator winning falls as you add picks.",
+    h1: "How to calculate accumulator odds",
+    body: [
+      "<p>An accumulator, or acca, combines two or more picks into one bet. Every pick has to win for the bet to pay. This page shows the sums step by step, so you can check any accumulator price yourself. It is information only, not a suggestion to bet.</p>",
+      "<h2>The method</h2>",
+      "<p>Multiply the decimal odds of each pick together. Then multiply the total by your stake to get the return. Profit is the return minus the stake.</p>",
+      "<h2>A worked example</h2>",
+      "<p>Take three picks priced at 1.50, 2.00 and 1.80. The combined price is 1.50 x 2.00 x 1.80 = 5.40. On a stake of 10 the return is 54, which is a profit of 44. If you only had the first two picks, the price would be 3.00 and the return 30.</p>",
+      "<h2>What happens when one leg loses</h2>",
+      "<p>A standard accumulator is all or nothing. If one pick loses, the whole bet loses, even if every other pick won. Some bookmakers run promotions that return the stake on a losing leg or add a bonus for a winning accumulator. Those offers come with their own terms, so read them before relying on one.</p>",
+      "<h2>Why the chance falls as you add picks</h2>",
+      "<p>If each pick had a 60% chance of winning, and the picks were independent of each other, three picks together would win about 22% of the time (0.6 x 0.6 x 0.6 = 0.216). The price grows as the chance falls, but real football matches are not fully independent, so this is a simplified guide, not a forecast.</p>",
+      "<h2>Terms you will see</h2>",
+      "<p>A 4-fold is an accumulator of four picks. A treble is three picks, and a double is two. Combining picks from the same match is usually not allowed, and bookmakers have their own rules on this.</p>",
+      "<p><b>18+ only.</b> Bet only where it is legal for you, only what you can afford to lose, and take a break if it stops being fun.</p>"
+    ].join("")
+  },
+  "bookmaker-margin-explained": {
+    title: "Bookmaker Margin Explained: How to Calculate the Overround | GoalDossier",
+    desc: "What a bookmaker margin (overround or vig) is, how to calculate it on a 1X2 football market with a worked example, and why it varies between leagues and bookmakers.",
+    h1: "What is a bookmaker margin?",
+    body: [
+      "<p>A bookmaker margin is the built-in edge a bookmaker keeps across all the outcomes of a market. It is sometimes called the overround or the vig. This page shows how to measure it on a football match, so you can compare prices for yourself. It is information only.</p>",
+      "<h2>Step 1: turn each price into an implied chance</h2>",
+      "<p>Divide 1 by each decimal price. Take a match priced at 2.10 for a home win, 3.40 for a draw and 3.60 for an away win. The implied chances are 1 / 2.10 = 47.6%, 1 / 3.40 = 29.4% and 1 / 3.60 = 27.8%.</p>",
+      "<h2>Step 2: add them up</h2>",
+      "<p>47.6% + 29.4% + 27.8% = 104.8%. If the prices were fair, the total would be exactly 100%. The extra 4.8% is the margin.</p>",
+      "<h2>Why it matters</h2>",
+      "<p>A lower margin means the prices are closer to the true chances, so a bet has a better expected value over time. A higher margin means the bookmaker keeps more. Margins are usually higher on small markets, lower-profile leagues and some bet types than on busy top-league 1X2 markets, but the exact figure depends on the bookmaker.</p>",
+      "<h2>What the margin does not tell you</h2>",
+      "<p>A low margin does not mean a bet will win. It only means the price is closer to fair. The result of a match is still uncertain, and team news, injuries and form can change a match after prices are set.</p>",
+      "<p><b>18+ only.</b> Bet only where it is legal for you, only what you can afford to lose, and take a break if it stops being fun.</p>"
+    ].join("")
+  },
   "responsible-gambling": {
-    title: "Responsible Gambling | SportyPredictz",
-    desc: "Gambling advice and where to get help. You must be 18 or older. SportyPredictz does not take bets.",
+    title: "Responsible Gambling | GoalDossier",
+    desc: "Gambling advice and where to get help. You must be 18 or older. GoalDossier does not take bets.",
     h1: "Responsible gambling",
     body: [
-      "<p>SportyPredictz is for information and entertainment. We do not take bets, and nothing here is a promise of profit. You must be 18 or older, and you should only gamble where it is legal.</p>",
+      "<p>GoalDossier is for information and entertainment. We do not take bets, and nothing here is a promise of profit. You must be 18 or older, and you should only gamble where it is legal.</p>",
       "<h2>Some simple rules</h2>",
       "<ul><li>Only stake money you can afford to lose.</li><li>Decide your limit before you start and stick to it.</li><li>Never chase losses.</li><li>Do not bet when you are angry, tired or drinking.</li><li>Take regular breaks from betting.</li></ul>",
       "<h2>Signs it may be becoming a problem</h2>",
@@ -608,11 +678,11 @@ export const PAGES = {
     ].join("")
   },
   terms: {
-    title: "Terms of Use | SportyPredictz",
-    desc: "The terms of using SportyPredictz: information only, no bets, no guarantees.",
+    title: "Terms of Use | GoalDossier",
+    desc: "The terms of using GoalDossier: information only, no bets, no guarantees.",
     h1: "Terms of use",
     body: [
-      "<p>By using SportyPredictz you agree to these terms. If you do not agree, please do not use the site.</p>",
+      "<p>By using GoalDossier you agree to these terms. If you do not agree, please do not use the site.</p>",
       "<h2>Information only</h2>",
       "<p>Everything on the site is general information about football matches. It is not financial advice or a recommendation to place any bet. We do not take bets or hold any money.</p>",
       "<h2>No guarantees</h2>",
@@ -626,11 +696,11 @@ export const PAGES = {
     ].join("")
   },
   privacy: {
-    title: "Privacy Policy | SportyPredictz",
-    desc: "What SportyPredictz stores on your device and what it does not collect.",
+    title: "Privacy Policy | GoalDossier",
+    desc: "What GoalDossier stores on your device and what it does not collect.",
     h1: "Privacy policy",
     body: [
-      "<p>SportyPredictz does not ask you to create an account and does not ask for your name, email or phone number.</p>",
+      "<p>GoalDossier does not ask you to create an account and does not ask for your name, email or phone number.</p>",
       "<h2>What is saved on your device</h2>",
       "<p>Your favourites, your pick slip and your chosen market tab are stored in your own browser using local storage. They never leave your device and clearing your browser data removes them.</p>",
       "<h2>Server logs</h2>",

@@ -6,7 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 
 // ---------- Scout FAQ and match list ----------
 const ANSWERS = [
-  { id: "greet", re: /\b(hi|hello|hey|who are you|what are you|your name)\b/, a: "Hi, I'm Scout, the AI helper on SportyPredictz. I can list today's and tomorrow's matches, explain the picks, and build you a slip. I'm upfront about what I can't do." },
+  { id: "greet", re: /\b(hi|hello|hey|who are you|what are you|your name)\b/, a: "Hi, I'm Scout, the AI helper on GoalDossier. I can list today's and tomorrow's matches, explain the picks, and build you a slip. I'm upfront about what I can't do." },
   { id: "guarantee", re: /\b(guarantee|guaranteed|sure win|sure bet|certain|definite|can'?t lose|cannot lose)\b/, a: "No guarantee, ever. A football result can turn on one deflection or one late injury. If anyone promises a sure win, don't trust them.", link: ["/responsible-gambling", "Responsible gambling"] },
   { id: "accuracy", re: /\b(accura\w*|correct|right picks|win rate|hit rate|track record)\b/, a: "Honest answer: sometimes right, sometimes not. Football is full of surprises. Judge the picks by the whole record over time, not by one good or bad weekend.", link: ["/track-record", "See the track record"] },
   { id: "free", re: /\b(free|cost|pay|paid|subscription)\b/, a: "Reading the predictions and using Scout is free. We don't take bets and we don't sell tips in a shop." },

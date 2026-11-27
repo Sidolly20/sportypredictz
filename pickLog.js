@@ -1,6 +1,6 @@
 // pickLog.js - a permanent record of our picks in YOUR Supabase (optional).
 // Each pick is saved BEFORE kick-off and never changed, then settled when the match finishes.
-// Needs two environment variables on the SportyPredictz service in Render:
+// Needs two environment variables on the GoalDossier service in Render:
 //   SUPABASE_URL          e.g. https://abcdxyz.supabase.co
 //   SUPABASE_SERVICE_KEY  the Secret key (sb_secret_...) or the old service_role key (keep it secret, it never goes into any page)
 // Without them the site still works and keeps a short record in memory instead.

@@ -1,4 +1,4 @@
-// app.js - small browser helpers for SportyPredictz.
+// app.js - small browser helpers for GoalDossier.
 // The pages themselves are built on the server. This file adds: local kick-off times, bet-type tabs,
 // search, the pick slip, saved matches and the live score ticker. It never sees any API key.
 (() => {
@@ -108,7 +108,7 @@
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
     if (!list.length) {
-      $("#slipBody").innerHTML = `<p class="slip-empty">Tap any odds button to add a pick. Your slip adds up the odds and shows a possible return.</p><p class="slip-note">This is a pick tracker. SportyPredictz does not take bets.</p>`;
+      $("#slipBody").innerHTML = `<p class="slip-empty">Tap any odds button to add a pick. Your slip adds up the odds and shows a possible return.</p><p class="slip-note">This is a pick tracker. GoalDossier does not take bets.</p>`;
       return;
     }
     $("#slipBody").innerHTML = list.map((s) => `
@@ -144,7 +144,7 @@
     if (rm) { delete slip[rm.dataset.rm]; saveSlip(); return; }
     if (e.target.id === "slipClear") { slip = {}; saveSlip(); return; }
     if (e.target.id === "slipCopy") {
-      const text = items().map((s) => `${s.teams}: ${s.pick} @ ${s.calc ? "~" : ""}${Number(s.odd).toFixed(2)}`).join("\n") + `\nTotal odds: ${total().toFixed(2)}\nvia SportyPredictz`;
+      const text = items().map((s) => `${s.teams}: ${s.pick} @ ${s.calc ? "~" : ""}${Number(s.odd).toFixed(2)}`).join("\n") + `\nTotal odds: ${total().toFixed(2)}\nvia GoalDossier`;
       const btn = e.target;
       (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => { btn.textContent = "Copied!"; }, () => { btn.textContent = "Copy not allowed"; });
       setTimeout(() => { btn.textContent = "Copy slip"; }, 1600);

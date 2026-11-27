@@ -1,4 +1,4 @@
-# SportyPredictz v5: design and SEO notes
+# GoalDossier v5: design and SEO notes
 
 ## What changed
 - **Look**: navy ink, ivory type, brass accent; Newsreader (serif) for headlines and reading text, Hanken Grotesk for interface and numbers. Scanlines, all-caps labels and neon lime are gone.

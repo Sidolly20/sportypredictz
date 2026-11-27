@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GoalDossier">
+<rect width="64" height="64" rx="16" fill="#0a1020"/>
+<circle cx="32" cy="32" r="18" fill="#f4efe4" stroke="#d8b467" stroke-width="2"/>
+<path d="M32 25V14M38.66 29.84L49.12 26.44M36.12 37.66L42.58 46.56M27.88 37.66L21.42 46.56M25.34 29.84L14.88 26.44" stroke="#0a1020" stroke-width="2.2" stroke-linecap="round"/>
+<polygon points="32,25 38.66,29.84 36.12,37.66 27.88,37.66 25.34,29.84" fill="#0a1020"/>
+</svg>

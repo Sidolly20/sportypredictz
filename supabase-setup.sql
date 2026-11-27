@@ -1,4 +1,4 @@
--- SportyPredictz - Supabase setup. SAFE TO RUN MORE THAN ONCE, even if you ran an earlier version.
+-- GoalDossier - Supabase setup. SAFE TO RUN MORE THAN ONCE, even if you ran an earlier version.
 -- Run it in: Supabase -> SQL Editor -> New query -> paste everything -> Run.
 -- It only adds what is missing. It never deletes rows.
 

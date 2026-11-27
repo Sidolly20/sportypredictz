@@ -1,4 +1,4 @@
-# SportyPredictz
+# GoalDossier
 
 Football predictions site. Express server that builds every page on the server (good for Google and slow phones).
 It reads matches, odds, predictions, live scores, results and tables from your odds-api.
@@ -36,7 +36,7 @@ Expect `match_store` to hold rows after the site has been up for a few minutes, 
 
 1. Supabase → SQL Editor → New query → paste all of `supabase-setup.sql` → Run. It is safe to run again: it only adds what is missing (for example, columns from an older version) and never deletes rows. Then run the check in the section below.
 2. Supabase → Project Settings → API: copy the Project URL and the `service_role` key.
-3. Render → SportyPredictz → Environment: add `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. Save.
+3. Render → GoalDossier → Environment: add `SUPABASE_URL` and `SUPABASE_SERVICE_KEY`. Save.
 4. Open `/api/status` — `pickLog` should say it is on.
 Picks are saved before kick-off and marked won/lost at full time.
 

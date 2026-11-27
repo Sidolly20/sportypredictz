@@ -35,7 +35,7 @@ function sponsorSlot(slot) {
     return `<aside class="ad ad-${slot}" data-slot="${slot}" aria-label="Sponsored"><a class="ad-link" href="${esc(s.url)}" target="_blank" rel="sponsored nofollow noopener">${s.logo ? `<img class="ad-logo" src="${esc(s.logo)}" alt="${esc(s.name)}" loading="lazy" width="96" height="48">` : ""}<span class="ad-copy"><b>${esc(s.name)}</b><span>${esc(s.tagline || "")}</span></span><span class="ad-cta">${esc(s.cta || "Visit")}</span></a><span class="ad-tag">Sponsored</span></aside>`;
   }
   if (!process.env.SHOW_AD_SLOTS) return ""; // open slots stay hidden until you switch them on
-  return `<aside class="ad ad-open ad-${slot}" data-slot="${slot}" aria-label="Advertising space"><a class="ad-link" href="/advertise"><span class="ad-copy"><b>Partner with SportyPredictz</b><span>${SLOT_COPY[slot] || ""}</span></span><span class="ad-cta">See placements</span></a><span class="ad-tag">Your brand here</span></aside>`;
+  return `<aside class="ad ad-open ad-${slot}" data-slot="${slot}" aria-label="Advertising space"><a class="ad-link" href="/advertise"><span class="ad-copy"><b>Partner with GoalDossier</b><span>${SLOT_COPY[slot] || ""}</span></span><span class="ad-cta">See placements</span></a><span class="ad-tag">Your brand here</span></aside>`;
 }
 const MKX_LBL = { "1x2": "Match result", goals: "Goals", btts: "Both teams to score", dc: "Double chance" };
 
@@ -499,7 +499,7 @@ export function layout(ctx, o) {
   const topLeagues = (ctx.leagues || []).slice(0, 6);
   const nav = (href, label, extra = "") => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${extra}</a>`;
   const chrome = `<header class="top"><div class="top-in">
-  <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Sporty<b>Predictz</b></span></a>
+  <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a>
   <div class="top-right">${betTypesPanel()}<a class="top-cta" href="/build-slip">AI slip</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span></div>
   <nav class="mainnav" aria-label="Main">${nav("/football-predictions-today", "Today")}${nav("/football-predictions-tomorrow", "Tomorrow")}${nav("/predictions/weekend-match-predictions", "Weekend")}${nav("/leagues", "Leagues")}${nav("/live", "Live", ` <i class="live-dot" id="liveCount"${ctx.liveCount ? "" : " hidden"}>${ctx.liveCount || 0}</i>`)}${nav("/results", "Results")}</nav>
 </div></header>
@@ -518,12 +518,12 @@ ${(ctx.verify || []).join("\n")}
 <link rel="alternate" hreflang="en" href="${esc(url)}"><link rel="alternate" hreflang="x-default" href="${esc(url)}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="${SITE_NAME}">
 <meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${esc(ctx.origin)}/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="SportyPredictz football predictions, odds and live scores"><meta property="og:locale" content="en_GB">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(o.title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(ctx.origin)}/assets/og.png"><meta name="twitter:image:alt" content="SportyPredictz football predictions, odds and live scores">
+<meta property="og:image" content="${esc(ctx.origin)}/assets/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="GoalDossier football predictions, odds and live scores"><meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(o.title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(ctx.origin)}/assets/og.png"><meta name="twitter:image:alt" content="GoalDossier football predictions, odds and live scores">
 <meta name="theme-color" content="#0a1020"><meta name="color-scheme" content="dark"><link rel="manifest" href="/site.webmanifest"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="icon" href="${FAV_ICON}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css?v=${ctx.v}">
 ${ld}
 </head>
@@ -536,7 +536,7 @@ ${o.body}
 </main>
 <footer class="foot foot-card">
   <div class="foot-grid">
-    <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Sporty<b>Predictz</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join"><button type="button" class="linkish" data-contact="channel">Telegram channel</button><button type="button" class="linkish" data-contact="whatsapp">WhatsApp</button><button type="button" class="linkish" data-contact="email">Email</button></p></div>
+    <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join"><button type="button" class="linkish" data-contact="channel">Telegram channel</button><button type="button" class="linkish" data-contact="whatsapp">WhatsApp</button><button type="button" class="linkish" data-contact="email">Email</button></p></div>
     <div class="foot-col"><h5>Predictions</h5><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
     <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
     <div class="foot-col"><h5>Site</h5><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
@@ -685,7 +685,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
       <section class="sec" aria-labelledby="h-types"><div class="sec-h"><h2 id="h-types">Predictions by bet type</h2><a href="/predictions">See all bet types</a></div><p class="sec-sub">Every market we publish, with the number of picks that clear the bar today.</p>${catCards(counts, { level: 3 })}</section>
       ${slipsTeaser(upcoming)}
     </div>
-    <aside class="hz-side" aria-label="More from SportyPredictz">
+    <aside class="hz-side" aria-label="More from GoalDossier">
       ${sponsorSlot("side")}
       ${rec && rec.total ? `<section class="card5"><h2>Our track record</h2>${recStrip(rec)}<p><a href="/track-record">See every settled pick</a></p></section>` : ""}
       ${joinBlock()}
@@ -753,7 +753,7 @@ export function dayPage(ctx, { matches, days, key }) {
     [`What time do football matches start ${label}?`, `The first of ${list.length} matches on our list kicks off at ${clock(first.ts)} (${first.home.name} vs ${first.away.name}) and the last at ${clock(last.ts)} (${last.home.name} vs ${last.away.name}), in ${TZ_LABEL || "site"} time. Your device converts them to your own time zone.`],
     ...(picks[0] ? [[`Which match has the strongest prediction ${label}?`, `${picks[0].m.home.name} vs ${picks[0].m.away.name} in the ${picks[0].m.league.name}. Our model gives "${picks[0].tp.label}" a ${Math.round(picks[0].tp.pct)}% chance${picks[0].tp.odd ? ` at odds of ${fmtOdd(picks[0].tp.odd)}` : ""}. A high chance is still an estimate, not a guarantee.`]] : []),
     [`How many matches have predictions ${label}?`, `${plural(list.length, "match")} from ${plural(groups.length, "league")} are on the list, and ${picks.length} of them carry a clear pick. Matches the model cannot separate are shown without a pick.`],
-    ["Are these football predictions free?", "Yes. Every prediction, odds table and result on SportyPredictz is free to read, and the site takes no bets."],
+    ["Are these football predictions free?", "Yes. Every prediction, odds table and result on GoalDossier is free to read, and the site takes no bets."],
     ["How often are the predictions updated?", "Odds and probabilities refresh every few minutes. If team news or a price moves sharply before kick-off, the numbers move with it."]
   ] : [];
   const body = `
@@ -908,7 +908,7 @@ export function categoryPage(ctx, { cat, matches }) {
   <header class="ph5"><p class="ph5-d">Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}</p><h1>${esc(cat.h1)}</h1><p class="ph5-s">${esc(cat.short)}</p><div class="chips">${chip(count, isAcca(cat) ? (cat.kind === "acca-hub" ? "accas ready" : "acca ready") : count === 1 ? "pick" : "picks")}</div></header>
   ${sponsorSlot("top")}
   ${list}
-  <section class="prose"><h2>About ${esc(cat.name.toLowerCase())}</h2>${cat.intro.map((p) => `<p>${esc(p)}</p>`).join("")}<p>Looking at all matches instead? See <a href="/football-predictions-today">today's football predictions</a> or <a href="/football-predictions-tomorrow">tomorrow's</a>, and check our <a href="/track-record">track record</a> for how past picks landed.</p></section>
+  <section class="prose"><h2>About ${esc(cat.name.toLowerCase())}</h2>${cat.intro.map((p) => `<p>${esc(p)}</p>`).join("")}<p>Looking at all matches instead? See <a href="/football-predictions-today">today's football predictions</a> or <a href="/football-predictions-tomorrow">tomorrow's</a>, and check our <a href="/track-record">track record</a> for how past picks landed.</p><p>New to odds? Read our guides on <a href="/decimal-odds-explained">decimal odds</a>, <a href="/accumulator-odds-explained">accumulator odds</a>, and <a href="/bookmaker-margin-explained">bookmaker margin</a>.</p></section>
   ${faqHtml(cat.faq, `${cat.name}: frequently asked questions`)}
   <section class="sec"><div class="sec-h"><h2>More prediction types</h2><a href="/predictions">See all</a></div><div class="catgrid small">${others.map((c) => `<a class="catcard" href="/predictions/${c.slug}"><b>${esc(c.name)}</b><span>${esc(c.short)}</span></a>`).join("")}</div></section>`;
   const title = fitTitle([cat.title + ` | ${SITE_NAME}`, cat.title]);
@@ -1078,7 +1078,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
     [`What are today's ${league.name} predictions?`, matches.length ? `${plural(matches.length, "upcoming match")} in the ${league.name} carry odds and model chances on this page, and ${lgPicks.length} of them have a clear pick.` : `There are no upcoming ${league.name} matches on our list right now. This page fills in when the next fixtures are added.`],
     ...(lgPicks[0] ? [[`Which ${league.name} match has the strongest pick?`, `${lgPicks[0].m.home.name} vs ${lgPicks[0].m.away.name}: "${lgPicks[0].tp.label}" at ${Math.round(lgPicks[0].tp.pct)}%${lgPicks[0].tp.odd ? ` and odds of ${fmtOdd(lgPicks[0].tp.odd)}` : ""}. It is an estimate, not a guarantee.`]] : []),
     ...(nextKo ? [[`When is the next ${league.name} match?`, `${nextKo.home.name} vs ${nextKo.away.name} on ${longDate(nextKo.ts)} at ${clock(nextKo.ts)} (${TZ_LABEL} time). Your device shows the time in your own zone.`]] : []),
-    [`Are ${league.name} predictions on SportyPredictz free?`, "Yes. Every prediction, odds table and the league table are free to read. The site does not take bets."]
+    [`Are ${league.name} predictions on GoalDossier free?`, "Yes. Every prediction, odds table and the league table are free to read. The site does not take bets."]
   ];
   const body = `${crumbs([["Home", "/"], ["Leagues", "/leagues"], [league.name, path]])}
   <div class="lgb" style="--lh:${hue}">
@@ -1867,7 +1867,7 @@ export function slipPage(ctx) {
   const path = "/build-slip";
   const body = `<section class="sb-wrap" aria-labelledby="sbTitle">
   <div class="sb-screen">
-  <header class="sb-hero"><img src="/assets/scout-logo.svg" width="36" height="36" alt=""><div><h1 id="sbTitle">AI slip builder</h1><p>Three taps. The model shows you why.</p></div><a class="sb-home" href="/">SportyPredictz →</a></header>
+  <header class="sb-hero"><img src="/assets/scout-logo.svg" width="36" height="36" alt=""><div><h1 id="sbTitle">AI slip builder</h1><p>Three taps. The model shows you why.</p></div><a class="sb-home" href="/">GoalDossier →</a></header>
   <div id="slipStage" class="sb-stage" aria-live="polite"><p class="sb-q-sub">Loading matches…</p></div>
   </div>
   <div id="mySlip" class="sb-mine"></div>
@@ -1907,7 +1907,7 @@ export function slipPage(ctx) {
     <details class="sb-faq"><summary>What does "more combo" mean?</summary><p>More games, each with a smaller price. The slip is spread across more matches for a safer pick on each game.</p></details>
     <details class="sb-faq"><summary>What does "fewer combo" mean?</summary><p>Fewer games, each with a bigger price. Each pick carries more risk, so the builder still chooses the strongest options it can find.</p></details>
     <details class="sb-faq"><summary>Can I save a slip?</summary><p>Yes. Add it to My slip. It's saved in your own browser, and you can use the calculator to see the return.</p></details>
-    <details class="sb-faq"><summary>Is it betting advice?</summary><p>No. SportyPredictz is an information site and takes no bets. Bet only where it is legal where you live, and only what you can afford to lose.</p></details>
+    <details class="sb-faq"><summary>Is it betting advice?</summary><p>No. GoalDossier is an information site and takes no bets. Bet only where it is legal where you live, and only what you can afford to lose.</p></details>
   </section>
   <section class="prose sb-seo">
     <h2>How the AI slip builder works</h2>
@@ -1921,7 +1921,7 @@ export function slipPage(ctx) {
   <noscript><p>This builder needs JavaScript. You can still read the <a href="/football-predictions-today">predictions for today</a>.</p></noscript>
 </section>
 <script type="module" src="/slip.js?v=${ctx.v}"></script>`;
-  return { bare: true, title: "AI Slip Builder: Build a Football Combo in 3 Taps | SportyPredictz", desc: "Build an AI football slip in three taps. Choose the odds, today or tomorrow, and more or fewer games. The model shows its reasons. No guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["AI slip builder", path]])] };
+  return { bare: true, title: "AI Slip Builder: Build a Football Combo in 3 Taps | GoalDossier", desc: "Build an AI football slip in three taps. Choose the odds, today or tomorrow, and more or fewer games. The model shows its reasons. No guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["AI slip builder", path]])] };
 }
 
 export function advertisePage(ctx) {
@@ -1940,14 +1940,14 @@ export function advertisePage(ctx) {
     match: `<svg viewBox="0 0 120 70" aria-hidden="true"><rect x="4" y="4" width="112" height="18" rx="3"/><rect x="4" y="26" width="112" height="14" rx="3" class="pv-hi"/><rect x="4" y="44" width="54" height="22" rx="3"/><rect x="62" y="44" width="54" height="22" rx="3"/></svg>`
   })[slot];
   const body = `${crumbs([["Home", "/"], ["Advertise", path]])}
-  <header class="ph5"><p class="ph5-d">Sponsorship and partnerships</p><h1>Advertise on SportyPredictz</h1><p class="ph5-s">Football fans open SportyPredictz right before kick-off to check the numbers. Four clearly labelled placements put your brand beside that moment, without touching a single pick.</p><div class="hz-cta"><button type="button" class="btn solid" data-contact="email">Email us</button><button type="button" class="btn" data-contact="whatsapp">WhatsApp</button><button type="button" class="btn" data-contact="telegram">Telegram</button></div></header>
+  <header class="ph5"><p class="ph5-d">Sponsorship and partnerships</p><h1>Advertise on GoalDossier</h1><p class="ph5-s">Football fans open GoalDossier right before kick-off to check the numbers. Four clearly labelled placements put your brand beside that moment, without touching a single pick.</p><div class="hz-cta"><button type="button" class="btn solid" data-contact="email">Email us</button><button type="button" class="btn" data-contact="whatsapp">WhatsApp</button><button type="button" class="btn" data-contact="telegram">Telegram</button></div></header>
   ${facts.length ? `<section class="sec"><h2>Audience</h2><dl class="hz-stats">${facts.map(([n, l]) => `<div><dt>${esc(n)}</dt><dd>${esc(l)}</dd></div>`).join("")}</dl>${kit.updated ? `<p class="sec-sub">Figures from our own analytics, ${esc(kit.updated)}.</p>` : ""}</section>` : ""}
   <section class="sec" aria-labelledby="h-pl"><div class="sec-h"><h2 id="h-pl">Placements</h2></div><div class="pl5">${PLACEMENTS.map((x) => `<article class="pl5-c">${preview(x.slot)}<h3>${esc(x.name)}</h3><p>${esc(x.where)}</p><small>Best size: ${esc(x.size)}</small></article>`).join("")}</div></section>
   <section class="prose"><h2>How sponsorship works here</h2>
     <p>Every sponsor is labelled Sponsored, and links carry the rel="sponsored" tag that Google asks for on paid placements. Sponsors never change a prediction, a percentage or the track record. The model runs on odds and data, and a sponsor cannot touch it.</p>
-    <p>SportyPredictz is for adults. Every page carries an 18+ notice and a responsible gambling message, and gambling brands must be licensed where they operate. We reserve the right to decline a brand.</p>
+    <p>GoalDossier is for adults. Every page carries an 18+ notice and a responsible gambling message, and gambling brands must be licensed where they operate. We reserve the right to decline a brand.</p>
     <h2>What to send us</h2>
     <p>Your brand name, the link you want visitors to land on, a short line of copy, a logo or banner in the size above, the dates you want, and the markets you serve. We will reply with availability and a price.</p></section>`;
-  const desc = "Advertise on SportyPredictz: top banner, in-feed, sidebar and match page placements for brands that want to reach football fans before kick-off.";
-  return { title: `Advertise on SportyPredictz | Football Sponsorship`, desc, path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Advertise", path]]), pageLd(ctx, { name: "Advertise on SportyPredictz", desc, path })] };
+  const desc = "Advertise on GoalDossier: top banner, in-feed, sidebar and match page placements for brands that want to reach football fans before kick-off.";
+  return { title: `Advertise on GoalDossier | Football Sponsorship`, desc, path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Advertise", path]]), pageLd(ctx, { name: "Advertise on GoalDossier", desc, path })] };
 }

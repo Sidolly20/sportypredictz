@@ -1,4 +1,4 @@
-SportyPredictz - scores everywhere + accumulators that never fail + Admin page
+GoalDossier - scores everywhere + accumulators that never fail + Admin page
 Files inside: logic.js, views.js, app.js, styles.css, server.js, accas.js (new), supabase-setup.sql
 These REPLACE the files from the first scores fix, so use this zip (not both).
 
