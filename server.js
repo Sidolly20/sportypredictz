@@ -8,8 +8,9 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { createRequire } from "module";
 
-import { API_BASE, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
+import { API_BASE, EMBEDDED_API, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
 import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, esc } from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
 import * as V from "./views.js";
@@ -63,6 +64,10 @@ app.use((req, res, next) => {
   });
   next();
 });
+
+// odds-api, running inside this same service under /odds-api (one Render service = one set of hours).
+const oddsApi = EMBEDDED_API ? createRequire(import.meta.url)("./odds-api/server.js") : null;
+if (oddsApi) app.use("/odds-api", oddsApi.app);
 
 // Version tag for the css/js files so phones always pick up new versions.
 const ASSET_V = crypto.createHash("md5")
@@ -396,7 +401,7 @@ app.get("/robots.txt", (req, res) => {
   const origin = SITE_URL || `${req.protocol}://${req.get("host")}`;
   res.type("text/plain").send(DEMO
     ? "User-agent: *\nDisallow: /\n"
-    : `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /favourites\n\nSitemap: ${origin}/sitemap.xml\n`);
+    : `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /odds-api/\nDisallow: /admin\nDisallow: /favourites\n\nSitemap: ${origin}/sitemap.xml\n`);
 });
 
 app.get("/sitemap.xml", async (req, res) => {
@@ -525,6 +530,7 @@ setInterval(pingIndexNow, 60 * 60 * 1000).unref();
 app.listen(PORT, () => {
   console.log(`SportyPredictz running on port ${PORT}`);
   console.log(DEMO ? "ODDS_API_KEY_SPORTY is not set: showing DEMO data (and hiding from Google)." : `Using odds-api at ${API_BASE}`);
+  if (oddsApi) oddsApi.startJobs();
   startBoardLoop();
   setTimeout(pingIndexNow, 90 * 1000).unref();
   startStoreJanitor();

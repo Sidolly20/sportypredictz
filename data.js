@@ -7,7 +7,11 @@ import { normMatch, num, todayKey, addDays, topPick, judge } from "./logic.js";
 import { fetchRecord, summarise } from "./pickLog.js";
 import { saveMatches, saveResults, loadMatchesBetween, loadMatch, loadFinished, saveSnapshot, STORE_ON, storeStatus, saveWeekend, loadWeekend } from "./store.js";
 
-export const API_BASE = (process.env.ODDS_API_BASE || "https://odds-api-g6vq.onrender.com").replace(/\/+$/, "");
+// When odds-api runs inside this same service (its settings are present), call it locally.
+export const EMBEDDED_API = !!((process.env.ODDS_SUPABASE_URL || process.env.SUPABASE_URL) && process.env.SUPABASE_SECRET_KEY);
+export const API_BASE = (EMBEDDED_API
+  ? `http://127.0.0.1:${process.env.PORT || 3000}/odds-api`
+  : process.env.ODDS_API_BASE || "https://odds-api-g6vq.onrender.com").replace(/\/+$/, "");
 export const API_KEY = process.env.ODDS_API_KEY_SPORTY || "";
 export const DEMO = !API_KEY;
 
