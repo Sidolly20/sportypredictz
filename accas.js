@@ -32,7 +32,7 @@ export async function loadAccas() {
   if (!ON) return;
   try {
     const t = todayKey();
-    const rows = await sb(`${TABLE}?day=in.(${t},${addDays(t, 1)})&select=*`);
+    const rows = await sb(`${TABLE}?day=in.(${t},${addDays(t, 1)},${addDays(t, 2)})&select=*`);
     for (const r of rows || []) state.set(`${r.day}|${r.slug}`, { day: r.day, slug: r.slug, mode: r.mode, frozen: !!r.frozen, tier: r.tier || 0, legs: r.legs || [] });
     accaStatus.loaded = (rows || []).length;
     accaStatus.lastError = null;
@@ -87,7 +87,8 @@ const keyOf = (slug, day = todayKey()) => `${day}|${slug}`;
 const sig = (legs) => legs.map((l) => `${l.id}:${l.k}`).join(",");
 
 // The slip to show for one bet size. `upcoming` = matches that have not kicked off.
-export function resolveAcca(cat, upcoming) {
+export function resolveAcca(cat, upcoming, day = todayKey()) {
+  if (day !== todayKey()) return previewAcca(cat, upcoming, day);
   const key = keyOf(cat.slug);
   let rec = state.get(key);
   if (rec && (rec.mode === "manual" || rec.frozen)) return pack(rec);
@@ -111,40 +112,49 @@ export function resolveAcca(cat, upcoming) {
   return rec ? pack(rec) : null;
 }
 
-export const recordFor = (slug) => state.get(keyOf(slug)) || null;
+export const recordFor = (slug, day = todayKey()) => state.get(keyOf(slug, day)) || null;
+
+// A later day (tomorrow, the day after): the hand-made slip if there is one, otherwise what the automatic builder would make
+// from that day's games. Nothing is saved until a game is added by hand. On the day itself resolveAcca takes over.
+function previewAcca(cat, upcoming, day) {
+  const rec = state.get(keyOf(cat.slug, day));
+  if (rec) return pack(rec);
+  const built = buildAccaSure(upcoming.filter((m) => dayKey(m.ts) === day), cat.acca.target, cat.acca.legs);
+  return built ? pack({ day, slug: cat.slug, mode: "auto", frozen: false, tier: built.tier, legs: built.legs.map(slimLeg) }) : null;
+}
 
 // ---------- hand-made slips (admin) ----------
-function seedLegs(cat, upcoming) {
-  const rec = state.get(keyOf(cat.slug));
+function seedLegs(cat, upcoming, day = todayKey()) {
+  const rec = state.get(keyOf(cat.slug, day));
   if (rec) return rec.legs.slice();
-  const a = resolveAcca(cat, upcoming);
+  const a = resolveAcca(cat, upcoming, day);
   return a ? a.legs.map(slimLeg) : [];
 }
-function saveManual(cat, legs) {
-  const key = keyOf(cat.slug);
-  if (!legs.length) { state.delete(key); unpersist(todayKey(), cat.slug); return; }
-  const rec = { day: todayKey(), slug: cat.slug, mode: "manual", frozen: true, tier: 0, legs };
+function saveManual(cat, legs, day = todayKey()) {
+  const key = keyOf(cat.slug, day);
+  if (!legs.length) { state.delete(key); unpersist(day, cat.slug); return; }
+  const rec = { day, slug: cat.slug, mode: "manual", frozen: true, tier: 0, legs };
   state.set(key, rec);
   persist(rec);
 }
-export function addLeg(cat, upcoming, match, k) {
+export function addLeg(cat, upcoming, match, k, day = todayKey()) {
   const d = Object.values(marketsOf(match)).flat().find((x) => x.k === k && Number(x.odd) > 1);
   if (!d) return false;
-  const legs = seedLegs(cat, upcoming).filter((l) => Number(l.id) !== Number(match.id));
+  const legs = seedLegs(cat, upcoming, day).filter((l) => Number(l.id) !== Number(match.id));
   if (legs.length >= 20) return false;
   legs.push({ id: match.id, k: d.k, label: d.pick, pct: Number.isFinite(Number(d.pct)) ? Number(d.pct) : 0, odd: Number(d.odd), calc: !!d.calc, type: "pick", snap: slimMatch(match) });
-  saveManual(cat, legs);
+  saveManual(cat, legs, day);
   return true;
 }
-export function removeLeg(cat, upcoming, matchId) {
-  const legs = seedLegs(cat, upcoming);
+export function removeLeg(cat, upcoming, matchId, day = todayKey()) {
+  const legs = seedLegs(cat, upcoming, day);
   const next = legs.filter((l) => Number(l.id) !== Number(matchId));
   if (next.length === legs.length) return false;
-  saveManual(cat, next);
+  saveManual(cat, next, day);
   return true;
 }
 // Back to the automatic slip.
-export function resetAuto(cat) {
-  state.delete(keyOf(cat.slug));
-  unpersist(todayKey(), cat.slug);
+export function resetAuto(cat, day = todayKey()) {
+  state.delete(keyOf(cat.slug, day));
+  unpersist(day, cat.slug);
 }

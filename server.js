@@ -11,13 +11,15 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 
 import { API_BASE, EMBEDDED_API, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
-import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, esc, dedupeFixtures } from "./logic.js";
+import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, topPick, esc, dedupeFixtures } from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
 import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, tgSnapshot, xMorningText, xResultsText, xIntent } from "./telegram.js";
+import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, potdPage, noticePage } from "./adminUi.js";
+import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -97,6 +99,7 @@ async function warmLeagues() {
 warmLeagues();
 setInterval(warmLeagues, 60 * 60 * 1000).unref();
 
+loadSettings().catch((e) => console.error("Settings load:", e.message));
 const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise((r) => setTimeout(() => r(fallback), ms))]);
 
 function makeCtx(req, board, live) {
@@ -106,7 +109,8 @@ function makeCtx(req, board, live) {
   const t = V.tickerHtml(live.matches || [], board.matches.filter((m) => !m.res || m.res.state === "pre"));
   return {
     origin: SITE_URL || `${req.protocol}://${req.get("host")}`,
-    demo: DEMO, v: ASSET_V, leagues, ticker: t, liveCount: (live.matches || []).length, verify: VERIFY
+    demo: DEMO, v: ASSET_V, leagues, ticker: t, liveCount: (live.matches || []).length, verify: VERIFY,
+    notice: getNotice(), potd: getPotd(todayKey())
   };
 }
 
@@ -157,7 +161,7 @@ function route(build, { maxAge = 60, needsBoard = false, needsRecord = false } =
     } catch (err) {
       console.error("Page error:", req.path, err.message);
       try {
-        const ctx = { origin: SITE_URL || `${req.protocol}://${req.get("host")}`, demo: DEMO, v: ASSET_V, leagues: [], ticker: { label: "NEXT UP", items: "" }, liveCount: 0, verify: VERIFY };
+        const ctx = { origin: SITE_URL || `${req.protocol}://${req.get("host")}`, demo: DEMO, v: ASSET_V, leagues: [], ticker: { label: "NEXT UP", items: "" }, liveCount: 0, verify: VERIFY, notice: getNotice(), potd: null };
         res.status(503).set("Cache-Control", "no-store").type("html").send(V.layout(ctx, V.errorPage()));
       } catch { res.status(503).send("Please try again in a minute."); }
     }
@@ -348,44 +352,52 @@ async function adminData() {
   setAccaContext({ matches: board.matches, scoresFor });
   return { board, live, scoresFor, upcoming: board.matches.filter((m) => !m.res || m.res.state === "pre") };
 }
-function sendAdmin(req, res, ctx, body, title = "Admin") {
-  res.status(200).set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" }).type("html")
-    .send(V.layout(ctx, { title: `${title} | GoalDossier`, desc: "Admin", path: "/admin", body, noindex: true }));
+const sendAdminPage = (res, html, status = 200) => res.status(status).set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" }).type("html").send(html);
+const adminWhen = (m) => new Date(m.ts).toLocaleString("en-GB", { timeZone: process.env.SITE_TZ || "Africa/Lagos", weekday: "short", hour: "2-digit", minute: "2-digit" });
+// Checks the password first, then loads the data. Returns null after it has already answered.
+async function adminGate(req, res) {
+  if (!ADMIN_PW) { sendAdminPage(res, offPage()); return null; }
+  if (!isAdmin(req)) { sendAdminPage(res, loginPage()); return null; }
+  return adminData();
 }
-const adminBox = (inner) => `<div class="wrap" style="max-width:760px;margin:24px auto;padding:0 14px">${inner}</div>`;
-const adminLogin = (msg = "") => adminBox(`<h1>Admin</h1>${msg ? `<p>${esc(msg)}</p>` : ""}<form method="post" action="/admin/login"><p><label>Password<br><input type="password" name="pw" autocomplete="current-password" required></label></p><p><button class="btn solid" type="submit">Log in</button></p></form>`);
+function slipSummaries(upcoming, day = todayKey()) {
+  return ACCA_CATS.map((c) => {
+    const acca = resolveAcca(c, upcoming, day), rec = recordFor(c.slug, day);
+    return { cat: c, acca, slug: c.slug, name: c.name, legs: acca ? acca.legs.length : 0, total: acca ? acca.total : 0, manual: !!(rec && rec.mode === "manual"), target: (c.acca && c.acca.target) || 2 };
+  });
+}
+const adminPage = (res, page, slips) => sendAdminPage(res, shell({ ...page, slips }));
 
 app.get("/admin", async (req, res) => {
   try {
-    const d = await adminData();
-    const ctx = makeCtx(req, d.board, d.live);
-    if (!ADMIN_PW) return sendAdmin(req, res, ctx, adminBox(`<h1>Admin is off</h1><p>Add an environment variable called <b>ADMIN_PASSWORD</b> in Render (Environment tab), save, and open this page again.</p>`));
-    if (!isAdmin(req)) return sendAdmin(req, res, ctx, adminLogin());
-    const soon = d.upcoming.filter((m) => dayKey(m.ts) <= addDays(todayKey(), 1)).sort((a, b) => a.ts - b.ts);
-    const when = (m) => new Date(m.ts).toLocaleString("en-GB", { timeZone: process.env.SITE_TZ || "Africa/Lagos", weekday: "short", hour: "2-digit", minute: "2-digit" });
-    const eligible = (k) => soon.map((m) => ({ m, d: Object.values(marketsOf(m)).flat().find((x) => x.k === k && Number(x.odd) > 1) }))
-      .filter((x) => x.d).sort((a, b) => (Number(b.d.pct) || 0) - (Number(a.d.pct) || 0));
-    const sections = ACCA_CATS.map((c) => {
-      const a = resolveAcca(c, d.upcoming);
-      const rec = recordFor(c.slug);
-      const legs = a ? a.legs.map((l) => `<li>${esc(l.m.home.name)} v ${esc(l.m.away.name)}: <b>${esc(l.label)}</b> @ ${Number(l.odd).toFixed(2)}${l.m.res && l.m.res.state !== "pre" ? ` <em>(${esc(l.m.res.label)})</em>` : ""}
-        <form method="post" action="/admin/remove" style="display:inline"><input type="hidden" name="slug" value="${esc(c.slug)}"><input type="hidden" name="mid" value="${esc(l.m.id)}"><button type="submit">Remove</button></form></li>`).join("") : "";
-      return `<section id="${esc(c.slug)}" style="margin:26px 0;padding:14px;border:1px solid var(--line);border-radius:14px"><h2>${esc(c.name)}</h2>
-        <p>${a ? `${a.legs.length} legs · total odds <b>${a.total.toFixed(2)}</b> · ${rec && rec.mode === "manual" ? "<b>hand-picked</b>" : "built automatically"}` : "No slip yet (not enough games with prices)."}</p>
-        ${legs ? `<ol>${legs}</ol>` : ""}
-        <form method="get" action="/admin#${esc(c.slug)}"><input type="hidden" name="slug" value="${esc(c.slug)}">
-          <p><select name="cat" style="max-width:100%">${ADMIN_CATS.map(([k, label]) => `<option value="${esc(k)}"${req.query.slug === c.slug && req.query.cat === k ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>
-          <button type="submit">Show games</button></p></form>
-        ${req.query.slug === c.slug && ADMIN_CATS.some(([k]) => k === req.query.cat) ? (() => {
-          const list = eligible(String(req.query.cat));
-          return list.length ? `<p>${list.length} games for this bet (strongest first). Tap Add on the ones you want.</p><ul style="list-style:none;padding:0">${list.map(({ m, d: x }) => `<li style="margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:10px"><b>${esc(m.home.name)} v ${esc(m.away.name)}</b><br><small>${esc(m.league.name)} · ${esc(when(m))}</small><br>${esc(x.pick)} @ ${Number(x.odd).toFixed(2)}${Number.isFinite(Number(x.pct)) ? ` · model ${Math.round(x.pct)}%` : ""}
-            <form method="post" action="/admin/add" style="display:inline"><input type="hidden" name="slug" value="${esc(c.slug)}"><input type="hidden" name="cat" value="${esc(req.query.cat)}"><input type="hidden" name="choice" value="${m.id}|${esc(x.k)}"><button class="btn solid" type="submit">Add</button></form></li>`).join("")}</ul>` : `<p>No games with a price for this bet yet (today and tomorrow, not started). Try another bet, or check again later.</p>`;
-        })() : ""}
-        ${rec && rec.mode === "manual" ? `<form method="post" action="/admin/reset"><input type="hidden" name="slug" value="${esc(c.slug)}"><button type="submit">Go back to the automatic slip</button></form>` : ""}
-      </section>`;
-    }).join("");
-    sendAdmin(req, res, ctx, adminBox(`<h1>Admin: accumulators</h1><p>A hand-picked slip replaces the automatic one for today. Adding a pick keeps the legs already there. Picking a second bet from the same game replaces the first. Today's slips only; tomorrow starts automatic again.</p>${sections}<form method="post" action="/admin/logout"><button type="submit">Log out</button></form>`), "Admin accumulators");
+    const d = await adminGate(req, res); if (!d) return;
+    const slips = slipSummaries(d.upcoming), today = todayKey(), st = await tgSnapshot();
+    const cards = slips.map((s) => ({ slug: s.slug, name: s.name, legs: s.legs, total: s.total, manual: s.manual,
+      note: !s.manual && s.legs > ((s.cat.acca && s.cat.acca.legs) || 3) + 1 ? `The automatic slip has ${s.legs} legs at low odds each. A shorter hand-picked slip reads better.` : "" }));
+    adminPage(res, dashboardPage({ slips: cards, flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
+      stats: { board: d.board.matches.length, today: d.upcoming.filter((m) => dayKey(m.ts) === today).length, live: (d.live.matches || []).length },
+      tg: { enabled: tgEnabled, chat: tgStatus.chat, storage: tgStatus.storage, lastError: tgStatus.lastError, morningDay: st.morningDay, resultsDay: st.resultsDay } }), slips);
   } catch (e) { console.error("Admin error:", e.message); res.status(500).send("Admin page error"); }
+});
+app.get("/admin/slips/:slug", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    const days = potdDays(), day = days.some((x) => x.key === req.query.day) ? String(req.query.day) : days[0].key;
+    const navSlips = slipSummaries(d.upcoming), slips = slipSummaries(d.upcoming, day), cur = slips.find((s) => s.slug === req.params.slug);
+    if (!cur) return res.redirect(303, "/admin");
+    const dayGames = d.upcoming.filter((m) => dayKey(m.ts) === day).sort((a, b) => a.ts - b.ts);
+    const eligible = (k) => dayGames.map((m) => ({ m, x: Object.values(marketsOf(m)).flat().find((y) => y.k === k && Number(y.odd) > 1) }))
+      .filter((r) => r.x).sort((a, b) => (Number(b.x.pct) || 0) - (Number(a.x.pct) || 0));
+    const selected = ADMIN_CATS.some(([k]) => k === req.query.cat) ? String(req.query.cat) : "";
+    const legs = cur.acca ? cur.acca.legs : [];
+    const pageLegs = legs.map((l) => ({ id: l.m.id, home: l.m.home.name, away: l.m.away.name, league: l.m.league.name, when: adminWhen(l.m), label: l.label, odd: l.odd, pct: Number(l.pct), score: l.m.res && l.m.res.state !== "pre" ? l.m.res.label : "" }));
+    const list = selected ? eligible(selected).map(({ m, x }) => ({ home: m.home.name, away: m.away.name, league: m.league.name, when: adminWhen(m), pick: x.pick, odd: x.odd, pct: Number(x.pct), choice: `${m.id}|${x.k}`, inSlip: legs.some((l) => l.m.id === m.id && l.k === x.k) })) : [];
+    // Which later days already hold a hand-picked slip for this accumulator.
+    const dayTabs = days.map((x) => { const r = recordFor(cur.slug, x.key); return { ...x, manual: !!(r && r.mode === "manual"), games: d.upcoming.filter((m) => dayKey(m.ts) === x.key).length }; });
+    adminPage(res, slipPage({ cat: cur.cat, slips, manual: cur.manual, target: cur.target, selected, list, day, days: dayTabs, flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
+      acca: cur.acca ? { total: cur.acca.total, legs: pageLegs } : null,
+      markets: ADMIN_CATS.map(([k, label]) => ({ k, label, count: eligible(k).length })) }), navSlips);
+  } catch (e) { console.error("Admin slip error:", e.message); res.status(500).send("Admin page error"); }
 });
 app.post("/admin/login", adminForm, async (req, res) => {
   const ip = req.ip || "x", now = Date.now();
@@ -407,19 +419,21 @@ const adminAction = (fn) => [adminForm, async (req, res) => {
   try {
     const cat = ACCA_CATS.find((c) => c.slug === req.body.slug);
     if (!cat) return res.status(400).send("Unknown accumulator.");
+    const days = potdDays().map((x) => x.key), day = days.includes(req.body.day) ? req.body.day : days[0];
     const d = await adminData();
-    const ok = fn(cat, d, req.body);
-    const back = ADMIN_CATS.some(([k]) => k === req.body.cat) ? `/admin?slug=${encodeURIComponent(cat.slug)}&cat=${encodeURIComponent(req.body.cat)}#${cat.slug}` : `/admin#${cat.slug}`;
-    res.redirect(303, ok === false ? "/admin?e=1" : back);
+    const ok = fn(cat, d, req.body, day);
+    const base = `/admin/slips/${encodeURIComponent(cat.slug)}`, dq = `day=${encodeURIComponent(day)}`;
+    const back = ADMIN_CATS.some(([k]) => k === req.body.cat) ? `${base}?${dq}&cat=${encodeURIComponent(req.body.cat)}&r=${encodeURIComponent("Slip updated.")}` : `${base}?${dq}&r=${encodeURIComponent("Slip updated.")}`;
+    res.redirect(303, ok === false ? `${base}?${dq}&r=${encodeURIComponent("That change could not be made.")}` : back);
   } catch (e) { console.error("Admin action:", e.message); res.status(500).send("Admin action failed"); }
 }];
-app.post("/admin/add", ...adminAction((cat, d, b) => {
+app.post("/admin/add", ...adminAction((cat, d, b, day) => {
   const [mid, k] = String(b.choice || "").split("|");
   const m = d.upcoming.find((x) => String(x.id) === mid);
-  return m ? addLeg(cat, d.upcoming, m, k) : false;
+  return m && dayKey(m.ts) === day ? addLeg(cat, d.upcoming, m, k, day) : false;
 }));
-app.post("/admin/remove", ...adminAction((cat, d, b) => removeLeg(cat, d.upcoming, b.mid)));
-app.post("/admin/reset", ...adminAction((cat) => { resetAuto(cat); }));
+app.post("/admin/remove", ...adminAction((cat, d, b, day) => removeLeg(cat, d.upcoming, b.mid, day)));
+app.post("/admin/reset", ...adminAction((cat, d, b, day) => { resetAuto(cat, day); }));
 
 
 // ---------- Telegram channel (see telegram.js) ----------
@@ -435,24 +449,15 @@ function tgBuild(matches, upcoming) {
 }
 app.get("/admin/telegram", async (req, res) => {
   try {
-    const d = await adminData();
-    const ctx = makeCtx(req, d.board, d.live);
-    if (!ADMIN_PW) return sendAdmin(req, res, ctx, adminBox(`<h1>Admin is off</h1><p>Add an environment variable called <b>ADMIN_PASSWORD</b>, save, and open this page again.</p>`));
-    if (!isAdmin(req)) return sendAdmin(req, res, ctx, adminLogin());
-    const st = await tgSnapshot();
-    const btn = (action, label) => `<form method="post" action="/admin/telegram/${action}" style="display:inline-block;margin:6px 6px 6px 0"><button type="submit">${esc(label)}</button></form>`;
-    const msg = req.query.r ? `<p><b>${esc(String(req.query.r).slice(0, 200))}</b></p>` : "";
-    sendAdmin(req, res, ctx, adminBox(`<h1>Admin: Telegram</h1>${msg}
-      <p>Channel: <b>${esc(tgStatus.chat)}</b> · Bot token: <b>${tgEnabled ? "set" : "NOT set (nothing will be posted)"}</b> · Memory: <b>${esc(tgStatus.storage)}</b></p>
-      <p>Last morning post: <b>${esc(st.morningDay || "none yet")}</b> · Results posted for: <b>${esc(st.resultsDay || "none yet")}</b>${tgStatus.lastError ? ` · Last problem: <b>${esc(tgStatus.lastError)}</b>` : ""}</p>
-      <p>The morning post goes out by itself at the set time with today's banker picks and the 2 odds accumulator. Hand-pick the accumulator in <a href="/admin#acca-2-odds">Admin: accumulators</a> before that time, or use the button below after you change it.</p>
-      ${btn("test", "Send a test message")}${btn("morning", "Post today's picks now")}${btn("results", "Post the results now")}
-      <h2 style="margin-top:22px">Share on X</h2>
-      <p>X only allows automatic posting with a paid plan, so these open X with the text already written. Check it, then press Post.</p>
-      ${(st.banker.length || st.acca) ? `<p><a href="${esc(xIntent(xMorningText(st), ctx.origin + "/predictions/banker-picks"))}" target="_blank" rel="noopener">Open X with today's picks</a> · <a href="${esc(xIntent(xResultsText(st, d.board.matches), ctx.origin + "/track-record"))}" target="_blank" rel="noopener">Open X with the results</a></p>` : "<p>Post the day's picks first. The X links appear once picks have been posted.</p>"}
-      <p><small>Posting the picks again sends a second message and replaces the saved picks, so the night results follow the newest post.</small></p>`, "Telegram"));
+    const d = await adminGate(req, res); if (!d) return;
+    const slips = slipSummaries(d.upcoming), st = await tgSnapshot(), has = st.banker.length || st.acca;
+    adminPage(res, telegramPage({ flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
+      tg: { enabled: tgEnabled, chat: tgStatus.chat, storage: tgStatus.storage, lastError: tgStatus.lastError, morningDay: st.morningDay, resultsDay: st.resultsDay },
+      xMorning: has ? xIntent(xMorningText(st), SITE_URL_OR(req) + "/predictions/banker-picks") : null,
+      xResults: has ? xIntent(xResultsText(st, d.board.matches), SITE_URL_OR(req) + "/track-record") : null }), slips);
   } catch (e) { console.error("Admin telegram:", e.message); res.status(500).send("Admin page error"); }
 });
+const SITE_URL_OR = (req) => SITE_URL || `${req.protocol}://${req.get("host")}`;
 app.post("/admin/telegram/:action", adminForm, async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   let r;
@@ -469,6 +474,74 @@ app.post("/admin/telegram/:action", adminForm, async (req, res) => {
     } else return res.status(404).send("Unknown action.");
   } catch (e) { console.error("Admin telegram action:", e.message); r = `Failed: ${e.message}`; }
   res.redirect(303, `/admin/telegram?r=${encodeURIComponent(r)}`);
+});
+
+// ---------- admin: pick of the day (today and the next two days) ----------
+const potdDays = () => [0, 1, 2].map((i) => { const key = addDays(todayKey(), i); return { key, label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : "Day after", nice: new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }) }; });
+const potdEligible = (upcoming, day, k) => {
+  const games = upcoming.filter((m) => dayKey(m.ts) === day).sort((a, b) => a.ts - b.ts);
+  if (!k) return games.map((m) => { const tp = topPick(m); const x = tp && Object.values(marketsOf(m)).flat().find((y) => y.k === tp.k); return x ? { m, x } : null; }).filter(Boolean).sort((a, b) => (Number(b.x.pct) || 0) - (Number(a.x.pct) || 0));
+  return games.map((m) => ({ m, x: Object.values(marketsOf(m)).flat().find((y) => y.k === k && Number(y.odd) > 1) })).filter((r) => r.x).sort((a, b) => (Number(b.x.pct) || 0) - (Number(a.x.pct) || 0));
+};
+app.get("/admin/potd", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    await loadSettings().catch(() => {});
+    const slips = slipSummaries(d.upcoming), days = potdDays();
+    const day = days.some((x) => x.key === req.query.day) ? String(req.query.day) : days[0].key;
+    const selected = ADMIN_CATS.some(([k]) => k === req.query.cat) ? String(req.query.cat) : "";
+    const cards = days.map((x) => {
+      const p = getPotd(x.key); let set = null, auto = null;
+      if (p) {
+        const m = d.board.matches.find((y) => String(y.id) === p.mid), mk = m && Object.values(marketsOf(m)).flat().find((y) => y.k === p.k);
+        set = m && mk ? { ok: true, match: `${m.home.name} v ${m.away.name}`, pick: mk.pick } : { ok: false };
+      }
+      const top = potdEligible(d.upcoming, x.key, "")[0];
+      if (top) auto = { match: `${top.m.home.name} v ${top.m.away.name}`, pick: top.x.pick };
+      return { ...x, set, auto };
+    });
+    const chosen = getPotd(day);
+    const list = potdEligible(d.upcoming, day, selected).map(({ m, x }) => ({ home: m.home.name, away: m.away.name, league: m.league.name, when: adminWhen(m), pick: x.pick, odd: x.odd, pct: Number(x.pct), choice: `${m.id}|${x.k}`, chosen: !!chosen && chosen.mid === String(m.id) && chosen.k === x.k }));
+    const counts = ADMIN_CATS.map(([k, label]) => ({ k, label, count: potdEligible(d.upcoming, day, k).length }));
+    adminPage(res, potdPage({ days: cards, day, markets: counts, selected, list, flash: req.query.r ? String(req.query.r).slice(0, 200) : "" }), slips);
+  } catch (e) { console.error("Admin potd:", e.message); res.status(500).send("Admin page error"); }
+});
+app.post("/admin/potd/set", adminForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  const day = String(req.body.day || ""); let r;
+  try {
+    if (!potdDays().some((x) => x.key === day)) throw new Error("That day is outside the next three days.");
+    const d = await adminData();
+    const [mid, k] = String(req.body.choice || "").split("|");
+    const m = d.upcoming.find((x) => String(x.id) === mid);
+    if (!m || dayKey(m.ts) !== day || !Object.values(marketsOf(m)).flat().some((y) => y.k === k && Number(y.odd) > 1)) throw new Error("That game is not available for this day.");
+    await setPotd(day, mid, k); r = "Pick of the day saved.";
+  } catch (e) { r = `Not saved: ${e.message}`; }
+  res.redirect(303, `/admin/potd?day=${encodeURIComponent(day)}${ADMIN_CATS.some(([k]) => k === req.body.cat) ? `&cat=${encodeURIComponent(req.body.cat)}` : ""}&r=${encodeURIComponent(r)}`);
+});
+app.post("/admin/potd/clear", adminForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  const day = String(req.body.day || ""); let r;
+  try { await clearPotd(day); r = "Back to automatic."; } catch (e) { r = `Not saved: ${e.message}`; }
+  res.redirect(303, `/admin/potd?day=${encodeURIComponent(day)}&r=${encodeURIComponent(r)}`);
+});
+
+// ---------- admin: notice bar ----------
+app.get("/admin/notice", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    await loadSettings().catch(() => {});
+    adminPage(res, noticePage({ n: getNoticeRaw(), live: !!getNotice(), flash: req.query.r ? String(req.query.r).slice(0, 200) : "" }), slipSummaries(d.upcoming));
+  } catch (e) { console.error("Admin notice:", e.message); res.status(500).send("Admin page error"); }
+});
+app.post("/admin/notice/save", adminForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  let r;
+  try {
+    await setNotice({ on: req.body.on === "1", text: req.body.text, link: req.body.link, linkText: req.body.linkText, style: req.body.style, until: req.body.until, dismissible: req.body.dismissible === "1" });
+    r = req.body.on === "1" && String(req.body.text || "").trim() ? "Notice saved and showing." : "Notice saved. It is switched off.";
+  } catch (e) { r = `Not saved: ${e.message}`; }
+  res.redirect(303, `/admin/notice?r=${encodeURIComponent(r)}`);
 });
 
 app.get("/healthz", (req, res) => res.send("ok"));

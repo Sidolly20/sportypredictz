@@ -71,3 +71,11 @@ create table if not exists tg_state (
   updated_at timestamptz default now()
 );
 alter table tg_state enable row level security;   -- locked: only the server's service key can read/write
+
+-- Admin settings: the notice bar and the pick of the day (set up to 3 days ahead).
+create table if not exists site_settings (
+  key        text primary key,
+  value      jsonb not null default '{}',
+  updated_at timestamptz default now()
+);
+alter table site_settings enable row level security;   -- locked: only the server's service key can read/write

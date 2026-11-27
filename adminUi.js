@@ -1,0 +1,192 @@
+// adminUi.js - the admin panel's pages. Pure HTML builders: server.js gathers the data and passes it in.
+// Self-contained (no external fonts or scripts) and never indexed.
+
+import { esc } from "./logic.js";
+
+const CSS = `
+:root{--navy:#0b1220;--navy2:#131c30;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--bg:#f3f5f9;--card:#fff;--gold:#b8923a;--gold-d:#8f6f26;--ok:#15803d;--okbg:#dcfce7;--warn:#a16207;--warnbg:#fef3c7;--bad:#b91c1c;--badbg:#fee2e2;--blue:#1d4ed8;--blue-bg:#e0e7ff}
+*{box-sizing:border-box}html,body{margin:0}body{font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+.side{background:var(--navy);color:#cbd5e1;padding:20px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 18px;border-bottom:1px solid #1e293b;margin-bottom:14px}
+.brand i{width:30px;height:30px;border-radius:9px;background:#f4efe4;border:2px solid var(--gold);display:block}
+.brand b{display:block;color:#fff;font-size:15px;letter-spacing:.2px}.brand small{color:#94a3b8;font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+.nav-h{font-size:11px;text-transform:uppercase;letter-spacing:.9px;color:#64748b;margin:18px 10px 6px}
+.nav a,.nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px 12px;border-radius:9px;color:#cbd5e1;font:inherit;background:none;border:0;cursor:pointer;text-align:left;text-decoration:none}
+.nav a:hover,.nav button:hover{background:var(--navy2);color:#fff;text-decoration:none}
+.nav a.on{background:var(--navy2);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+.nav em{font-style:normal;font-size:11px;color:#94a3b8;background:#1e293b;border-radius:99px;padding:1px 8px}
+.main{padding:28px 34px 60px;max-width:1180px;width:100%}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:24px;margin:0;letter-spacing:-.2px}.sub{color:var(--mute);margin:4px 0 0}
+h2{font-size:15px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.grid{display:grid;gap:16px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.kpi small{display:block;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+.kpi b{display:block;font-size:26px;margin-top:4px;letter-spacing:-.4px}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.b-ok{background:var(--okbg);color:var(--ok)}.b-warn{background:var(--warnbg);color:var(--warn)}.b-bad{background:var(--badbg);color:var(--bad)}.b-blue{background:var(--blue-bg);color:var(--blue)}.b-grey{background:#e2e8f0;color:#475569}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{background:#f8fafc;text-decoration:none}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}.btn.pri:hover{background:var(--navy2)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#fff}.btn.gold:hover{background:var(--gold-d)}
+.btn.dng{color:var(--bad);border-color:#fecaca}.btn.dng:hover{background:var(--badbg)}
+.btn.sm{padding:5px 10px;font-size:13px}.btn[disabled]{opacity:.45;cursor:default}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid #eef1f6;vertical-align:middle}tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mt small{display:block;color:var(--mute)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tab{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;text-decoration:none}
+.tab:hover{text-decoration:none;background:#f8fafc}.tab.on{background:var(--navy);border-color:var(--navy);color:#fff}.tab small{opacity:.7;font-weight:500;margin-left:6px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}.pill{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px;text-decoration:none}
+.pill:hover{text-decoration:none;background:#f8fafc}.pill.on{background:var(--gold);border-color:var(--gold);color:#fff}.pill small{opacity:.75;margin-left:5px}
+.flash{padding:11px 14px;border-radius:10px;background:var(--okbg);color:#14532d;border:1px solid #bbf7d0;margin-bottom:18px;font-weight:600}
+.note{padding:11px 14px;border-radius:10px;background:var(--warnbg);color:#713f12;border:1px solid #fde68a;margin:0 0 14px}
+.empty{padding:26px;text-align:center;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}form.inl{display:inline}
+dl{display:grid;grid-template-columns:170px 1fr;gap:8px 14px;margin:0}dt{color:var(--mute)}dd{margin:0}
+.login{min-height:100vh;display:grid;place-items:center;background:var(--navy);padding:20px}
+.login .card{width:100%;max-width:380px;padding:30px}.login h1{font-size:20px;margin:14px 0 4px}
+.login input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:9px;font:inherit;margin:6px 0 14px}
+.login .brand{border:0;padding:0;margin:0}.login .brand b,.login .brand small{color:var(--ink)}.login .brand small{color:var(--mute)}
+.scroll{overflow-x:auto}
+@media(max-width:980px){.app{grid-template-columns:1fr}.side{position:static;height:auto}.nav{display:flex;flex-wrap:wrap;gap:4px}.nav a,.nav button{width:auto}.nav-h{display:none}.main{padding:20px 14px 50px}.g4,.g3{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
+@media(max-width:520px){.g4,.g3{grid-template-columns:1fr}dl{grid-template-columns:1fr}}
+.day{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.day a{display:block;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-decoration:none}
+.day a:hover{background:#f8fafc;text-decoration:none}.day a.on{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy) inset}
+.day small{display:block;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.6px}.day b{display:block;margin:2px 0 4px;font-size:15px}.day span{font-size:13px;color:var(--mute)}
+label.f{display:block;font-weight:600;margin:0 0 14px}label.f small{display:block;font-weight:400;color:var(--mute);margin-top:2px}
+.f input[type=text],.f input[type=date],.f select,.f textarea{width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+.f textarea{min-height:76px;resize:vertical}
+.chk{display:flex;align-items:center;gap:10px;font-weight:600;margin:0 0 14px}.chk input{width:18px;height:18px}
+.np{border-radius:10px;padding:12px 44px 12px 16px;font-size:14px;position:relative;text-align:center}
+.np a{font-weight:700;text-decoration:underline;color:inherit}
+.np i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:20px;opacity:.7}
+.np-info{background:#1a2744;color:#eeeae0}.np-info a{color:#d8b467}.np-promo{background:linear-gradient(90deg,#b8933f,#e9c46a);color:#1a1300}.np-warning{background:#3a1d1b;color:#ffd9d4}
+@media(max-width:700px){.day{grid-template-columns:1fr}}
+
+`;
+
+const doc = (title, inner) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · GoalDossier Admin</title><style>${CSS}</style></head><body>${inner}</body></html>`;
+
+export function shell({ title, active, body, flash, slips = [] }) {
+  const link = (href, label, key, extra = "") => `<a href="${href}" class="${active === key ? "on" : ""}">${label}${extra}</a>`;
+  const nav = `<div class="nav-h">Overview</div>${link("/admin", "Dashboard", "dash")}
+    <div class="nav-h">Accumulators</div>${slips.map((s) => link(`/admin/slips/${esc(s.slug)}`, esc(s.name), s.slug, s.manual ? "<em>manual</em>" : "<em>auto</em>")).join("")}
+    <div class="nav-h">Site content</div>${link("/admin/potd", "Pick of the day", "potd")}${link("/admin/notice", "Notice bar", "notice")}
+    <div class="nav-h">Channels</div>${link("/admin/telegram", "Telegram and X", "tg")}
+    <div class="nav-h">Site</div><a href="/" target="_blank" rel="noopener">View website ↗</a><a href="/track-record" target="_blank" rel="noopener">Track record ↗</a>
+    <form method="post" action="/admin/logout" style="margin-top:14px"><button type="submit">Log out</button></form>`;
+  return doc(title, `<div class="app"><aside class="side"><div class="brand"><i></i><div><b>GoalDossier</b><small>Admin</small></div></div><nav class="nav">${nav}</nav></aside>
+    <main class="main">${flash ? `<div class="flash">${esc(flash)}</div>` : ""}${body}</main></div>`);
+}
+
+export const loginPage = (msg = "") => doc("Log in", `<div class="login"><div class="card"><div class="brand"><i></i><div><b>GoalDossier</b><small>Admin</small></div></div>
+  <h1>Sign in</h1><p class="sub">Enter the admin password.</p>${msg ? `<p class="note">${esc(msg)}</p>` : ""}
+  <form method="post" action="/admin/login"><label>Password<input type="password" name="pw" autocomplete="current-password" required autofocus></label><button class="btn pri" style="width:100%;justify-content:center" type="submit">Log in</button></form></div></div>`);
+
+export const offPage = () => doc("Admin is off", `<div class="login"><div class="card"><h1>Admin is switched off</h1><p class="sub">Add an environment variable called <b>ADMIN_PASSWORD</b> on your host, save, and reload this page.</p></div></div>`);
+
+const odds = (n) => Number(n).toFixed(2);
+const modeBadge = (manual) => (manual ? `<span class="badge b-blue">Hand-picked</span>` : `<span class="badge b-grey">Automatic</span>`);
+
+// ---------- dashboard ----------
+export function dashboardPage({ slips, stats, tg, flash }) {
+  const kpi = (label, v) => `<div class="card kpi"><small>${esc(label)}</small><b>${esc(v)}</b></div>`;
+  const cards = slips.map((s) => `<div class="card"><div class="card-h"><h2>${esc(s.name)}</h2>${modeBadge(s.manual)}</div>
+    ${s.legs ? `<div class="row" style="gap:22px"><div><small class="sub">Total odds</small><div style="font-size:24px;font-weight:700">${odds(s.total)}</div></div><div><small class="sub">Legs</small><div style="font-size:24px;font-weight:700">${s.legs}</div></div></div>`
+      : `<p class="sub">No slip yet. Not enough games with prices.</p>`}
+    ${s.note ? `<p class="note" style="margin-top:12px">${esc(s.note)}</p>` : ""}
+    <div class="row" style="margin-top:14px"><a class="btn pri sm" href="/admin/slips/${esc(s.slug)}">${s.manual ? "Edit slip" : "Pick games"}</a></div></div>`).join("");
+  const tgBadge = !tg.enabled ? `<span class="badge b-bad">Bot token missing</span>` : tg.lastError ? `<span class="badge b-warn">Needs attention</span>` : `<span class="badge b-ok">Connected</span>`;
+  return { title: "Dashboard", active: "dash", flash, body: `<div class="top"><div><h1>Dashboard</h1><p class="sub">Today's slips, channel status and site data at a glance.</p></div></div>
+    <div class="grid g4" style="margin-bottom:18px">${kpi("Matches on the board", stats.board)}${kpi("Upcoming today", stats.today)}${kpi("Live now", stats.live)}${kpi("Slips hand-picked", `${slips.filter((s) => s.manual).length} of ${slips.length}`)}</div>
+    <div class="card-h" style="margin:22px 0 10px"><h2>Accumulators</h2></div><div class="grid g2">${cards}</div>
+    <div class="card" style="margin-top:18px"><div class="card-h"><h2>Telegram channel</h2>${tgBadge}</div>
+      <dl><dt>Channel</dt><dd>${esc(tg.chat)}</dd><dt>Last morning post</dt><dd>${esc(tg.morningDay || "none yet")}</dd><dt>Results posted for</dt><dd>${esc(tg.resultsDay || "none yet")}</dd></dl>
+      <div class="row" style="margin-top:14px"><a class="btn pri sm" href="/admin/telegram">Open Telegram and X</a></div></div>` };
+}
+
+// ---------- one slip ----------
+export function slipPage({ cat, slips, acca, manual, target, markets, selected, list, day, days = [], flash }) {
+  const dayIn = `<input type="hidden" name="day" value="${esc(day)}">`;
+  const cur = days.find((x) => x.key === day) || { label: "Today", nice: "" };
+  const legs = acca ? acca.legs : [];
+  const chance = legs.length ? Math.round(legs.reduce((p, l) => p * (Number(l.pct) / 100 || 1), 1) * 100) : null;
+  const tabs = slips.map((s) => `<a class="tab ${s.slug === cat.slug ? "on" : ""}" href="/admin/slips/${esc(s.slug)}?day=${esc(day)}">${esc(s.name)}<small>${s.legs ? odds(s.total) : "none"}</small></a>`).join("");
+  const dayTabs = days.map((x) => `<a href="/admin/slips/${esc(cat.slug)}?day=${esc(x.key)}" class="${x.key === day ? "on" : ""}"><small>${esc(x.label)}</small><b>${esc(x.nice)}</b><span class="badge ${x.manual ? "b-blue" : "b-grey"}">${x.manual ? "Hand-picked" : "Automatic"}</span> <span>${x.games} games</span></a>`).join("");
+  const kpi = (l, v) => `<div class="card kpi"><small>${l}</small><b>${v}</b></div>`;
+  const legRows = legs.map((l) => `<tr><td class="mt"><b>${esc(l.home)} v ${esc(l.away)}</b><small>${esc(l.league)} · ${esc(l.when)}${l.score ? ` · ${esc(l.score)}` : ""}</small></td><td>${esc(l.label)}</td><td class="n">${odds(l.odd)}</td><td class="n">${Number.isFinite(l.pct) ? Math.round(l.pct) + "%" : "–"}</td>
+    <td class="n"><form class="inl" method="post" action="/admin/remove">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><input type="hidden" name="mid" value="${esc(l.id)}"><button class="btn dng sm" type="submit">Remove</button></form></td></tr>`).join("");
+  const pills = markets.map((m) => `<a class="pill ${m.k === selected ? "on" : ""}" href="/admin/slips/${esc(cat.slug)}?day=${esc(day)}&cat=${encodeURIComponent(m.k)}">${esc(m.label)}<small>${m.count}</small></a>`).join("");
+  const rows = list.map((g) => `<tr><td class="n" style="text-align:left">${esc(g.when)}</td><td class="mt"><b>${esc(g.home)} v ${esc(g.away)}</b><small>${esc(g.league)}</small></td><td>${esc(g.pick)}</td><td class="n">${odds(g.odd)}</td><td class="n">${Number.isFinite(g.pct) ? Math.round(g.pct) + "%" : "–"}</td>
+    <td class="n">${g.inSlip ? `<span class="badge b-ok">In slip</span>` : `<form class="inl" method="post" action="/admin/add">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><input type="hidden" name="cat" value="${esc(selected)}"><input type="hidden" name="choice" value="${esc(g.choice)}"><button class="btn gold sm" type="submit">Add</button></form>`}</td></tr>`).join("");
+  const longNote = !manual && legs.length > (cat.acca && cat.acca.legs ? cat.acca.legs + 1 : 4) ? `<p class="note">The automatic slip has ${legs.length} legs at low odds each. Hand-pick a shorter one for a tidier post.</p>` : "";
+  return { title: cat.name, active: cat.slug, flash, body: `<div class="top"><div><h1>${esc(cat.name)}</h1><p class="sub">Pick a day, then a market, and add the games you want. A hand-picked slip goes live by itself on its own day, so you can set today, tomorrow and the day after in one go. A day you leave alone stays automatic.</p></div><div>${modeBadge(manual)}</div></div>
+    <div class="tabs">${tabs}</div>
+    <div class="day">${dayTabs}</div>
+    <div class="grid g4" style="margin-bottom:18px">${kpi("Total odds", legs.length ? odds(acca.total) : "–")}${kpi("Target", `≈ ${odds(target)}`)}${kpi("Legs", legs.length)}${kpi("Combined model chance", chance === null ? "–" : chance + "%")}</div>
+    ${longNote}
+    <div class="card" style="margin-bottom:18px"><div class="card-h"><h2>Slip for ${esc(cur.label.toLowerCase())}${cur.nice ? `, ${esc(cur.nice)}` : ""}</h2>${manual ? `<form class="inl" method="post" action="/admin/reset">${dayIn}<input type="hidden" name="slug" value="${esc(cat.slug)}"><button class="btn sm" type="submit">Go back to automatic</button></form>` : ""}</div>
+      ${legs.length ? `<div class="scroll"><table><thead><tr><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model</th><th></th></tr></thead><tbody>${legRows}</tbody></table></div>` : `<div class="empty">No slip yet. Not enough games with prices.</div>`}</div>
+    <div class="card"><div class="card-h"><h2>Add games</h2></div><div class="pills" style="margin-bottom:14px">${pills}</div>
+      ${selected ? (list.length ? `<p class="sub" style="margin:0 0 8px">${list.length} games for this market, strongest first, for ${esc(cur.label.toLowerCase())} only.</p><div class="scroll"><table><thead><tr><th>Kick-off</th><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">No games with prices for this market right now.</div>`) : `<div class="empty">Choose a market above to see the games.</div>`}</div>` };
+}
+
+// ---------- Telegram and X ----------
+export function telegramPage({ tg, xMorning, xResults, flash }) {
+  const btn = (action, label, cls = "pri") => `<form class="inl" method="post" action="/admin/telegram/${action}"><button class="btn ${cls}" type="submit">${esc(label)}</button></form>`;
+  const tgBadge = !tg.enabled ? `<span class="badge b-bad">Bot token missing</span>` : tg.lastError ? `<span class="badge b-warn">Needs attention</span>` : `<span class="badge b-ok">Connected</span>`;
+  return { title: "Telegram and X", active: "tg", flash, body: `<div class="top"><div><h1>Telegram and X</h1><p class="sub">Morning picks and night results go to the channel by themselves. Use these tools to send now or to share on X.</p></div></div>
+    <div class="grid g2"><div class="card"><div class="card-h"><h2>Telegram channel</h2>${tgBadge}</div>
+      <dl><dt>Channel</dt><dd>${esc(tg.chat)}</dd><dt>Bot token</dt><dd>${tg.enabled ? "Set" : "Not set. Nothing will be posted."}</dd><dt>Memory</dt><dd>${esc(tg.storage)}</dd><dt>Last morning post</dt><dd>${esc(tg.morningDay || "none yet")}</dd><dt>Results posted for</dt><dd>${esc(tg.resultsDay || "none yet")}</dd>${tg.lastError ? `<dt>Last problem</dt><dd><span class="badge b-warn">${esc(tg.lastError)}</span></dd>` : ""}</dl></div>
+    <div class="card"><div class="card-h"><h2>Send now</h2></div><p class="sub" style="margin-top:0">The morning post goes out by itself at the set time. If you change a slip afterwards, post again here. A second post replaces the saved picks, so the night results follow the newest one.</p>
+      <div class="row">${btn("test", "Send a test message", "")}${btn("morning", "Post today's picks")}${btn("results", "Post the results", "")}</div></div></div>
+    <div class="card" style="margin-top:16px"><div class="card-h"><h2>Share on X</h2></div><p class="sub" style="margin-top:0">X only allows automatic posting on a paid plan, so these open X with the text already written. Check it, then press Post.</p>
+      ${xMorning || xResults ? `<div class="row">${xMorning ? `<a class="btn pri" target="_blank" rel="noopener" href="${esc(xMorning)}">Open X with today's picks</a>` : ""}${xResults ? `<a class="btn" target="_blank" rel="noopener" href="${esc(xResults)}">Open X with the results</a>` : ""}</div>` : `<div class="empty" style="padding:10px 0 0;text-align:left">Post the day's picks first. The X links appear once picks have been posted.</div>`}</div>` };
+}
+
+
+// ---------- pick of the day (three days ahead) ----------
+export function potdPage({ days, day, markets, selected, list, flash }) {
+  const tabs = days.map((d) => `<a class="${d.key === day ? "on" : ""}" href="/admin/potd?day=${esc(d.key)}"><small>${esc(d.label)}</small><b>${esc(d.nice)}</b>${d.set
+    ? `<span class="badge ${d.set.ok ? "b-ok" : "b-warn"}">${d.set.ok ? "Hand-picked" : "Match not found"}</span> <span>${d.set.ok ? `${esc(d.set.match)}, ${esc(d.set.pick)}` : "Pick again"}</span>`
+    : `<span class="badge b-grey">Automatic</span> <span>${d.auto ? `${esc(d.auto.match)}, ${esc(d.auto.pick)}` : "No games yet"}</span>`}</a>`).join("");
+  const cur = days.find((d) => d.key === day);
+  const pills = [`<a class="pill ${selected ? "" : "on"}" href="/admin/potd?day=${esc(day)}">Model's strongest</a>`]
+    .concat(markets.map((m) => `<a class="pill ${m.k === selected ? "on" : ""}" href="/admin/potd?day=${esc(day)}&cat=${encodeURIComponent(m.k)}">${esc(m.label)}<small>${m.count}</small></a>`)).join("");
+  const rows = list.map((g) => `<tr><td class="n" style="text-align:left">${esc(g.when)}</td><td class="mt"><b>${esc(g.home)} v ${esc(g.away)}</b><small>${esc(g.league)}</small></td><td>${esc(g.pick)}</td><td class="n">${odds(g.odd)}</td><td class="n">${Number.isFinite(g.pct) ? Math.round(g.pct) + "%" : "–"}</td>
+    <td class="n">${g.chosen ? `<span class="badge b-ok">Pick of the day</span>` : `<form class="inl" method="post" action="/admin/potd/set"><input type="hidden" name="day" value="${esc(day)}"><input type="hidden" name="cat" value="${esc(selected)}"><input type="hidden" name="choice" value="${esc(g.choice)}"><button class="btn gold sm" type="submit">Make pick of the day</button></form>`}</td></tr>`).join("");
+  return { title: "Pick of the day", active: "potd", flash, body: `<div class="top"><div><h1>Pick of the day</h1><p class="sub">Choose the featured match for today and the next two days. Each one goes live by itself on its own day, so you do not have to remember each morning.</p></div></div>
+    <div class="day">${tabs}</div>
+    <div class="card"><div class="card-h"><h2>${esc(cur ? cur.label + ", " + cur.nice : "")}</h2>${cur && cur.set ? `<form class="inl" method="post" action="/admin/potd/clear"><input type="hidden" name="day" value="${esc(day)}"><button class="btn sm" type="submit">Go back to automatic</button></form>` : ""}</div>
+      <div class="pills" style="margin-bottom:14px">${pills}</div>
+      ${list.length ? `<div class="scroll"><table><thead><tr><th>Kick-off</th><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">No games with prices for this day${selected ? " in this market" : ""} yet. Games for later days appear as the odds feed adds them.</div>`}</div>
+    <p class="sub" style="margin-top:12px">The pick shows on the home page. If the chosen match is no longer on the board, the site falls back to the model's strongest pick.</p>` };
+}
+
+// ---------- notice bar ----------
+export function noticePage({ n, live, flash }) {
+  const v = n || { on: false, text: "", link: "", linkText: "Read more", style: "info", until: "", dismissible: true };
+  const opt = (val, label) => `<option value="${val}" ${v.style === val ? "selected" : ""}>${label}</option>`;
+  const prev = `<div class="np np-${esc(v.style)}">${v.text ? esc(v.text) : "Your message appears here."}${v.link ? ` <a href="#" onclick="return false">${esc(v.linkText)}</a>` : ""}${v.dismissible === false ? "" : "<i>&times;</i>"}</div>`;
+  return { title: "Notice bar", active: "notice", flash, body: `<div class="top"><div><h1>Notice bar</h1><p class="sub">A short message across the top of every page: an announcement, a promotion or a warning.</p></div><div>${live ? `<span class="badge b-ok">Showing on the site</span>` : `<span class="badge b-grey">Not showing</span>`}</div></div>
+    <div class="grid g2"><div class="card"><div class="card-h"><h2>Message</h2></div>
+      <form method="post" action="/admin/notice/save">
+        <label class="chk"><input type="checkbox" name="on" value="1" ${v.on ? "checked" : ""}> Show the notice on the site</label>
+        <label class="f">Message<small>One or two short sentences, up to 220 characters.</small><textarea name="text" maxlength="220">${esc(v.text)}</textarea></label>
+        <div class="grid g2"><label class="f">Link (optional)<small>A page like /predictions or a full https address.</small><input type="text" name="link" value="${esc(v.link)}" placeholder="/predictions/banker-picks"></label>
+        <label class="f">Link text<input type="text" name="linkText" maxlength="40" value="${esc(v.linkText)}"></label></div>
+        <div class="grid g2"><label class="f">Style<select name="style">${opt("info", "Info (navy)")}${opt("promo", "Promotion (gold)")}${opt("warning", "Warning (red)")}</select></label>
+        <label class="f">Hide after<small>Optional. It switches itself off after this day.</small><input type="date" name="until" value="${esc(v.until)}"></label></div>
+        <label class="chk"><input type="checkbox" name="dismissible" value="1" ${v.dismissible === false ? "" : "checked"}> Let visitors close it</label>
+        <div class="row"><button class="btn pri" type="submit">Save notice</button></div>
+      </form></div>
+      <div class="card"><div class="card-h"><h2>Preview</h2></div>${prev}<p class="sub" style="margin-top:14px">This is how it looks at the top of the site. Visitors who close it do not see it again unless you change the message.</p></div></div>` };
+}
+
+export const render = (p) => shell(p);

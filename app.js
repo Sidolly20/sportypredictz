@@ -326,3 +326,13 @@
 // Bet types menu: close when tapping elsewhere or pressing Escape.
 document.addEventListener("click", (e) => { const d = document.querySelector(".bt[open]"); if (d && !d.contains(e.target)) d.open = false; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { const d = document.querySelector(".bt[open]"); if (d) d.open = false; } });
+
+// Notice bar: the close button hides it on this phone or browser until the notice text changes.
+(function () {
+  const bar = document.querySelector(".gd-notice");
+  if (!bar) return;
+  const key = "gd-notice-" + bar.dataset.notice;
+  try { if (localStorage.getItem(key)) { bar.hidden = true; return; } } catch (e) { /* storage blocked */ }
+  const x = bar.querySelector(".gd-notice-x");
+  if (x) x.addEventListener("click", () => { bar.hidden = true; try { localStorage.setItem(key, "1"); } catch (e) { /* ignore */ } });
+})();

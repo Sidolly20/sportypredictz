@@ -1939,3 +1939,18 @@ h3 { font-family: var(--display); }
 .logo-mark { width: 28px; height: 28px; border: 0; border-radius: 8px; position: relative; flex: none;
   background: url("/assets/goaldossier-mark.svg") center / contain no-repeat; box-shadow: 0 6px 16px -8px rgba(216, 180, 103, .65); }
 .logo-mark::after { content: none; }
+
+/* ---------- notice bar (set in the admin) ---------- */
+.gd-notice { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 44px 10px 16px; font-size: 0.9rem; line-height: 1.4; text-align: center; border-bottom: 1px solid var(--line2); }
+.gd-notice p { margin: 0; max-width: 900px; }
+.gd-notice a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.gd-n-info { background: var(--panel2); color: var(--text); }
+.gd-n-info a { color: var(--acid); }
+.gd-n-promo { background: linear-gradient(90deg, var(--acid-d), var(--gold)); color: #1a1300; border-bottom-color: rgba(0,0,0,0.15); }
+.gd-n-promo a { color: #1a1300; }
+.gd-n-warning { background: #3a1d1b; color: #ffd9d4; border-bottom-color: rgba(240,100,92,0.45); }
+.gd-n-warning a { color: #fff; }
+.gd-notice-x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 8px; font-size: 1.3rem; line-height: 1; color: inherit; opacity: 0.75; }
+.gd-notice-x:hover { opacity: 1; background: rgba(255,255,255,0.12); }
+.gd-n-promo .gd-notice-x:hover { background: rgba(0,0,0,0.1); }
+@media (max-width: 560px) { .gd-notice { justify-content: flex-start; text-align: left; font-size: 0.84rem; padding-left: 14px; } }

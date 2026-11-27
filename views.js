@@ -485,6 +485,14 @@ function betTypesPanel() {
   }).join("");
   return `<details class="bt"><summary>Bet types<i aria-hidden="true"></i></summary><div class="bt-panel"><div class="bt-grid">${groups}</div><div class="bt-foot"><a href="/predictions">All bet types</a><a href="/predictions/weekend-match-predictions">Weekend picks</a><a href="/build-slip">AI slip builder</a><a href="/favourites">Saved matches</a></div></div></details>`;
 }
+// Notice bar set from the admin (siteSettings.js). Shown above the menu on every page.
+const noticeHash = (t) => { let h = 5381; for (const c of String(t)) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+function noticeBar(n) {
+  if (!n || !n.text) return "";
+  const link = n.link ? ` <a href="${esc(n.link)}"${/^https:/.test(n.link) ? ' target="_blank" rel="noopener"' : ""}>${esc(n.linkText || "Read more")}</a>` : "";
+  const style = ["info", "promo", "warning"].includes(n.style) ? n.style : "info";
+  return `<div class="gd-notice gd-n-${style}" role="status" data-notice="${noticeHash(n.text + (n.link || ""))}"><p>${esc(n.text)}${link}</p>${n.dismissible === false ? "" : `<button type="button" class="gd-notice-x" aria-label="Dismiss this notice">&times;</button>`}</div>`;
+}
 export function layout(ctx, o) {
   const url = ctx.origin + o.path;
   const robots = o.noindex || ctx.demo ? "noindex,follow" : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
@@ -530,6 +538,7 @@ ${ld}
 <body data-market="1x2">
 <a class="skip" href="#main">Skip to content</a>
 ${ctx.demo ? `<div class="demo-banner"><b>Demo data.</b> Not connected to odds-api yet. Set <code>ODDS_API_KEY_SPORTY</code> on Render for real matches.</div>` : ""}
+${o.bare ? "" : noticeBar(ctx.notice)}
 ${o.bare ? "" : chrome}
 <main class="wrap" id="main">
 ${o.body}
@@ -643,7 +652,11 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   const withPick = pool.filter((m) => topPick(m));
   const ranked = (withPick.filter((m) => !m.res || m.res.state === "pre").length ? withPick.filter((m) => !m.res || m.res.state === "pre") : withPick).sort((a, b) => topPick(b).pct - topPick(a).pct);
   const spots = ranked.slice(0, 4);
-  const pod = spots[0];
+  // A pick of the day chosen in the admin wins. If it is missing or no longer on the board, the model's strongest pick is used.
+  const forced = ctx.potd && pool.find((m) => String(m.id) === String(ctx.potd.mid));
+  const forcedMk = forced ? Object.values(marketsOf(forced)).flat().find((x) => x.k === ctx.potd.k && Number(x.odd) > 1) : null;
+  const pod = forcedMk ? forced : spots[0];
+  const podPick = (m) => (forcedMk && m === forced ? { k: forcedMk.k, label: forcedMk.pick, pct: Number(forcedMk.pct) || 0, odd: Number(forcedMk.odd), calc: !!forcedMk.calc } : topPick(m));
   const counts = countsFor(matches);
   const rec = ctx.record;
   const when = isToday ? "today" : "this week";
@@ -654,7 +667,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
     [withPick.length, "with a clear pick"],
     ...(rec && rec.total >= 20 && rec.rate !== null ? [[`${rec.rate}%`, `of ${rec.total} settled picks won`]] : [])
   ].map(([n, l]) => `<div><dt>${esc(String(n))}</dt><dd>${esc(l)}</dd></div>`).join("");
-  const podHtml = pod ? (() => { const tp = topPick(pod), vs = fairOf(pod, tp.k);
+  const podHtml = pod ? (() => { const tp = podPick(pod), vs = fairOf(pod, tp.k);
     return `<a class="pod" href="${matchPath(pod)}" ${rowAttrs(pod, tp.k)} data-card><span class="pod-k">Pick of the day</span><span class="pod-lg">${lgIcon(pod.league)}${esc(pod.league.name)}</span>
       <span class="pod-m"><span>${esc(pod.home.name)}</span><i>v</i><span>${esc(pod.away.name)}</span></span>
       <span class="pod-row"><span class="pod-pick"><small>Our pick</small><b>${esc(tp.label)}</b></span><b class="pod-pct">${Math.round(tp.pct)}<i>%</i></b></span>${rule(tp.pct, vs)}
