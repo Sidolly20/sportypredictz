@@ -17,6 +17,7 @@ import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
+import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, tgSnapshot, xMorningText, xResultsText, xIntent } from "./telegram.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -421,6 +422,55 @@ app.post("/admin/remove", ...adminAction((cat, d, b) => removeLeg(cat, d.upcomin
 app.post("/admin/reset", ...adminAction((cat) => { resetAuto(cat); }));
 
 
+// ---------- Telegram channel (see telegram.js) ----------
+// What the 07:30 post contains: today's banker picks and the 2 odds accumulator (a hand-picked one from /admin if there is one).
+function tgBuild(matches, upcoming) {
+  const today = todayKey();
+  const todays = upcoming.filter((m) => dayKey(m.ts) === today);
+  const banker = rankPicks("banker-picks", todays);
+  const cat = CAT_BY_SLUG["acca-2-odds"];
+  const a = cat ? resolveAcca(cat, upcoming) : null;
+  const acca = a && a.legs && a.legs.length && a.legs.every((l) => dayKey(l.m.ts) === today) ? a : null;
+  return { banker, acca };
+}
+app.get("/admin/telegram", async (req, res) => {
+  try {
+    const d = await adminData();
+    const ctx = makeCtx(req, d.board, d.live);
+    if (!ADMIN_PW) return sendAdmin(req, res, ctx, adminBox(`<h1>Admin is off</h1><p>Add an environment variable called <b>ADMIN_PASSWORD</b>, save, and open this page again.</p>`));
+    if (!isAdmin(req)) return sendAdmin(req, res, ctx, adminLogin());
+    const st = await tgSnapshot();
+    const btn = (action, label) => `<form method="post" action="/admin/telegram/${action}" style="display:inline-block;margin:6px 6px 6px 0"><button type="submit">${esc(label)}</button></form>`;
+    const msg = req.query.r ? `<p><b>${esc(String(req.query.r).slice(0, 200))}</b></p>` : "";
+    sendAdmin(req, res, ctx, adminBox(`<h1>Admin: Telegram</h1>${msg}
+      <p>Channel: <b>${esc(tgStatus.chat)}</b> · Bot token: <b>${tgEnabled ? "set" : "NOT set (nothing will be posted)"}</b> · Memory: <b>${esc(tgStatus.storage)}</b></p>
+      <p>Last morning post: <b>${esc(st.morningDay || "none yet")}</b> · Results posted for: <b>${esc(st.resultsDay || "none yet")}</b>${tgStatus.lastError ? ` · Last problem: <b>${esc(tgStatus.lastError)}</b>` : ""}</p>
+      <p>The morning post goes out by itself at the set time with today's banker picks and the 2 odds accumulator. Hand-pick the accumulator in <a href="/admin#acca-2-odds">Admin: accumulators</a> before that time, or use the button below after you change it.</p>
+      ${btn("test", "Send a test message")}${btn("morning", "Post today's picks now")}${btn("results", "Post the results now")}
+      <h2 style="margin-top:22px">Share on X</h2>
+      <p>X only allows automatic posting with a paid plan, so these open X with the text already written. Check it, then press Post.</p>
+      ${(st.banker.length || st.acca) ? `<p><a href="${esc(xIntent(xMorningText(st), ctx.origin + "/predictions/banker-picks"))}" target="_blank" rel="noopener">Open X with today's picks</a> · <a href="${esc(xIntent(xResultsText(st, d.board.matches), ctx.origin + "/track-record"))}" target="_blank" rel="noopener">Open X with the results</a></p>` : "<p>Post the day's picks first. The X links appear once picks have been posted.</p>"}
+      <p><small>Posting the picks again sends a second message and replaces the saved picks, so the night results follow the newest post.</small></p>`, "Telegram"));
+  } catch (e) { console.error("Admin telegram:", e.message); res.status(500).send("Admin page error"); }
+});
+app.post("/admin/telegram/:action", adminForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  let r;
+  try {
+    if (req.params.action === "test") { await sendTest(); r = "Test message sent."; }
+    else if (req.params.action === "morning") {
+      const d = await adminData();
+      const o = await postMorning(d.board.matches, d.upcoming, tgBuild, { force: true });
+      r = o.posted ? "Picks posted." : `Nothing posted: ${o.skipped}.`;
+    } else if (req.params.action === "results") {
+      const d = await adminData();
+      const o = await postResults(d.board.matches, { force: true });
+      r = o.posted ? "Results posted." : `Nothing posted: ${o.skipped}.`;
+    } else return res.status(404).send("Unknown action.");
+  } catch (e) { console.error("Admin telegram action:", e.message); r = `Failed: ${e.message}`; }
+  res.redirect(303, `/admin/telegram?r=${encodeURIComponent(r)}`);
+});
+
 app.get("/healthz", (req, res) => res.send("ok"));
 
 // ---------- search-engine files ----------
@@ -573,6 +623,7 @@ app.listen(PORT, () => {
       for (const c of CATEGORIES) if (c.kind === "acca") resolveAcca(c, upcoming);
       await logPicks(matches);
       await settleFinished(matches);
+      await tgTick(matches, upcoming, tgBuild);
     } catch (e) { console.error("Background tick:", e.message); }
   };
   setTimeout(tick, 15 * 1000);

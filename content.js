@@ -430,8 +430,8 @@ export const CONTACT = {
   whatsappLink: "https://wa.me/2349154697507",
   telegramPersonal: "@Aiam_B",
   telegramPersonalLink: "https://t.me/Aiam_B",
-  channel: "t.me/sportypredictz1",
-  channelLink: "https://t.me/sportypredictz1",
+  channel: "t.me/goaldossierr",
+  channelLink: "https://t.me/goaldossierr",
   email: "allotips8@gmail.com",
   emailLink: "mailto:allotips8@gmail.com"
 };

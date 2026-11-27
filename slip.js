@@ -130,6 +130,18 @@ function slipText(s) {
   return [`GoalDossier AI slip`, `${s.target} odds · ${dayName} · ${t}`, ...lines, `Total odds: ${fmt(s.total)}`, `Information only. Not a guarantee. 18+ · Bet responsibly.`].join("\n");
 }
 
+function xSlipText(s) {
+  const head = `GoalDossier ${s.target} odds slip`;
+  const tail = `Total odds ${fmt(s.total)}. 18+, no guarantees.`;
+  let out = head;
+  for (let i = 0; i < s.legs.length; i++) {
+    const l = s.legs[i], line = `${l.match.h} v ${l.match.a}: ${l.pick} @ ${fmt(l.odd)}`, rest = s.legs.length - i - 1;
+    if ((out + "\n" + line + (rest ? `\n+${rest} more` : "") + "\n" + tail).length > 240) { out += `\n+${s.legs.length - i} more`; break; }
+    out += "\n" + line;
+  }
+  return out + "\n" + tail;
+}
+
 function popupHtml(s) {
   const t = MODE_TEXT[s.mode].title;
   return `<div class="sb-sheet" role="document">
@@ -146,6 +158,7 @@ function popupHtml(s) {
       <button class="sb-btn" data-act="copy">Copy</button>
       <a class="sb-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(slipText(s) + "\n" + location.origin + "/build-slip")}">WhatsApp</a>
       <a class="sb-btn" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(location.origin + "/build-slip")}&text=${encodeURIComponent(slipText(s))}">Telegram</a>
+      <a class="sb-btn" target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(xSlipText(s))}&url=${encodeURIComponent(location.origin + '/build-slip')}">X</a>
     </div>
     <div class="sb-actions">
       <button class="sb-btn solid" data-act="save">Add to My slip</button>

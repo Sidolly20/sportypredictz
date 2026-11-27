@@ -538,7 +538,7 @@ ${o.body}
   <div class="foot-grid">
     <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join"><button type="button" class="linkish" data-contact="channel">Telegram channel</button><button type="button" class="linkish" data-contact="whatsapp">WhatsApp</button><button type="button" class="linkish" data-contact="email">Email</button></p></div>
     <div class="foot-col"><h5>Predictions</h5><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
-    <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
+    <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
     <div class="foot-col"><h5>Site</h5><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
   </div>
   <div class="foot-bar"><p><b class="age-pill">18+</b> ${SITE_NAME} is an information site, not a bookmaker, and takes no bets. Odds can change at any time. Predictions are estimates, not guarantees. Bet only where it is legal and only what you can afford to lose.</p><span>&copy; ${new Date().getFullYear()} ${SITE_NAME}</span></div>
@@ -923,7 +923,7 @@ export function leaguesPage(ctx, { leagues, counts }) {
   const pop = leagues.filter((l) => leagueRank(l.name) < 100);
   const rest = leagues.filter((l) => leagueRank(l.name) >= 100);
   const body = `${crumbs([["Home", "/"], ["Leagues", "/leagues"]])}
-  <header class="ph5"><h1>Football leagues</h1><p class="ph5-s">Pick a league for its table, upcoming matches, odds and predictions.</p></header>
+  <header class="ph5"><h1>Football leagues</h1><p class="ph5-s">Pick a league for its table, upcoming matches, odds and predictions. Looking for Nigeria, CAF or North Africa? See <a href="/african-football-predictions">African football predictions</a>.</p></header>
   ${pop.length ? `<section class="sec" aria-labelledby="h-pop"><div class="sec-h"><h2 id="h-pop">Popular leagues</h2></div><div class="leaguegrid big">${pop.map(card).join("")}</div></section>` : ""}
   ${rest.length ? `<section class="sec" aria-labelledby="h-more"><div class="sec-h"><h2 id="h-more">${pop.length ? "More leagues and cups" : "All leagues"}</h2></div><div class="leaguegrid big">${rest.map(card).join("")}</div></section>` : ""}
   ${leagues.length ? "" : `<div class="empty">Leagues appear once matches are loaded.</div>`}`;

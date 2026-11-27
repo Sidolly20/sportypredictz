@@ -310,7 +310,7 @@
     email: "bWFpbHRvOmFsbG90aXBzOEBnbWFpbC5jb20=",
     whatsapp: "aHR0cHM6Ly93YS5tZS8yMzQ5MTU0Njk3NTA3",
     telegram: "aHR0cHM6Ly90Lm1lL0FpYW1fQg==",
-    channel: "aHR0cHM6Ly90Lm1lL3Nwb3J0eXByZWRpY3R6MQ=="
+    channel: "aHR0cHM6Ly90Lm1lL2dvYWxkb3NzaWVycg=="
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("[data-contact]");

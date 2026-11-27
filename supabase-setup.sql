@@ -63,3 +63,11 @@ create table if not exists acca_slips (
   primary key (day, slug)
 );
 alter table acca_slips enable row level security;   -- locked: only the server's service key can read/write
+
+-- Telegram channel: remembers what was posted in the morning so the night results use the same picks and a restart never double-posts.
+create table if not exists tg_state (
+  key        text primary key,
+  value      jsonb not null default '{}',
+  updated_at timestamptz default now()
+);
+alter table tg_state enable row level security;   -- locked: only the server's service key can read/write
