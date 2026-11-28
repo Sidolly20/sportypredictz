@@ -11,7 +11,7 @@ const BASE = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
 const ON = !!(BASE && KEY);
 const TABLE = `${BASE}/rest/v1/acca_slips`;
-export const accaStatus = { on: ON, loaded: 0, saved: 0, lastError: null };
+export const accaStatus = { on: ON, ready: !ON, loaded: 0, saved: 0, lastError: null };
 
 const state = new Map(); // "day|slug" -> { day, slug, mode, frozen, tier, legs }
 let latest = new Map();  // board matches by id (with live score and result attached)
@@ -28,28 +28,65 @@ async function sb(url, opt = {}) {
   return t ? JSON.parse(t) : null;
 }
 
+// Until the saved slips have been read from the database once, the site must not write anything: an automatic slip saved
+// too early would replace a hand-made one that is still waiting in the database.
+let ready = !ON;
+let loading = false;
+const touched = new Map(); // key -> time of the last change made here, so a database re-read cannot undo a fresh change
+export const accaReady = () => ready;
+const fresh = (key) => Date.now() - (touched.get(key) || 0) < 60e3;
+
 export async function loadAccas() {
-  if (!ON) return;
+  if (!ON || loading) return;
+  loading = true;
   try {
     const t = todayKey();
     const rows = await sb(`${TABLE}?day=in.(${addDays(t, -3)},${addDays(t, -2)},${addDays(t, -1)},${t},${addDays(t, 1)},${addDays(t, 2)})&select=*`);
-    for (const r of rows || []) state.set(`${r.day}|${r.slug}`, { day: r.day, slug: r.slug, mode: r.mode, frozen: !!r.frozen, tier: r.tier || 0, legs: r.legs || [] });
-    accaStatus.loaded = (rows || []).length;
+    let n = 0;
+    for (const r of rows || []) {
+      const key = `${r.day}|${r.slug}`, local = state.get(key);
+      if (fresh(key)) continue;
+      // A hand-made slip in the database always wins over what this server holds.
+      if (!local || (r.mode === "manual" && (local.mode !== "manual" || sig(local.legs) !== sig(r.legs || [])))) {
+        state.set(key, { day: r.day, slug: r.slug, mode: r.mode, frozen: !!r.frozen, tier: r.tier || 0, legs: r.legs || [] });
+      }
+      n++;
+    }
+    ready = true;
+    accaStatus.ready = true;
+    accaStatus.loaded = n;
     accaStatus.lastError = null;
-  } catch (e) { accaStatus.lastError = e.message; }
+  } catch (e) { accaStatus.lastError = `load: ${e.message}`; }
+  loading = false;
+  if (!ready) setTimeout(loadAccas, 10e3).unref?.();   // keep trying until the database answers
 }
+// Re-read every few minutes so this server never drifts from the saved hand-made slips.
+if (ON) setInterval(loadAccas, 3 * 60e3).unref?.();
 
+const withRetry = async (fn, tries = 4) => {
+  for (let i = 0; i < tries; i++) {
+    try { return await fn(); } catch (e) { accaStatus.lastError = `save: ${e.message}`; if (i === tries - 1) throw e; await new Promise((r) => setTimeout(r, [2e3, 5e3, 15e3][i] || 15e3)); }
+  }
+};
 function persist(rec) {
-  if (!ON) return;
-  sb(`${TABLE}?on_conflict=day,slug`, {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify([{ day: rec.day, slug: rec.slug, mode: rec.mode, frozen: rec.frozen, tier: rec.tier || 0, legs: rec.legs, updated_at: new Date().toISOString() }])
-  }).then(() => { accaStatus.saved++; accaStatus.lastError = null; }).catch((e) => { accaStatus.lastError = e.message; });
+  if (!ON || !ready) return;
+  const row = { day: rec.day, slug: rec.slug, mode: rec.mode, frozen: rec.frozen, tier: rec.tier || 0, legs: rec.legs, updated_at: new Date().toISOString() };
+  const q = `day=eq.${encodeURIComponent(rec.day)}&slug=eq.${encodeURIComponent(rec.slug)}`;
+  touched.set(`${rec.day}|${rec.slug}`, Date.now());
+  withRetry(async () => {
+    if (rec.mode === "manual") {
+      await sb(`${TABLE}?on_conflict=day,slug`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify([row]) });
+    } else {
+      // An automatic slip can create a missing row or update an automatic one, but it can never replace a hand-made one.
+      await sb(`${TABLE}?on_conflict=day,slug`, { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify([row]) });
+      await sb(`${TABLE}?${q}&mode=eq.auto`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ frozen: row.frozen, tier: row.tier, legs: row.legs, updated_at: row.updated_at }) });
+    }
+  }).then(() => { accaStatus.saved++; accaStatus.lastError = null; }).catch(() => { /* lastError already set */ });
 }
 function unpersist(day, slug) {
   if (!ON) return;
-  sb(`${TABLE}?day=eq.${encodeURIComponent(day)}&slug=eq.${encodeURIComponent(slug)}`, { method: "DELETE" }).catch((e) => { accaStatus.lastError = e.message; });
+  touched.set(`${day}|${slug}`, Date.now());
+  withRetry(() => sb(`${TABLE}?day=eq.${encodeURIComponent(day)}&slug=eq.${encodeURIComponent(slug)}`, { method: "DELETE" })).catch(() => {});
 }
 
 // Called on every page request with the current board (live scores and results already attached).
@@ -110,6 +147,7 @@ export function resolveAcca(cat, upcoming, day = todayKey()) {
   const built = buildAccaSure(upcoming, cat.acca.target, cat.acca.legs);
   if (built) {
     const legs = built.legs.map(slimLeg);
+    if (!ready) return pack({ day: todayKey(), slug: cat.slug, mode: "auto", frozen: false, tier: built.tier, legs });   // shown, but not kept yet
     if (!rec || sig(rec.legs) !== sig(legs)) {
       rec = { day: todayKey(), slug: cat.slug, mode: "auto", frozen: false, tier: built.tier, legs };
       state.set(key, rec);
@@ -157,6 +195,7 @@ function saveManual(cat, legs, day = todayKey()) {
   persist(rec);
 }
 export function addLeg(cat, upcoming, match, k, day = todayKey()) {
+  if (!ready) return false;
   const d = Object.values(marketsOf(match)).flat().find((x) => x.k === k && Number(x.odd) > 1);
   if (!d) return false;
   const legs = seedLegs(cat, upcoming, day).filter((l) => Number(l.id) !== Number(match.id));
@@ -166,6 +205,7 @@ export function addLeg(cat, upcoming, match, k, day = todayKey()) {
   return true;
 }
 export function removeLeg(cat, upcoming, matchId, day = todayKey()) {
+  if (!ready) return false;
   const legs = seedLegs(cat, upcoming, day);
   const next = legs.filter((l) => Number(l.id) !== Number(matchId));
   if (next.length === legs.length) return false;
@@ -174,6 +214,8 @@ export function removeLeg(cat, upcoming, matchId, day = todayKey()) {
 }
 // Back to the automatic slip.
 export function resetAuto(cat, day = todayKey()) {
+  if (!ready) return false;
   state.delete(keyOf(cat.slug, day));
   unpersist(day, cat.slug);
+  return true;
 }

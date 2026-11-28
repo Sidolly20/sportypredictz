@@ -187,7 +187,7 @@ const odds = (n) => Number(n).toFixed(2);
 const modeBadge = (manual) => (manual ? `<span class="badge b-blue">Hand-picked</span>` : `<span class="badge b-grey">Automatic</span>`);
 
 // ---------- dashboard ----------
-export function dashboardPage({ slips, stats, tg, flash }) {
+export function dashboardPage({ slips, stats, tg, flash, saveWarn }) {
   const kpi = (label, v) => `<div class="card kpi"><small>${esc(label)}</small><b>${esc(v)}</b></div>`;
   const cards = slips.map((s) => `<div class="card"><div class="card-h"><h2>${esc(s.name)}</h2>${modeBadge(s.manual)}</div>
     ${s.legs ? `<div class="row" style="gap:22px"><div><small class="sub">Total odds</small><div style="font-size:24px;font-weight:700">${odds(s.total)}</div></div><div><small class="sub">Legs</small><div style="font-size:24px;font-weight:700">${s.legs}</div></div></div>`
@@ -196,6 +196,7 @@ export function dashboardPage({ slips, stats, tg, flash }) {
     <div class="row" style="margin-top:14px"><a class="btn pri sm" href="/admin/slips/${esc(s.slug)}">${s.manual ? "Edit slip" : "Pick games"}</a></div></div>`).join("");
   const tgBadge = !tg.enabled ? `<span class="badge b-bad">Bot token missing</span>` : tg.lastError ? `<span class="badge b-warn">Needs attention</span>` : `<span class="badge b-ok">Connected</span>`;
   return { title: "Dashboard", active: "dash", flash, body: `<div class="top"><div><h1>Dashboard</h1><p class="sub">Today's slips, channel status and site data at a glance.</p></div></div>
+    ${saveWarn ? `<div class="note" style="margin-bottom:18px"><b>Check this:</b> ${esc(saveWarn)}</div>` : ""}
     <div class="grid g4" style="margin-bottom:18px">${kpi("Matches on the board", stats.board)}${kpi("Upcoming today", stats.today)}${kpi("Live now", stats.live)}${kpi("Slips hand-picked", `${slips.filter((s) => s.manual).length} of ${slips.length}`)}</div>
     <div class="card-h" style="margin:22px 0 10px"><h2>Accumulators</h2></div><div class="grid g2">${cards}</div>
     <div class="card" style="margin-top:18px"><div class="card-h"><h2>Telegram channel</h2>${tgBadge}</div>

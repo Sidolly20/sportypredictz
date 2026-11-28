@@ -374,7 +374,10 @@ app.get("/admin", async (req, res) => {
     const slips = slipSummaries(d.upcoming), today = todayKey(), st = await tgSnapshot();
     const cards = slips.map((s) => ({ slug: s.slug, name: s.name, legs: s.legs, total: s.total, manual: s.manual,
       note: !s.manual && s.legs > ((s.cat.acca && s.cat.acca.legs) || 3) + 1 ? `The automatic slip has ${s.legs} legs at low odds each. A shorter hand-picked slip reads better.` : "" }));
-    adminPage(res, dashboardPage({ slips: cards, flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
+    const saveWarn = !accaStatus.on ? "Slips are NOT being saved: SUPABASE_URL or SUPABASE_SERVICE_KEY is missing on the server, so every restart wipes your hand-picked slips."
+      : !accaStatus.ready ? "Your saved slips are still loading from the database. Edits are paused until they load." + (accaStatus.lastError ? ` (${accaStatus.lastError})` : "")
+      : accaStatus.lastError ? `The last save to the database failed: ${accaStatus.lastError}. Hand-picked slips may not survive a restart.` : "";
+    adminPage(res, dashboardPage({ saveWarn, slips: cards, flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
       stats: { board: d.board.matches.length, today: d.upcoming.filter((m) => dayKey(m.ts) === today).length, live: (d.live.matches || []).length },
       tg: { enabled: tgEnabled, chat: tgStatus.chat, storage: tgStatus.storage, lastError: tgStatus.lastError, morningDay: st.morningDay, resultsDay: st.resultsDay } }), slips);
   } catch (e) { console.error("Admin error:", e.message); res.status(500).send("Admin page error"); }
@@ -435,7 +438,7 @@ app.post("/admin/add", ...adminAction((cat, d, b, day) => {
   return m && dayKey(m.ts) === day ? addLeg(cat, d.upcoming, m, k, day) : false;
 }));
 app.post("/admin/remove", ...adminAction((cat, d, b, day) => removeLeg(cat, d.upcoming, b.mid, day)));
-app.post("/admin/reset", ...adminAction((cat, d, b, day) => { resetAuto(cat, day); }));
+app.post("/admin/reset", ...adminAction((cat, d, b, day) => resetAuto(cat, day)));
 
 
 // ---------- Telegram channel (see telegram.js) ----------
