@@ -20,11 +20,11 @@ import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, 
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, tgSnapshot, xMorningText, xResultsText, xIntent } from "./telegram.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
+import { SITE_URL } from "./siteUrl.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SITE_URL = (process.env.SITE_URL || "").replace(/\/+$/, "");
 
 // Search-engine ownership checks. Set these in Render > Environment (all optional):
 //   GOOGLE_SITE_VERIFICATION = the code from Google's "HTML tag" method (the long text after content=), or the whole <meta> tag
@@ -575,7 +575,8 @@ app.get("/sitemap.xml", async (req, res) => {
     ...board.matches.filter((m) => m.prediction && m.odds?.home_win && m.res?.state !== "live").slice(0, 400).map((m) => [matchPath(m), 0.5, dayKey(m.ts)])
   ];
   const day = today;
-  res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([p, pr, lm]) => `<url><loc>${origin}${p}</loc><lastmod>${lm || day}</lastmod><priority>${pr}</priority></url>`).join("\n")}\n</urlset>`);
+  const steady = new Set(["/advertise", "/teams", ...Object.keys(PAGES).map((s) => `/${s}`)]); // fixed writing: no made-up update date
+  res.type("application/xml").send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([p, pr, lm]) => `<url><loc>${origin}${p}</loc>${steady.has(p) ? "" : `<lastmod>${lm || day}</lastmod>`}<priority>${pr}</priority></url>`).join("\n")}\n</urlset>`);
 });
 
 // ---------- brand assets, install manifest, AI-readable summary ----------

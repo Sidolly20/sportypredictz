@@ -1,3 +1,4 @@
+import { SITE_URL } from "./siteUrl.js";
 // telegram.js - posts to the GoalDossier Telegram channel.
 //   Morning (default 07:30 Lagos time): today's banker picks and the 2 odds accumulator.
 //   Night: the result of every pick that was posted, wins AND losses.
@@ -28,7 +29,7 @@ const MORNING = hm(process.env.TELEGRAM_MORNING_TIME, 7 * 60 + 30);
 const MORNING_END = 11 * 60; // after 11:00 a missed morning post is skipped for the day
 const RESULTS_AFTER = hm(process.env.TELEGRAM_RESULTS_AFTER, 20 * 60);
 const DEADLINE = hm(process.env.TELEGRAM_DEADLINE, 23 * 60 + 45);
-const SITE = (process.env.SITE_URL || "https://goaldossier.com").replace(/\/+$/, "");
+const SITE = SITE_URL;
 
 const SB = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";

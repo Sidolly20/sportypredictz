@@ -635,7 +635,7 @@ function homeStory(matches, groups, liveItems, ctx) {
   if (liveItems.length) ps.push(`In play now: ${joinAnd(liveItems.slice(0, 5).map((m) => `${scoreTxt(m)} (${resOf(m).label || "live"})`))}.`);
   if (best.length) ps.push(say(seed + "b", [
     `The model's firmest calls right now: ${joinAnd(best.map((b2) => `${b2.label} in ${vs(b2.m)} (${Math.round(b2.pct)}%)`))}.`,
-    `Safest-looking picks at the moment: ${joinAnd(best.map((b2) => `${vs(b2.m)}, ${b2.label} (${Math.round(b2.pct)}%)`))}.`
+    `Strongest-looking picks at the moment: ${joinAnd(best.map((b2) => `${vs(b2.m)}, ${b2.label} (${Math.round(b2.pct)}%)`))}.`
   ]));
   if (ctx.record && ctx.record.total) ps.push(`We keep score on ourselves: ${ctx.record.won} of our last ${ctx.record.total} finished picks won${ctx.record.rate !== null ? ` (${ctx.record.rate}%)` : ""}.`);
   return `<section class="story"><h2>Today's football picture</h2>${ps.map((p) => `<p>${esc(p)}</p>`).join("")}<small class="mono">Written from live data · refreshed ${esc(clock(Date.now()))}</small></section>`;
@@ -772,6 +772,10 @@ export function daySummary(list, key) {
   return out.map((t) => `<p>${esc(t)}</p>`).join("");
 }
 
+const leagueLinks = (list, label) => {
+  const all = [...new Map(list.filter((m) => m.league.id != null).map((m) => [m.league.id, m.league])).values()];
+  return all.length ? `<section class="prose"><h2>Leagues playing ${esc(label)}</h2><ul>${all.map((l) => `<li><a href="${leaguePath(l)}">${esc(l.name)} predictions</a></li>`).join("")}</ul></section>` : "";
+};
 export function dayPage(ctx, { matches, days, key }) {
   const today = todayKey();
   const list = matches.filter((m) => dayKey(m.ts) === key);
@@ -797,6 +801,7 @@ export function dayPage(ctx, { matches, days, key }) {
   ${list.length ? `<section class="prose daysum"><h2>${esc(Label)} at a glance</h2>${daySummary(list, key)}</section>` : ""}
   ${list.length ? `<section class="sec" aria-labelledby="h-list"><div class="sec-h"><h2 id="h-list">${esc(Label)}'s matches by league</h2></div>${toolbar(groups)}${leagueBlocks(groups, { openN: 8, feedAfter: 6, level: 3 })}</section>` : `<div class="empty">No matches found for this day yet.<br>Try another day above.</div>`}
   <section class="prose"><h2>About these predictions</h2><p>Kick-off times are shown in your own time zone. Odds are a single market consensus price, and the model percentages are estimates. Tap any odds button to add it to your pick slip, or open a match for the full breakdown. Looking for a particular market? See <a href="/predictions/over-2-5-goals">over 2.5 goals</a>, <a href="/predictions/both-teams-to-score">both teams to score</a> and <a href="/predictions/banker-picks">banker picks</a>.</p></section>
+  ${leagueLinks(list, label)}
   ${faq.length ? faqHtml(faq) : ""}`;
   const title = fitTitle([`Football Predictions ${Label}: Free Tips & Odds | ${SITE_NAME}`, `Football Predictions ${Label} | ${SITE_NAME}`]);
   const desc = cut(`Football predictions for ${nice}: ${list.length} matches with win probabilities, over/under and BTTS picks and odds.${picks[0] ? ` Strongest pick: ${picks[0].tp.label} (${Math.round(picks[0].tp.pct)}%).` : ""}`);
@@ -900,6 +905,12 @@ export function weekendPage(ctx, { matches, results = [] }) {
   };
 }
 
+const guideFor = (slug) => {
+  const g = /both-teams/.test(slug) ? ["btts-gg-explained", "what BTTS and GG mean"]
+    : /goals/.test(slug) ? ["over-under-goals-explained", "how over and under goals work"]
+    : /double-chance/.test(slug) ? ["double-chance-explained", "what 1X, X2 and 12 mean"] : null;
+  return g ? `<p>New to this market? Read <a href="/${g[0]}">${g[1]}</a>.</p>` : "";
+};
 export function categoryPage(ctx, { cat, matches }) {
   const path = `/predictions/${cat.slug}`;
   const others = CATEGORIES.filter((c) => c.slug !== cat.slug && (c.group === cat.group || c.featured)).slice(0, 8);
@@ -941,7 +952,7 @@ export function categoryPage(ctx, { cat, matches }) {
   <header class="ph5"><p class="ph5-d">Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}</p><h1>${esc(cat.h1)}</h1><p class="ph5-s">${esc(cat.short)}</p><div class="chips">${chip(count, isAcca(cat) ? (cat.kind === "acca-hub" ? "accas ready" : "acca ready") : count === 1 ? "pick" : "picks")}</div></header>
   ${sponsorSlot("top")}
   ${list}
-  <section class="prose"><h2>About ${esc(cat.name.toLowerCase())}</h2>${cat.intro.map((p) => `<p>${esc(p)}</p>`).join("")}<p>Looking at all matches instead? See <a href="/football-predictions-today">today's football predictions</a> or <a href="/football-predictions-tomorrow">tomorrow's</a>, and check our <a href="/track-record">track record</a> for how past picks landed.</p><p>New to odds? Read our guides on <a href="/decimal-odds-explained">decimal odds</a>, <a href="/accumulator-odds-explained">accumulator odds</a>, and <a href="/bookmaker-margin-explained">bookmaker margin</a>.</p></section>
+  <section class="prose"><h2>About ${esc(cat.name.toLowerCase())}</h2>${cat.intro.map((p) => `<p>${esc(p)}</p>`).join("")}<p>Looking at all matches instead? See <a href="/football-predictions-today">today's football predictions</a> or <a href="/football-predictions-tomorrow">tomorrow's</a>, and check our <a href="/track-record">track record</a> for how past picks landed.</p>${guideFor(cat.slug)}<p>New to odds? Read our guides on <a href="/decimal-odds-explained">decimal odds</a>, <a href="/accumulator-odds-explained">accumulator odds</a>, and <a href="/bookmaker-margin-explained">bookmaker margin</a>.</p></section>
   ${faqHtml(cat.faq, `${cat.name}: frequently asked questions`)}
   <section class="sec"><div class="sec-h"><h2>More prediction types</h2><a href="/predictions">See all</a></div><div class="catgrid small">${others.map((c) => `<a class="catcard" href="/predictions/${c.slug}"><b>${esc(c.name)}</b><span>${esc(c.short)}</span></a>`).join("")}</div></section>`;
   const title = fitTitle([cat.title + ` | ${SITE_NAME}`, cat.title]);

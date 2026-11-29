@@ -305,7 +305,7 @@ export const CATEGORIES = [
     slug: "acca-2-odds", group: "Accumulators", kind: "acca", acca: { target: 2, legs: 3 }, featured: true,
     name: "2 odds accumulator",
     short: "A short acca built to land around 2.00.",
-    title: "2 Odds Accumulator Tips Today: Safe 2.00 Football Acca",
+    title: "2 Odds Accumulator Tips Today: 2.00 Football Acca",
     desc: "Today's 2 odds accumulator: two or three of the model's most likely results stacked to about 2.00 total odds. Add it to your slip in one tap.",
     h1: "2 odds accumulator",
     intro: [
@@ -510,6 +510,43 @@ export const TEAMS_WITH_FACTS = TEAMS.map((t) => ({ ...t, ...(TEAM_FACTS[t.slug]
 export const TEAM_BY_SLUG = Object.fromEntries(TEAMS_WITH_FACTS.map((t) => [t.slug, t]));
 
 export const PAGES = {
+  "btts-gg-explained": {
+    title: "BTTS and GG Meaning: Both Teams to Score Explained",
+    desc: "What BTTS, GG and NG mean, which scorelines win, how it differs from over 2.5 goals and what to check before a match.",
+    h1: "BTTS and GG: both ends of the pitch",
+    body: [
+      `<p>BTTS means both teams to score. Many bettors call it GG. The question is simple: will each side find the net at least once? Who wins the match makes no difference.</p>`,
+      `<h2>Which scorelines win?</h2><ul><li><b>BTTS Yes (GG) wins:</b> 1-1, 2-1, 3-2.</li><li><b>BTTS No (NG) wins:</b> 0-0, 1-0, 3-0.</li></ul>`,
+      `<h2>BTTS or over 2.5 goals?</h2><p>They look like twins until the final whistle. A 1-1 draw wins BTTS but loses over 2.5. A 3-0 win does the reverse. Pick BTTS when you expect both attacks to score, and a goals line when you only care about the total.</p>`,
+      `<h2>Before you back it</h2><ul><li>Does each team score regularly, home or away?</li><li>Is a key striker or goalkeeper missing?</li><li>Is one side so much stronger that the other may be shut out?</li></ul>`,
+      `<p>See the matches that clear our rule on <a href="/predictions/both-teams-to-score">both teams to score predictions</a> and <a href="/predictions/both-teams-not-to-score">BTTS No predictions</a>.</p>`,
+      `<p><b>18+ only.</b> No bet is certain. See <a href="/responsible-gambling">responsible gambling</a>.</p>`
+    ].join("")
+  },
+  "over-under-goals-explained": {
+    title: "Over/Under Goals Explained: 1.5, 2.5 and 3.5",
+    desc: "What over and under 1.5, 2.5 and 3.5 goals mean, with winning and losing scorelines and how to choose a line.",
+    h1: "Over/under goals: pick your line",
+    body: [
+      `<p>An over/under bet is about the total number of goals, counting both teams. The half goal means there is no tie on the line: your pick wins or loses.</p>`,
+      `<h2>The three common lines</h2><ul><li><b>Over 1.5</b> needs two goals or more. 1-1 wins, 1-0 loses.</li><li><b>Over 2.5</b> needs three or more. 2-1 wins, 1-1 loses.</li><li><b>Over 3.5</b> needs four or more. 3-1 wins, 2-1 loses.</li></ul><p>Each under bet wins on the other side of the same line.</p>`,
+      `<h2>Choosing a line</h2><p>A lower over line lands more often and pays less. A higher one pays more and misses more. Compare the chance with the price before you choose.</p>`,
+      `<p>Today's matches: <a href="/predictions/over-1-5-goals">over 1.5</a>, <a href="/predictions/over-2-5-goals">over 2.5</a>, <a href="/predictions/under-2-5-goals">under 2.5</a>, <a href="/predictions/over-3-5-goals">over 3.5</a> and <a href="/predictions/under-3-5-goals">under 3.5</a>.</p>`,
+      `<p><b>18+ only.</b> No bet is certain. See <a href="/responsible-gambling">responsible gambling</a>.</p>`
+    ].join("")
+  },
+  "double-chance-explained": {
+    title: "Double Chance Explained: What 1X, X2 and 12 Mean",
+    desc: "Double chance covers two of the three match results. Learn 1X, X2 and 12, why the odds are shorter and when it can still lose.",
+    h1: "Double chance: two results, one pick",
+    body: [
+      `<p>A match can end three ways: home win, draw or away win. Double chance lets one bet cover two of them.</p>`,
+      `<h2>The three choices</h2><ul><li><b>1X:</b> home win or draw. Loses only if the away team wins.</li><li><b>X2:</b> draw or away win. Loses only if the home team wins.</li><li><b>12:</b> either team wins. Loses only on a draw.</li></ul>`,
+      `<h2>The trade</h2><p>Covering two results means shorter odds. At 1.25 a bet must win 80 times in 100 just to break even, so a wide net still needs a fair price.</p>`,
+      `<p>See <a href="/predictions/double-chance">double chance predictions</a>, <a href="/predictions/double-chance-1x">1X</a>, <a href="/predictions/double-chance-x2">X2</a> and <a href="/predictions/double-chance-12">12</a>.</p>`,
+      `<p><b>18+ only.</b> No bet is certain. See <a href="/responsible-gambling">responsible gambling</a>.</p>`
+    ].join("")
+  },
   "how-we-predict": {
     title: "How Our Football Predictions Work | GoalDossier",
     desc: "How GoalDossier builds football predictions: where the odds come from, how bookmaker margins are removed, what the model does, and what it cannot do.",
@@ -590,9 +627,9 @@ export const PAGES = {
     ].join("")
   },
   "how-it-works": {
-    title: "How GoalDossier Predictions Work",
+    title: "How to Read GoalDossier Predictions: Odds, Edge and Accas",
     desc: "How to read the probabilities, odds, model edge and accumulator tips on GoalDossier, and what they can and cannot tell you.",
-    h1: "How our predictions work",
+    h1: "How to read our predictions",
     body: [
       "<h2>Model probability</h2>",
       "<p>For each match the model estimates the chance of a home win, a draw and an away win, plus the chance of over 2.5 goals and of both teams scoring. These are percentages that add up across the three results.</p>",
@@ -674,7 +711,8 @@ export const PAGES = {
       "<h2>Signs it may be becoming a problem</h2>",
       "<p>Betting more than you planned, hiding it from people close to you, borrowing to bet, or feeling anxious when you are not betting. If that sounds familiar, stop and talk to someone you trust.</p>",
       "<h2>Where to get help</h2>",
-      "<p>Look for a gambling support organisation in your country, or ask your bookmaker to set deposit limits or close your account. Support is available and asking for it is a strong thing to do.</p>"
+      "<p>In Nigeria, contact <a href=\"https://gamblealert.org/contact/\">Gamble Alert</a> on <a href=\"tel:+2347058890073\">+234 705 889 0073</a>. In the UK, call the <a href=\"https://www.gamcare.org.uk/\">National Gambling Helpline</a> on <a href=\"tel:08088020133\">0808 8020 133</a>, open 24 hours.</p>",
+      "<p>Elsewhere, look for a gambling support organisation in your country. You can also ask your bookmaker to set deposit limits or close your account. Asking for help is a strong thing to do.</p>"
     ].join("")
   },
   terms: {
