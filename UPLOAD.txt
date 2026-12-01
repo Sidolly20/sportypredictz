@@ -1,0 +1,6 @@
+GoalDossier Case Room - upload steps
+1. Unzip. You should see 6 files: slip.js, slip-engine.js, case.css, views.js, server.js, README.md
+2. GitHub -> your GoalDossier repo -> Add file -> Upload files -> drag all 6 in -> Commit changes.
+   (views.js, server.js and README.md REPLACE the old ones, so upload them from this zip, not from older copies.)
+3. Render redeploys by itself. When it is Live, open /build-slip and tap "Open a case".
+No new settings or packages are needed.

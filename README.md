@@ -62,3 +62,10 @@ Rows older than `STORE_KEEP_DAYS` (default 14) are removed automatically. `/api/
 - `/track-record` shows every settled pick the site keeps (overall rate, rate per market, months and the recent list). It reads the same record as the homepage.
 - Telegram and WhatsApp links appear in the footer and in the side column of the homepage and under each match.
 - Optional analytics: set `GOATCOUNTER_CODE` in Render to your GoatCounter code. Leave it unset to keep analytics off.
+
+## The Case Room (AI slip builder at /build-slip)
+Files: `slip.js` (the app), `slip-engine.js` (the maths), `case.css` (the look), `views.js` (the page), `server.js` (routes).
+- Any target odds 1.5 to 50, risk dial, market and league filters; pick games yourself; paste a slip.
+- Weakest link, softer swap, 100 tries, match-day replay (a simulation from model chances), stake guard.
+- Archive: saved cases live in the visitor's browser and are marked from `/api/slip-scores` (final scores).
+- Share card is drawn on a canvas in the browser. No paid service, no language model.

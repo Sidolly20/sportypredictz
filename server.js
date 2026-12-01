@@ -76,6 +76,9 @@ if (oddsApi) app.use("/odds-api", oddsApi.app);
 const ASSET_V = crypto.createHash("md5")
   .update(fs.readFileSync(path.join(__dirname, "styles.css")))
   .update(fs.readFileSync(path.join(__dirname, "app.js")))
+  .update(fs.readFileSync(path.join(__dirname, "case.css")))
+  .update(fs.readFileSync(path.join(__dirname, "slip.js")))
+  .update(fs.readFileSync(path.join(__dirname, "slip-engine.js")))
   .digest("hex").slice(0, 8);
 
 // Leagues we have seen. Kept in memory, in a small file, and rebuilt from the stored matches in Supabase
@@ -635,8 +638,10 @@ const sendAsset = (file, type) => (req, res) => {
 app.get("/styles.css", sendAsset("styles.css", "text/css"));
 app.get("/app.js", sendAsset("app.js", "application/javascript"));
 app.get("/scout.js", sendAsset("scout.js", "application/javascript"));
+app.get("/case.css", sendAsset("case.css", "text/css"));
 app.get("/slip.js", sendAsset("slip.js", "application/javascript"));
-app.get("/slip-engine.js", sendAsset("slip-engine.js", "application/javascript"));
+// slip.js imports this file by its plain name, so it must always be re-checked (a stale copy would break the Case Room for a few minutes after an update).
+app.get("/slip-engine.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("slip-engine.js", { root: __dirname }); });
 
 // Data for the AI slip builder: upcoming matches with their prices and model chances. No keys, no personal data.
 const SLIP_ODDS = ["home_win", "draw", "away_win", "over_15_goals", "over_25_goals", "under_25_goals", "over_35_goals", "under_35_goals", "btts_yes", "btts_no"];
@@ -651,6 +656,23 @@ app.get("/api/slip-data", async (req, res, next) => {
       .map((m) => ({ id: m.id, lg: m.league?.name || "", h: m.home.name, a: m.away.name, t: m.kickoff || new Date(m.ts).toISOString(), d: dayKeyOf(m.ts), o: keep(m.odds, SLIP_ODDS), p: keep(m.prediction, SLIP_PRED) }));
     res.set("Cache-Control", "public, max-age=120").json({ today, tomorrow, demo: !!DEMO, updatedAt: board.updatedAt, matches });
   } catch (e) { next(e); }
+});
+// Final scores for saved cases (the Archive tab marks picks won or lost from these). ids = comma-separated match ids.
+app.get("/api/slip-scores", async (req, res) => {
+  try {
+    const want = new Set(String(req.query.ids || "").split(",").map((x) => Number(x)).filter((x) => Number.isFinite(x)).slice(0, 80));
+    const [board0, live, done0] = await Promise.all([getBoard(), withTimeout(getLive(), 4000, { matches: [] }), withTimeout(getResults(), 4000, { results: [] })]);
+    const results = [...(done0.results || []), ...(await finalScoresFor(board0.matches, live.matches, done0.results))];
+    const map = scoreMap(annotate(board0.matches, live.matches, results));
+    for (const r of results) {
+      if (map[r.id]) continue;
+      const x = annotate([r], [], [r])[0].res;
+      if (x && x.state === "ft") map[r.id] = ["ft", x.h, x.a, "FT"];
+    }
+    const out = {};
+    for (const id of want) if (map[id]) out[id] = map[id];
+    res.set("Cache-Control", "no-store").json({ scores: out, at: new Date().toISOString() });
+  } catch (e) { res.status(200).set("Cache-Control", "no-store").json({ scores: {}, error: true }); }
 });
 app.get("/build-slip", route(({ ctx }) => V.slipPage(ctx), { maxAge: 300 }));
 

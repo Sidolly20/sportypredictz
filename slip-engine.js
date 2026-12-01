@@ -81,12 +81,12 @@ export function legsOf(m) {
 }
 
 // Matches on the chosen day(s), each with its legs that clear the threshold, best first.
-export function poolFor(matches, { day, today, tomorrow, thr }) {
+export function poolFor(matches, { day, today, tomorrow, thr, markets = null, leagues = null }) {
   const want = (d) => (day === "both" ? d === today || d === tomorrow : d === (day === "tomorrow" ? tomorrow : today));
   return matches
-    .filter((m) => want(m.d))
+    .filter((m) => want(m.d) && (!leagues || !leagues.length || leagues.includes(m.lg)))
     .map((m) => {
-      const legs = legsOf(m).filter((l) => l.pct >= thr).sort((x, y) => y.pct - x.pct || y.odd - x.odd).slice(0, 3);
+      const legs = legsOf(m).filter((l) => l.pct >= thr && (!markets || !markets.length || markets.includes(l.mk))).sort((x, y) => y.pct - x.pct || y.odd - x.odd).slice(0, 3);
       return { id: m.id, lg: m.lg || "", m, legs, top: legs.length ? legs[0].pct : 0 };
     })
     .filter((x) => x.legs.length)
@@ -95,8 +95,8 @@ export function poolFor(matches, { day, today, tomorrow, thr }) {
 
 // Beam search over matches. Keeps the most likely combined chance while the total odds
 // stay inside the target band and the leg count stays inside the style's range.
-export function solve(pool, { mode, target, keep = [], exclude = new Set(), noise = 0, rng = Math.random, beam = 700 }) {
-  const T = TARGETS[target], R = LEGS[mode][target], pref = LEGS[mode].pref[target];
+export function solve(pool, { mode, target, keep = [], exclude = new Set(), noise = 0, rng = Math.random, beam = 700, band: opts_band = null, range: opts_range = null, pref: opts_pref = null }) {
+  const T = opts_band || TARGETS[target], R = opts_range || LEGS[mode][target], pref = opts_pref ?? LEGS[mode].pref[target];
   const lnLo = Math.log(T.lo), lnHi = Math.log(T.hi), lnMid = (lnLo + lnHi) / 2;
   const maxN = R[1], minN = R[0];
   const maxPerMarket = Math.max(2, Math.ceil(maxN * 0.6));
@@ -216,4 +216,207 @@ export function priceNote(leg) {
   if (gap >= 4) return "The model rates this higher than the bookmaker's price suggests.";
   if (gap <= -4) return "The bookmaker's price is more generous than the model's chance.";
   return "The model and the bookmaker's price agree closely.";
+}
+
+// =====================================================================================
+// Case Room additions (GoalDossier). Everything below is new and does not change the
+// functions above. Pure functions again: no network, no language model.
+// =====================================================================================
+
+export const MARKET_NAMES = { "1x2": "Result", dc: "Double chance", goals: "Goals", btts: "Both teams to score" };
+export const ALL_MARKETS = ["1x2", "dc", "goals", "btts"];
+
+// Any target from 1.5 to 50. The risk dial (0 careful .. 100 bold) sets how low a game's chance may go
+// and how big each game's price may be, which in turn decides how many games the slip needs.
+export const clampTarget = (t) => Math.min(50, Math.max(1.5, Number.isFinite(+t) ? +t : 3));
+export function shapeFor(target, risk = 50) {
+  target = clampTarget(target);
+  const r = Math.min(100, Math.max(0, +risk || 0));
+  const thresholds = r < 34 ? [80, 75, 70, 66] : r < 67 ? [74, 70, 66, 62] : [68, 64, 60, 56];
+  const avg = 1.3 + (r / 100) * 0.7;               // average price per game: 1.30 (careful) .. 2.00 (bold)
+  const pref = Math.max(1, Math.min(12, Math.round(Math.log(target) / Math.log(avg))));
+  const range = [Math.max(1, pref - 2), Math.min(14, pref + 2)];
+  const band = { lo: Math.max(1.3, target * 0.93), hi: target * 1.1 };
+  return { thresholds, pref, range, band, target, risk: r };
+}
+export const riskName = (r) => (r < 34 ? "Careful" : r < 67 ? "Balanced" : "Bold");
+
+export function buildCase(matches, o) {
+  const sh = shapeFor(o.target, o.risk);
+  const base = { day: o.day || "both", today: o.today, tomorrow: o.tomorrow, markets: o.markets, leagues: o.leagues };
+  const keep = (o.keep || []).map((l) => ({ ...stripMatch(l), match: l.match }));
+  for (let i = 0; i < sh.thresholds.length; i++) {
+    const thr = sh.thresholds[i];
+    const pool = poolFor(matches, { ...base, thr });
+    // Locked picks must stay selectable even if a filter or threshold would drop them.
+    const r = solve(pool, { mode: "more", target: sh.target, keep, exclude: o.exclude || new Set(), noise: o.noise || 0, rng: o.rng || Math.random, beam: 320, band: sh.band, range: sh.range, pref: sh.pref });
+    if (r) return { ...r, mode: "case", target: sh.target, risk: sh.risk, thr, fallback: i > 0, day: base.day };
+  }
+  return null;
+}
+
+// Totals for any list of legs.
+export function totalsOf(legs) {
+  let lo = 0, lp = 0, weakest = null;
+  for (const l of legs) { lo += Math.log(l.odd); lp += Math.log(Math.max(0.0001, l.pct / 100)); if (!weakest || l.pct < weakest.pct) weakest = l; }
+  const total = legs.length ? Math.exp(lo) : 0, chance = legs.length ? Math.exp(lp) * 100 : 0;
+  return { total: +total.toFixed(2), chance: +chance.toFixed(1), weakest, n: legs.length };
+}
+
+// Stamp: judged on the slip's own numbers. Never a promise.
+export function verdictOf(legs) {
+  const t = totalsOf(legs);
+  if (!legs.length) return { key: "none", word: "OPEN", text: "Add a game to start the case." };
+  if (t.weakest.pct >= 72 && t.chance >= 25) return { key: "strong", word: "STRONG", text: "Every game clears 72% and the slip is short enough to matter. Still no guarantee." };
+  if (t.weakest.pct >= 60 && t.chance >= 12) return { key: "fair", word: "FAIR", text: "A reasonable case with one or two softer games. Check the weakest link." };
+  return { key: "risky", word: "RISKY", text: t.chance < 8 ? "A long shot. Most slips like this lose." : "At least one game is shaky. Look at the weakest link." };
+}
+
+// Weakest link and the softer replacement: a pick from the same or another match whose chance is higher,
+// with a price as close to the weak pick's as possible. The new total is always reported.
+export function softerSwap(matches, slip, opts) {
+  const legs = slip.legs, t = totalsOf(legs);
+  const weak = t.weakest;
+  if (!weak || legs.length < 1) return null;
+  const used = new Set(legs.filter((l) => l !== weak).map((l) => l.id));
+  const thr = Math.max(50, weak.pct + 3);
+  const pool = poolFor(matches, { ...opts, thr, markets: opts.markets || null, leagues: opts.leagues || null });
+  const others = totalsOf(legs.filter((l) => l !== weak));
+  let best = null, bestScore = -Infinity;
+  for (const c of pool) {
+    if (used.has(c.id)) continue;
+    for (const l of legsOf(c.m)) {
+      if (l.pct < weak.pct + 3 || l.pct < 55) continue;
+      if (c.id === weak.id && l.k === weak.k) continue;
+      const newTotal = (others.n ? others.total : 1) * l.odd;
+      const gain = l.pct - weak.pct;
+      const drift = Math.abs(Math.log(newTotal / (t.total || 1)));
+      const score = gain - 14 * drift;
+      if (score > bestScore) { bestScore = score; best = { ...l, lg: c.lg, match: { id: c.m.id, h: c.m.h, a: c.m.a, lg: c.m.lg, t: c.m.t, d: c.m.d } }; }
+    }
+  }
+  if (!best) return null;
+  const nextLegs = legs.map((l) => (l === weak ? best : l));
+  const nt = totalsOf(nextLegs);
+  return { from: weak, to: best, newTotal: nt.total, newChance: nt.chance, oldTotal: t.total, oldChance: t.chance };
+}
+
+// Seeded random numbers: the same slip always draws the same 100 tickets, so a refresh does not change the story.
+export function seededRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+export const seedOf = (legs) => {
+  let h = 2166136261;
+  for (const ch of legs.map((l) => `${l.id}:${l.k}`).join("|")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+};
+
+// 100 tries: each ticket flips every game at its model chance. Legs are treated as independent.
+// Returns the tickets, how many landed, and where the losing tickets died first.
+export function simulate(legs, tries = 100, rng = seededRng(seedOf(legs))) {
+  const tickets = [], diedAt = new Array(legs.length).fill(0);
+  let won = 0;
+  for (let i = 0; i < tries; i++) {
+    const outcome = legs.map((l) => rng() * 100 < l.pct);
+    const dead = outcome.indexOf(false);
+    if (dead === -1) won++; else diedAt[dead]++;
+    tickets.push({ win: dead === -1, outcome, dead });
+  }
+  const worst = diedAt.reduce((bi, v, i, a) => (v > a[bi] ? i : bi), 0);
+  return { tickets, won, tries, diedAt, worstLeg: diedAt.some((v) => v) ? worst : -1, exact: totalsOf(legs).chance };
+}
+
+// ---------------- paste a slip ----------------
+const fold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+const STOP = new Set(["fc", "cf", "sc", "ac", "as", "afc", "club", "united", "city", "the", "de", "la", "real"]);
+const teamKeys = (name) => { const f = fold(name); const toks = f.split(" ").filter((t) => t.length > 2 && !STOP.has(t)); return { full: f, toks }; };
+
+function detectMarket(line, home, away) {
+  const s = ` ${fold(line)} `;
+  const hf = fold(home), af = fold(away);
+  const noNames = s.replace(hf, " ").replace(af, " ");
+  const num = (re) => re.test(noNames);
+  if (/\bunder\b|\bu\s?(1 5|2 5|3 5)\b/.test(noNames) || /\bu(2|3)\.?5\b/.test(noNames)) {
+    if (/3 5/.test(noNames)) return "U3.5"; return "U2.5";
+  }
+  if (/\bover\b|\bo\s?(1 5|2 5|3 5)\b/.test(noNames) || /\bo(1|2|3)\.?5\b/.test(noNames)) {
+    if (/3 5/.test(noNames)) return "O3.5"; if (/1 5/.test(noNames)) return "O1.5"; if (/2 5/.test(noNames)) return "O2.5";
+  }
+  if (num(/\b(btts no|both teams not|gg no|no goal|ng)\b/)) return "NG";
+  if (num(/\b(btts|both teams to score|both score|gg|goal goal)\b/)) return "GG";
+  if (num(/\b(1x|home or draw)\b/)) return "1X";
+  if (num(/\b(x2|draw or away)\b/)) return "X2";
+  if (num(/\b12\b/)) return "12";
+  if (num(/\bdraw\b|\bx\b/)) return "X";
+  const hHit = s.includes(hf) || teamKeys(home).toks.some((t) => s.includes(` ${t} `));
+  const aHit = s.includes(af) || teamKeys(away).toks.some((t) => s.includes(` ${t} `));
+  const pos = (nm, ks) => { const i = s.indexOf(fold(nm)); if (i >= 0) return i; const t = ks.toks.map((x) => s.indexOf(` ${x} `)).filter((x) => x >= 0); return t.length ? Math.min(...t) : -1; };
+  if (/\bwin\b|\bto win\b|\bwins\b/.test(noNames) || (hHit !== aHit && /\b(1|2)\b/.test(noNames))) {
+    if (hHit && !aHit) return "1"; if (aHit && !hHit) return "2";
+    if (hHit && aHit) return pos(home, teamKeys(home)) <= pos(away, teamKeys(away)) ? "1" : "2";
+  }
+  if (/\b1\b/.test(noNames)) return "1";
+  if (/\b2\b/.test(noNames)) return "2";
+  return null;
+}
+
+// Reads lines such as "Arsenal v Chelsea - Over 2.5 @1.80" and matches them to games still to be played.
+// Returns the picks it found (with our own price and chance), lines it could not match, and lines missing a market.
+export function parseSlipText(text, matches) {
+  const found = [], missing = [], lost = [];
+  const usedIds = new Set();
+  const lines = String(text || "").split(/\r?\n|;/).map((x) => x.trim()).filter((x) => x.length > 3).slice(0, 20);
+  for (const line of lines) {
+    const f = ` ${fold(line)} `;
+    let hit = null, score = 0;
+    for (const m of matches) {
+      const H = teamKeys(m.h), A = teamKeys(m.a);
+      const sc = (K) => (f.includes(` ${K.full} `) ? 3 : K.toks.some((t) => f.includes(` ${t} `)) ? 1 : 0);
+      const hs = sc(H), as = sc(A), tot = hs + as + (hs && as ? 2 : 0);
+      if (tot > score) { score = tot; hit = m; }
+    }
+    if (!hit || score < 1) { lost.push(line); continue; }
+    if (usedIds.has(hit.id)) { lost.push(`${line} (this game is already on the slip; one pick per game)`); continue; }
+    const k = detectMarket(line.replace(/@?\s*\d+\.\d{2}\s*$/, ""), hit.h, hit.a);
+    if (!k) { missing.push({ line, match: hit }); usedIds.add(hit.id); continue; }
+    const leg = legsOf(hit).find((l) => l.k === k);
+    if (!leg) { lost.push(`${line} (no ${k} price for this game)`); continue; }
+    usedIds.add(hit.id);
+    found.push({ ...leg, lg: hit.lg, match: { id: hit.id, h: hit.h, a: hit.a, lg: hit.lg, t: hit.t, d: hit.d } });
+  }
+  return { found, missing, lost };
+}
+
+// Fill a hand-picked case up to a target by keeping the picks and solving for the rest.
+export function fillCase(matches, o) { return buildCase(matches, o); }
+
+// How a saved pick is judged from the final score. Mirrors the site's own judge() for full time.
+export function judgeFinal(k, h, a) {
+  if (![h, a].every((x) => Number.isFinite(+x))) return null;
+  h = +h; a = +a; const t = h + a, d = h === a;
+  const map = { "1": h > a, X: d, "2": a > h, "1X": h >= a, X2: a >= h, "12": !d, "O1.5": t > 1.5, "O2.5": t > 2.5, "O3.5": t > 3.5, "U2.5": t < 2.5, "U3.5": t < 3.5, GG: h > 0 && a > 0, NG: !(h > 0 && a > 0) };
+  return k in map ? (map[k] ? "won" : "lost") : null;
+}
+
+// Swap one game for another with a similar price. `seen` holds "id:k" keys already offered, so Swap cycles.
+// Other games on the slip are untouched. A pick from the same match is allowed (a different market).
+export function swapOne(matches, legs, leg, opts, seen = new Set()) {
+  const keepIds = new Set(legs.filter((l) => l !== leg).map((l) => l.id));
+  const thr = Math.max(50, Math.min(leg.pct - 6, opts.thr || 70));
+  const pool = poolFor(matches, { ...opts, thr });
+  let best = null, bestScore = -Infinity;
+  for (const c of pool) {
+    if (keepIds.has(c.id)) continue;
+    for (const l of legsOf(c.m)) {
+      const key = `${l.id}:${l.k}`;
+      if (l.pct < thr || seen.has(key) || key === `${leg.id}:${leg.k}`) continue;
+      if (opts.markets && opts.markets.length && !opts.markets.includes(l.mk)) continue;
+      const drift = Math.abs(Math.log(l.odd / leg.odd));
+      if (drift > 0.35) continue;
+      const score = l.pct - 22 * drift;
+      if (score > bestScore) { bestScore = score; best = { ...l, lg: c.lg, match: { id: c.m.id, h: c.m.h, a: c.m.a, lg: c.m.lg, t: c.m.t, d: c.m.d } }; }
+    }
+  }
+  return best;
 }
