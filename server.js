@@ -79,6 +79,7 @@ const ASSET_V = crypto.createHash("md5")
   .update(fs.readFileSync(path.join(__dirname, "case.css")))
   .update(fs.readFileSync(path.join(__dirname, "slip.js")))
   .update(fs.readFileSync(path.join(__dirname, "slip-engine.js")))
+  .update(fs.readFileSync(path.join(__dirname, "league-country.js")))
   .digest("hex").slice(0, 8);
 
 // Leagues we have seen. Kept in memory, in a small file, and rebuilt from the stored matches in Supabase
@@ -642,6 +643,7 @@ app.get("/case.css", sendAsset("case.css", "text/css"));
 app.get("/slip.js", sendAsset("slip.js", "application/javascript"));
 // slip.js imports this file by its plain name, so it must always be re-checked (a stale copy would break the Case Room for a few minutes after an update).
 app.get("/slip-engine.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("slip-engine.js", { root: __dirname }); });
+app.get("/league-country.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("league-country.js", { root: __dirname }); });
 
 // Data for the AI slip builder: upcoming matches with their prices and model chances. No keys, no personal data.
 const SLIP_ODDS = ["home_win", "draw", "away_win", "over_15_goals", "over_25_goals", "under_25_goals", "over_35_goals", "under_35_goals", "btts_yes", "btts_no"];

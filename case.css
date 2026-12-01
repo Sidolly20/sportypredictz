@@ -307,3 +307,5 @@ body.cr-lock { overflow: hidden; }
   .cr-wire path { stroke-dasharray: none; }
 }
 @media (max-width: 380px) { .cr-big { font-size: 1.6rem; } .cr-totals { grid-template-columns: 1fr auto; } .cr-stampbox { grid-column: 1 / -1; justify-self: center; } }
+
+.cr-where { display: block; font-style: normal; font-size: .68rem; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-mute); opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

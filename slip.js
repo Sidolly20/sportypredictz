@@ -5,6 +5,7 @@ import {
   buildCase, totalsOf, verdictOf, softerSwap, swapOne, simulate, seededRng, parseSlipText, judgeFinal,
   legsOf, upcoming, shapeFor, riskName, clampTarget, MARKET_NAMES, ALL_MARKETS, priceNote, poolFor
 } from "/slip-engine.js";
+import { whereOf } from "/league-country.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -34,6 +35,7 @@ if (!S.form.markets.length) S.form.markets = [...ALL_MARKETS];
 const live = () => (S.data ? upcoming(S.data.matches) : []);
 const dayOf = (d) => (S.data && d === S.data.today ? "Today" : S.data && d === S.data.tomorrow ? "Tomorrow" : d || "");
 const timeOf = (t) => { const d = new Date(t); return Number.isFinite(+d) ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""; };
+const kickOf = (t) => { const d = new Date(t); return Number.isFinite(+d) ? d.toLocaleString("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(",", " ·") + " WAT" : ""; };
 const dateShort = (ts) => new Date(ts).toLocaleDateString([], { day: "numeric", month: "short" });
 const baseOpts = (f = S.form) => ({ day: f.day, today: S.data.today, tomorrow: S.data.tomorrow, markets: f.markets.length === ALL_MARKETS.length ? null : f.markets, leagues: f.leagues.length ? f.leagues : null });
 const saveForm = () => store.set(KEY_FORM, S.form);
@@ -197,8 +199,15 @@ function legHtml(l, i, weakKey) {
       <a class="cr-link" href="/match/${esc(l.id)}">Open the match page →</a></div>`;
   }
   return `<li class="cr-leg${weak ? " weak" : ""}${l.locked ? " locked" : ""}" style="--i:${i}">
-    <div class="cr-leg-row"><button type="button" class="cr-leg-main" data-exh="${esc(key)}" aria-expanded="${open}"><span class="cr-n">${i + 1}</span><span class="cr-lt"><b>${esc(l.match.h)} v ${esc(l.match.a)}</b><i>${esc(l.pick)} · ${dayOf(l.match.d)} ${timeOf(l.match.t)}</i>${weak ? `<u class="cr-tag">Weakest link</u>` : ""}</span><span class="cr-od"><b>${fmt(l.odd)}</b><em>${l.pct}%</em></span></button>
+    <div class="cr-leg-row"><button type="button" class="cr-leg-main" data-exh="${esc(key)}" aria-expanded="${open}"><span class="cr-n">${i + 1}</span><span class="cr-lt"><b>${esc(l.match.h)} v ${esc(l.match.a)}</b><i>${esc(l.pick)} · ${dayOf(l.match.d)} ${timeOf(l.match.t)}</i>${l.match.lg ? `<small class="cr-where">${esc(whereOf(l.match.lg))}</small>` : ""}${weak ? `<u class="cr-tag">Weakest link</u>` : ""}</span><span class="cr-od"><b>${fmt(l.odd)}</b><em>${l.pct}%</em></span></button>
     <div class="cr-leg-act"><button type="button" class="cr-ic${l.locked ? " on" : ""}" data-lock="${esc(key)}" aria-pressed="${!!l.locked}" aria-label="${l.locked ? "Unlock" : "Lock"} ${esc(l.match.h)} v ${esc(l.match.a)}" title="Lock this pick">${l.locked ? "🔒" : "🔓"}</button><button type="button" class="cr-ic" data-swap="${esc(key)}" aria-label="Swap ${esc(l.match.h)} v ${esc(l.match.a)}" title="Swap">⇄</button><button type="button" class="cr-ic" data-rm="${esc(key)}" aria-label="Remove ${esc(l.match.h)} v ${esc(l.match.a)}" title="Remove">×</button></div></div>${exh}</li>`;
+}
+
+function missLine() {
+  const L = S.cas.legs; if (L.length < 2) return "";
+  const q = L.map((l) => Math.min(0.99, Math.max(0.01, l.pct / 100))), all = q.reduce((a, b) => a * b, 1);
+  const one = q.reduce((s, _, i) => s + (1 - q[i]) * q.reduce((p, x, j) => (j === i ? p : p * x), 1), 0);
+  return `<p class="cr-p">In 100 match days like this: about <b>${Math.round(all * 100)}</b> all land, about <b>${Math.round(one * 100)}</b> miss by one game only, and <b>${Math.max(0, 100 - Math.round(all * 100) - Math.round(one * 100))}</b> miss by two or more.</p>`;
 }
 
 function gridHtml() {
@@ -206,6 +215,7 @@ function gridHtml() {
   const cells = s.tickets.map((t, i) => `<i class="${t.win ? "win" : "lose"}${S.simFresh && !REDUCED ? " pop" : ""}" style="--i:${i}"></i>`).join("");
   const fails = s.tries - s.won, w = s.worstLeg >= 0 ? S.cas.legs[s.worstLeg] : null;
   return `<div class="cr-grid" role="img" aria-label="${s.won} of ${s.tries} simulated tickets landed">${cells}</div>
+    ${missLine()}
     <p class="cr-p"><b>${s.won} of ${s.tries}</b> tickets landed in this run. The model chance is ${s.exact}%, so a run can come out higher or lower.</p>
     ${w && fails ? `<p class="cr-p">Most failed tickets died at game ${s.worstLeg + 1}: ${esc(w.match.h)} v ${esc(w.match.a)} (${esc(w.pick)}).</p>` : ""}`;
 }
@@ -288,7 +298,7 @@ function afterCaseRender() {
 
 function caseText(c) {
   const t = totalsOf(c.legs), v = verdictOf(c.legs);
-  const lines = c.legs.map((l, i) => `${i + 1}. ${l.match.h} v ${l.match.a}: ${l.pick} @ ${fmt(l.odd)}`);
+  const lines = c.legs.map((l, i) => `${i + 1}. ${l.match.h} v ${l.match.a}${l.match.lg ? ` (${whereOf(l.match.lg)})` : ""}: ${l.pick}${kickOf(l.match.t) ? ` · ${kickOf(l.match.t)}` : ""} @ ${fmt(l.odd)}`);
   return [`GoalDossier case No. ${pad(c.no)}`, ...lines, `Total odds ${fmt(t.total)} · model chance ${t.chance}% · ${v.word}`, `Estimates, not guarantees. 18+ · Bet responsibly.`, `${location.origin}/build-slip`].join("\n");
 }
 
@@ -457,7 +467,7 @@ function doFill() {
 // ---------- share card (a picture for WhatsApp status) ----------
 function fitText(ctx, text, w) { let s = String(text); while (ctx.measureText(s).width > w && s.length > 4) s = s.slice(0, -2); return s === text ? s : s.trim() + "…"; }
 function drawCard(o) {
-  const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const W = 1080, rowsN = Math.min(9, o.legs.length), by = Math.max(1010, 360 + rowsN * 112 + (o.legs.length > 9 ? 40 : 0) + 20), H = by + 340, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const x = cv.getContext("2d"), mono = 'ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace', sans = 'system-ui, -apple-system, "Segoe UI", sans-serif';
   const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#efe3c0"); g.addColorStop(1, "#e3d3a6"); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.fillStyle = "#16120c"; x.fillRect(0, 0, W, 150);
@@ -470,30 +480,31 @@ function drawCard(o) {
     x.fillStyle = "#1f1a12"; x.font = `800 30px ${mono}`; x.fillText(String(i + 1).padStart(2, "0"), 60, y);
     x.font = `700 34px ${sans}`; x.fillText(fitText(x, `${l.h} v ${l.a}`, 700), 130, y);
     x.font = `500 28px ${sans}`; x.fillStyle = "#5d5442"; x.fillText(fitText(x, l.pick, 700), 130, y + 38);
+    if (l.lg) { x.font = `600 22px ${sans}`; x.fillStyle = "#7a705a"; x.fillText(fitText(x, whereOf(l.lg), 470).toUpperCase(), 130, y + 68); }
+    if (l.t && kickOf(l.t)) { x.font = `600 22px ${sans}`; x.fillStyle = "#7a705a"; x.textAlign = "right"; x.fillText(kickOf(l.t), W - 60, y + 68); x.textAlign = "left"; }
     x.textAlign = "right"; x.fillStyle = "#1f1a12"; x.font = `800 42px ${mono}`; x.fillText(fmt(l.odd), W - 60, y + 14); x.textAlign = "left";
     if (l.mark) { x.font = `800 36px ${sans}`; x.fillStyle = l.mark === "won" ? "#1f7a4d" : l.mark === "lost" ? "#b3261e" : "#98907a"; x.fillText(l.mark === "won" ? "✔" : l.mark === "lost" ? "✘" : "·", W - 190, y + 12); }
-    x.strokeStyle = "rgba(31,26,18,.25)"; x.lineWidth = 2; x.setLineDash([3, 8]); x.beginPath(); x.moveTo(60, y + 64); x.lineTo(W - 60, y + 64); x.stroke(); x.setLineDash([]);
-    y += 92;
+    x.strokeStyle = "rgba(31,26,18,.25)"; x.lineWidth = 2; x.setLineDash([3, 8]); x.beginPath(); x.moveTo(60, y + 86); x.lineTo(W - 60, y + 86); x.stroke(); x.setLineDash([]);
+    y += 112;
   });
   if (o.legs.length > rows.length) { x.fillStyle = "#5d5442"; x.font = `600 28px ${sans}`; x.fillText(`+ ${o.legs.length - rows.length} more`, 130, y - 20); }
-  const by = 1010;
   x.fillStyle = "#1f1a12"; x.font = `800 30px ${mono}`; x.fillText("TOTAL ODDS", 60, by); x.font = `800 110px ${mono}`; x.fillText(fmt(o.total), 60, by + 110);
-  x.font = `800 30px ${mono}`; x.fillText("CHANCE", 460, by); x.font = `800 110px ${mono}`; x.fillText(`${o.chance}%`, 460, by + 110);
+  x.font = `800 30px ${mono}`; x.fillText("CHANCE", 460, by); { let fs = 110; const ct = `${o.chance}%`; x.font = `800 ${fs}px ${mono}`; while (x.measureText(ct).width > 230 && fs > 50) { fs -= 4; x.font = `800 ${fs}px ${mono}`; } x.fillText(ct, 460, by + 110); }
   const col = { strong: "#1f7a4d", fair: "#9a6b00", risky: "#b3261e", won: "#1f7a4d", lost: "#b3261e", open: "#5d5442" }[o.stamp] || "#5d5442";
   x.save(); x.translate(W - 230, by + 40); x.rotate(-0.12); x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 8; x.strokeRect(-150, -60, 300, 120); x.lineWidth = 3; x.strokeRect(-140, -50, 280, 100);
   x.font = `800 64px ${mono}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(o.word, 0, 4); x.restore();
-  x.fillStyle = "#5d5442"; x.font = `500 24px ${sans}`; x.fillText("Estimates, not guarantees. Not betting advice. 18+ · Bet responsibly.", 60, 1270);
-  x.fillStyle = "#1f1a12"; x.font = `700 26px ${mono}`; x.fillText(`${location.host}/build-slip`, 60, 1308);
+  x.fillStyle = "#5d5442"; x.font = `500 24px ${sans}`; x.fillText("Estimates, not guarantees. Not betting advice. 18+ · Bet responsibly.", 60, H - 80);
+  x.fillStyle = "#1f1a12"; x.font = `700 26px ${mono}`; x.fillText(`${location.host}/build-slip`, 60, H - 42);
   return cv.toDataURL("image/png");
 }
 function dataUrlToBlob(u) { const [h, b] = u.split(","), m = /:(.*?);/.exec(h)[1], bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m }); }
 function cardFromCase(c) {
   const t = totalsOf(c.legs), v = verdictOf(c.legs);
-  return { no: c.no, date: dateShort(c.madeAt), sub: c.origin === "paste" ? "From a pasted slip" : c.origin === "pick" ? "Hand-picked" : `Target ${fmt(c.target)} odds · ${riskName(c.risk)}`, legs: c.legs.map((l) => ({ h: l.match.h, a: l.match.a, pick: l.pick, odd: l.odd })), total: t.total, chance: t.chance, stamp: v.key, word: v.word };
+  return { no: c.no, date: dateShort(c.madeAt), sub: c.origin === "paste" ? "From a pasted slip" : c.origin === "pick" ? "Hand-picked" : `Target ${fmt(c.target)} odds · ${riskName(c.risk)}`, legs: c.legs.map((l) => ({ h: l.match.h, a: l.match.a, lg: l.match.lg, t: l.match.t, pick: l.pick, odd: l.odd })), total: t.total, chance: t.chance, stamp: v.key, word: v.word };
 }
 function cardFromArchive(c) {
   const s = caseStatus(c);
-  return { no: c.no, date: dateShort(c.madeAt), sub: s === "open" ? "Filed, waiting for results" : "Marked from the final scores", legs: c.legs.map((l) => ({ h: l.h, a: l.a, pick: l.pick, odd: l.odd, mark: legStatus(l) })), total: c.total, chance: c.chance, stamp: s, word: s === "won" ? "WON" : s === "lost" ? "LOST" : "OPEN" };
+  return { no: c.no, date: dateShort(c.madeAt), sub: s === "open" ? "Filed, waiting for results" : "Marked from the final scores", legs: c.legs.map((l) => ({ h: l.h, a: l.a, lg: l.lg, t: l.t, pick: l.pick, odd: l.odd, mark: legStatus(l) })), total: c.total, chance: c.chance, stamp: s, word: s === "won" ? "WON" : s === "lost" ? "LOST" : "OPEN" };
 }
 function showShare(card) {
   closeShare();
