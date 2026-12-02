@@ -268,8 +268,8 @@ function viewCase() {
       <ol class="cr-ticket${slam ? " printing" : ""}" style="--n:${c.legs.length}">${c.legs.map((l, i) => legHtml(l, i, weakKey)).join("")}</ol>
       <div class="cr-totals" style="--n:${c.legs.length}"><div class="cr-tot"><small>Total odds</small><b class="cr-count" data-to="${t.total}">${fmt(t.total)}</b></div>
         <div class="cr-ring" style="--p:${Math.min(100, t.chance)}"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34"/><circle class="v" cx="40" cy="40" r="34" pathLength="100"/></svg><div><b>${t.chance}%</b><small>chance</small></div></div>
-        <div class="cr-stampbox"><div class="cr-stamp cr-stamp-${v.key}${slam ? " slam" : ""}" aria-label="Verdict ${v.word}">${v.word}</div></div></div>
-      <p class="cr-verdict"><b>${v.word}.</b> ${esc(v.text)}</p>
+        <div class="cr-stampbox"><div class="cr-stamp cr-stamp-brand${slam ? " slam" : ""}" aria-label="GoalDossier stamp">GOALDOSSIER</div></div></div>
+      <p class="cr-verdict">${esc(v.text)}</p>
       <p class="cr-hint">About 1 in ${oneInText(t.chance)} slips like this come in, on average. A guide, not a promise.${note ? " " + esc(note) : ""}</p>
       <div class="cr-rebuild"><label class="cr-lab" for="crCaseRisk">Risk dial · <span id="crCaseRiskT">${riskName(c.risk)}</span></label><input id="crCaseRisk" class="cr-range" type="range" min="0" max="100" value="${c.risk}" style="--v:${c.risk}%"><div class="cr-range-l" aria-hidden="true"><span>Careful</span><span>Balanced</span><span>Bold</span></div>
         <div class="cr-row"><button type="button" class="cr-btn" data-act="rebuild">Rebuild the rest</button><button type="button" class="cr-link" data-act="newcase">New case</button></div></div>
@@ -299,7 +299,7 @@ function afterCaseRender() {
 function caseText(c) {
   const t = totalsOf(c.legs), v = verdictOf(c.legs);
   const lines = c.legs.map((l, i) => `${i + 1}. ${l.match.h} v ${l.match.a}${l.match.lg ? ` (${whereOf(l.match.lg)})` : ""}: ${l.pick}${kickOf(l.match.t) ? ` · ${kickOf(l.match.t)}` : ""} @ ${fmt(l.odd)}`);
-  return [`GoalDossier case No. ${pad(c.no)}`, ...lines, `Total odds ${fmt(t.total)} · model chance ${t.chance}% · ${v.word}`, `Estimates, not guarantees. 18+ · Bet responsibly.`, `${location.origin}/build-slip`].join("\n");
+  return [`GoalDossier case No. ${pad(c.no)}`, ...lines, `Total odds ${fmt(t.total)} · model chance ${t.chance}%`, `Estimates, not guarantees. 18+ · Bet responsibly.`, `${location.origin}/build-slip`].join("\n");
 }
 
 // ---------- case actions ----------
@@ -483,16 +483,16 @@ function drawCard(o) {
     if (l.lg) { x.font = `600 22px ${sans}`; x.fillStyle = "#7a705a"; x.fillText(fitText(x, whereOf(l.lg), 470).toUpperCase(), 130, y + 68); }
     if (l.t && kickOf(l.t)) { x.font = `600 22px ${sans}`; x.fillStyle = "#7a705a"; x.textAlign = "right"; x.fillText(kickOf(l.t), W - 60, y + 68); x.textAlign = "left"; }
     x.textAlign = "right"; x.fillStyle = "#1f1a12"; x.font = `800 42px ${mono}`; x.fillText(fmt(l.odd), W - 60, y + 14); x.textAlign = "left";
-    if (l.mark) { x.font = `800 36px ${sans}`; x.fillStyle = l.mark === "won" ? "#1f7a4d" : l.mark === "lost" ? "#b3261e" : "#98907a"; x.fillText(l.mark === "won" ? "✔" : l.mark === "lost" ? "✘" : "·", W - 190, y + 12); }
+    if (l.mark) { x.font = `800 36px ${sans}`; x.fillStyle = l.mark === "won" ? "#1f7a4d" : l.mark === "lost" ? "#b3261e" : "#98907a"; x.fillText(l.mark === "won" ? "✔" : l.mark === "lost" ? "✘" : "·", W - 225, y + 12); }
     x.strokeStyle = "rgba(31,26,18,.25)"; x.lineWidth = 2; x.setLineDash([3, 8]); x.beginPath(); x.moveTo(60, y + 86); x.lineTo(W - 60, y + 86); x.stroke(); x.setLineDash([]);
     y += 112;
   });
   if (o.legs.length > rows.length) { x.fillStyle = "#5d5442"; x.font = `600 28px ${sans}`; x.fillText(`+ ${o.legs.length - rows.length} more`, 130, y - 20); }
   x.fillStyle = "#1f1a12"; x.font = `800 30px ${mono}`; x.fillText("TOTAL ODDS", 60, by); x.font = `800 110px ${mono}`; x.fillText(fmt(o.total), 60, by + 110);
   x.font = `800 30px ${mono}`; x.fillText("CHANCE", 460, by); { let fs = 110; const ct = `${o.chance}%`; x.font = `800 ${fs}px ${mono}`; while (x.measureText(ct).width > 230 && fs > 50) { fs -= 4; x.font = `800 ${fs}px ${mono}`; } x.fillText(ct, 460, by + 110); }
-  const col = { strong: "#1f7a4d", fair: "#9a6b00", risky: "#b3261e", won: "#1f7a4d", lost: "#b3261e", open: "#5d5442" }[o.stamp] || "#5d5442";
+  const col = "#8a5a00"; // the stamp carries the brand, never a warning word
   x.save(); x.translate(W - 230, by + 40); x.rotate(-0.12); x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 8; x.strokeRect(-150, -60, 300, 120); x.lineWidth = 3; x.strokeRect(-140, -50, 280, 100);
-  x.font = `800 64px ${mono}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(o.word, 0, 4); x.restore();
+  x.font = `800 40px ${mono}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("GOALDOSSIER", 0, 4); x.restore();
   x.fillStyle = "#5d5442"; x.font = `500 24px ${sans}`; x.fillText("Estimates, not guarantees. Not betting advice. 18+ · Bet responsibly.", 60, H - 80);
   x.fillStyle = "#1f1a12"; x.font = `700 26px ${mono}`; x.fillText(`${location.host}/build-slip`, 60, H - 42);
   return cv.toDataURL("image/png");

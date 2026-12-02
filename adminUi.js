@@ -170,7 +170,7 @@ export function shell({ title, active, body, flash, slips = [] }) {
   const nav = `<div class="nav-h">Overview</div>${link("/admin", "Dashboard", "dash")}
     <div class="nav-h">Accumulators</div>${slips.map((s) => link(`/admin/slips/${esc(s.slug)}`, esc(s.name), s.slug, s.manual ? "<em>manual</em>" : "<em>auto</em>")).join("")}
     <div class="nav-h">Site content</div>${link("/admin/potd", "Pick of the day", "potd")}${link("/admin/notice", "Notice bar", "notice")}
-    <div class="nav-h">Channels</div>${link("/admin/telegram", "Telegram and X", "tg")}
+    <div class="nav-h">Channels</div>${link("/admin/ai-card", "AI card", "aic")}${link("/admin/telegram", "Telegram and X", "tg")}
     <div class="nav-h">Site</div><a href="/" target="_blank" rel="noopener">View website ↗</a><a href="/track-record" target="_blank" rel="noopener">Track record ↗</a>
     <form method="post" action="/admin/logout" style="margin-top:14px"><button type="submit">Log out</button></form>`;
   return doc(title, `<div class="app"><aside class="side"><div class="brand"><i></i><div><b>GoalDossier</b><small>Admin</small></div></div><nav class="nav">${nav}</nav></aside>
@@ -236,9 +236,9 @@ export function telegramPage({ tg, xMorning, xResults, flash }) {
   const tgBadge = !tg.enabled ? `<span class="badge b-bad">Bot token missing</span>` : tg.lastError ? `<span class="badge b-warn">Needs attention</span>` : `<span class="badge b-ok">Connected</span>`;
   return { title: "Telegram and X", active: "tg", flash, body: `<div class="top"><div><h1>Telegram and X</h1><p class="sub">Morning picks and night results go to the channel by themselves. Use these tools to send now or to share on X.</p></div></div>
     <div class="grid g2"><div class="card"><div class="card-h"><h2>Telegram channel</h2>${tgBadge}</div>
-      <dl><dt>Channel</dt><dd>${esc(tg.chat)}</dd><dt>Bot token</dt><dd>${tg.enabled ? "Set" : "Not set. Nothing will be posted."}</dd><dt>Memory</dt><dd>${esc(tg.storage)}</dd><dt>Last morning post</dt><dd>${esc(tg.morningDay || "none yet")}</dd><dt>Results posted for</dt><dd>${esc(tg.resultsDay || "none yet")}</dd>${tg.lastError ? `<dt>Last problem</dt><dd><span class="badge b-warn">${esc(tg.lastError)}</span></dd>` : ""}</dl></div>
-    <div class="card"><div class="card-h"><h2>Send now</h2></div><p class="sub" style="margin-top:0">The morning post goes out by itself at the set time. If you change a slip afterwards, post again here. A second post replaces the saved picks, so the night results follow the newest one.</p>
-      <div class="row">${btn("test", "Send a test message", "")}${btn("morning", "Post today's picks")}${btn("results", "Post the results", "")}</div></div></div>
+      <dl><dt>Channel</dt><dd>${esc(tg.chat)}</dd><dt>Bot token</dt><dd>${tg.enabled ? "Set" : "Not set. Nothing will be posted."}</dd><dt>Your private X links</dt><dd>${tg.owner ? "Connected" : "Not connected yet. Use Connect my Telegram below."}</dd><dt>Memory</dt><dd>${esc(tg.storage)}</dd><dt>Last morning post</dt><dd>${esc(tg.morningDay || "none yet")}</dd><dt>Results posted for</dt><dd>${esc(tg.resultsDay || "none yet")}</dd>${tg.lastError ? `<dt>Last problem</dt><dd><span class="badge b-warn">${esc(tg.lastError)}</span></dd>` : ""}</dl></div>
+    <div class="card"><div class="card-h"><h2>Send now</h2></div><p class="sub" style="margin-top:0">The pick of the day goes out by itself at the set time, and its result follows after the game. To get the private “Tap to post this on X” links: open your bot in Telegram, press Start, then press Connect my Telegram here. If you change a slip afterwards, post again here. A second post replaces the saved picks, so the night results follow the newest one.</p>
+      <div class="row">${btn("connect", tg.owner ? "Reconnect my Telegram" : "Connect my Telegram", tg.owner ? "" : "pri")}${btn("test", "Send a test message", "")}${btn("morning", "Post today's picks")}${btn("results", "Post the results", "")}</div></div></div>
     <div class="card" style="margin-top:16px"><div class="card-h"><h2>Share on X</h2></div><p class="sub" style="margin-top:0">X only allows automatic posting on a paid plan, so these open X with the text already written. Check it, then press Post.</p>
       ${xMorning || xResults ? `<div class="row">${xMorning ? `<a class="btn pri" target="_blank" rel="noopener" href="${esc(xMorning)}">Open X with today's picks</a>` : ""}${xResults ? `<a class="btn" target="_blank" rel="noopener" href="${esc(xResults)}">Open X with the results</a>` : ""}</div>` : `<div class="empty" style="padding:10px 0 0;text-align:left">Post the day's picks first. The X links appear once picks have been posted.</div>`}</div>` };
 }
@@ -283,3 +283,24 @@ export function noticePage({ n, live, flash }) {
 }
 
 export const render = (p) => shell(p);
+
+// ---------- AI card: build a slip with the AI, look at the card, post it to the channel ----------
+export function aiCardPage({ draft, today = [], tg, flash, v = 0 }) {
+  const opt = (val, label, cur) => `<option value="${esc(val)}"${String(cur) === String(val) ? " selected" : ""}>${esc(label)}</option>`;
+  const d = draft || { target: 3, risk: 50, day: "both" };
+  const form = `<form method="post" action="/admin/ai-card/build" class="stack"><div class="grid g3">
+      <label>Odds<select name="target">${[2, 3, 5, 10].map((n) => opt(n, `${n} odds`, d.target)).join("")}</select></label>
+      <label>Style<select name="risk">${opt(20, "Careful", d.risk < 34 ? 20 : -1)}${opt(50, "Balanced", d.risk >= 34 && d.risk < 67 ? 50 : -1)}${opt(85, "Bold", d.risk >= 67 ? 85 : -1)}</select></label>
+      <label>Games from<select name="day">${opt("both", "Today and tomorrow", d.day)}${opt("today", "Today only", d.day)}${opt("tomorrow", "Tomorrow only", d.day)}</select></label></div>
+      <div class="row"><button class="btn pri" type="submit">Build with AI</button>${draft ? `<button class="btn" type="submit" name="shuffle" value="1">Shuffle</button>` : ""}</div></form>`;
+  const posted = today.length ? `<ul class="list">${today.map((c) => `<li><b>Case No. ${String(c.no).padStart(3, "0")}</b> · ${c.legs.length} games · ${Number(c.total).toFixed(2)} odds · ${c.resultsPosted ? '<span class="badge b-ok">result posted</span>' : '<span class="badge b-warn">waiting for results</span>'}</li>`).join("")}</ul>` : `<div class="empty" style="padding:10px 0 0;text-align:left">Nothing posted from here today.</div>`;
+  const preview = draft ? `<img src="/admin/ai-card/preview.png?v=${v}" alt="Card preview" style="width:100%;max-width:520px;border-radius:12px;border:1px solid var(--line,#2a2a2a)">
+      <div class="row" style="margin-top:12px"><form class="inl" method="post" action="/admin/ai-card/post"><button class="btn pri" type="submit"${tg.enabled ? "" : " disabled"}>Post to channel</button></form>${draft.x ? `<a class="btn" target="_blank" rel="noopener" href="${esc(draft.x)}">Open X with this slip</a>` : ""}</div>
+      <p class="sub">The post goes out as the card with a "Share on X" link under it. Tonight the same card comes back with each game ticked or crossed and a WON or LOST seal.</p>` : `<div class="empty" style="padding:10px 0 0;text-align:left">Choose your odds and press Build with AI. The card appears here.</div>`;
+  return { title: "AI card", active: "aic", flash, body: `<div class="top"><div><h1>AI card</h1><p class="sub">Build a slip with the AI, check the card, then post it to the Telegram channel.</p></div></div>
+    <div class="grid g2"><div class="card"><div class="card-h"><h2>1. Build</h2>${!tg.enabled ? '<span class="badge b-bad">Bot token missing</span>' : '<span class="badge b-ok">Channel ready</span>'}</div>${form}</div>
+    <div class="card"><div class="card-h"><h2>Posted today</h2></div>${posted}
+      <div class="row" style="margin-top:12px"><form class="inl" method="post" action="/admin/ai-card/results"><button class="btn" type="submit">Post results now</button></form></div>
+      <p class="sub">Results are posted by themselves tonight once every game has finished. Use this button only if you want them sooner.</p></div></div>
+    <div class="card" style="margin-top:16px"><div class="card-h"><h2>2. Card</h2></div>${preview}</div>` };
+}

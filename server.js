@@ -17,8 +17,9 @@ import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
-import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, tgSnapshot, xMorningText, xResultsText, xIntent } from "./telegram.js";
-import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
+import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX } from "./telegram.js";
+import { buildCase, totalsOf, riskName } from "./slip-engine.js";
+import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
 
@@ -76,9 +77,10 @@ if (oddsApi) app.use("/odds-api", oddsApi.app);
 const ASSET_V = crypto.createHash("md5")
   .update(fs.readFileSync(path.join(__dirname, "styles.css")))
   .update(fs.readFileSync(path.join(__dirname, "app.js")))
-  .update(fs.readFileSync(path.join(__dirname, "case.js")))
-  .update(fs.readFileSync(path.join(__dirname, "case-engine.js")))
   .update(fs.readFileSync(path.join(__dirname, "case.css")))
+  .update(fs.readFileSync(path.join(__dirname, "slip.js")))
+  .update(fs.readFileSync(path.join(__dirname, "slip-engine.js")))
+  .update(fs.readFileSync(path.join(__dirname, "league-country.js")))
   .digest("hex").slice(0, 8);
 
 // Leagues we have seen. Kept in memory, in a small file, and rebuilt from the stored matches in Supabase
@@ -447,20 +449,26 @@ app.post("/admin/reset", ...adminAction((cat, d, b, day) => resetAuto(cat, day))
 // ---------- Telegram channel (see telegram.js) ----------
 // What the 07:30 post contains: today's banker picks and the 2 odds accumulator (a hand-picked one from /admin if there is one).
 function tgBuild(matches, upcoming) {
+  // Only the pick of the day goes out by itself: the one chosen in /admin/potd, otherwise the model's strongest pick, exactly as the home page shows it.
   const today = todayKey();
   const todays = upcoming.filter((m) => dayKey(m.ts) === today);
-  const banker = rankPicks("banker-picks", todays);
-  const cat = CAT_BY_SLUG["acca-2-odds"];
-  const a = cat ? resolveAcca(cat, upcoming) : null;
-  const acca = a && a.legs && a.legs.length && a.legs.every((l) => dayKey(l.m.ts) === today) ? a : null;
-  return { banker, acca };
+  const chosen = getPotd(today);
+  let pick = null;
+  const forced = chosen && todays.find((m) => String(m.id) === String(chosen.mid));
+  const fx = forced && Object.values(marketsOf(forced)).flat().find((x) => x.k === chosen.k && Number(x.odd) > 1);
+  if (fx) pick = { m: forced, k: fx.k, label: fx.pick, pct: Number(fx.pct) || 0, odd: Number(fx.odd) };
+  else {
+    const ranked = todays.filter((m) => topPick(m)).sort((x, y) => topPick(y).pct - topPick(x).pct)[0];
+    if (ranked) { const tp = topPick(ranked); pick = { m: ranked, k: tp.k, label: tp.label, pct: Number(tp.pct) || 0, odd: Number(tp.odd) || null }; }
+  }
+  return { banker: pick ? [pick] : [], acca: null };
 }
 app.get("/admin/telegram", async (req, res) => {
   try {
     const d = await adminGate(req, res); if (!d) return;
     const slips = slipSummaries(d.upcoming), st = await tgSnapshot(), has = st.banker.length || st.acca;
     adminPage(res, telegramPage({ flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
-      tg: { enabled: tgEnabled, chat: tgStatus.chat, storage: tgStatus.storage, lastError: tgStatus.lastError, morningDay: st.morningDay, resultsDay: st.resultsDay },
+      tg: { enabled: tgEnabled, chat: tgStatus.chat, storage: tgStatus.storage, lastError: tgStatus.lastError, morningDay: st.morningDay, resultsDay: st.resultsDay, owner: !!(process.env.TELEGRAM_OWNER_CHAT_ID || st.ownerChat) },
       xMorning: has ? xIntent(xMorningText(st), SITE_URL_OR(req) + "/predictions/banker-picks") : null,
       xResults: has ? xIntent(xResultsText(st, d.board.matches), SITE_URL_OR(req) + "/track-record") : null }), slips);
   } catch (e) { console.error("Admin telegram:", e.message); res.status(500).send("Admin page error"); }
@@ -471,6 +479,7 @@ app.post("/admin/telegram/:action", adminForm, async (req, res) => {
   let r;
   try {
     if (req.params.action === "test") { await sendTest(); r = "Test message sent."; }
+    else if (req.params.action === "connect") { const o = await connectOwner(); r = o.ok ? `Connected${o.name ? " as " + o.name : ""}. Check your private chat with the bot.` : "No message found. Open the bot in Telegram, press Start, then press this button again."; }
     else if (req.params.action === "morning") {
       const d = await adminData();
       const o = await postMorning(d.board.matches, d.upcoming, tgBuild, { force: true });
@@ -482,6 +491,53 @@ app.post("/admin/telegram/:action", adminForm, async (req, res) => {
     } else return res.status(404).send("Unknown action.");
   } catch (e) { console.error("Admin telegram action:", e.message); r = `Failed: ${e.message}`; }
   res.redirect(303, `/admin/telegram?r=${encodeURIComponent(r)}`);
+});
+
+// ---------- admin: AI card (build a slip with the AI, post the card to the channel) ----------
+let aiDraft = null, aiVersion = 0;
+app.get("/admin/ai-card", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    adminPage(res, aiCardPage({ draft: aiDraft, today: await aiCardsToday(), tg: { enabled: tgEnabled }, v: aiVersion, flash: req.query.r ? String(req.query.r).slice(0, 200) : "" }), slipSummaries(d.upcoming));
+  } catch (e) { console.error("Admin ai-card:", e.message); res.status(500).send("Admin page error"); }
+});
+app.post("/admin/ai-card/build", adminForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  let r = "";
+  try {
+    const d = await adminData(), today = todayKey(), tomorrow = addDays(today, 1);
+    const target = [2, 3, 5, 10].includes(Number(req.body.target)) ? Number(req.body.target) : 3, risk = Math.min(100, Math.max(0, Number(req.body.risk) || 50));
+    const day = ["today", "tomorrow", "both"].includes(req.body.day) ? req.body.day : "both";
+    const out = buildCase(slipMatchesOf(d.board), { target, risk, day, today, tomorrow, noise: req.body.shuffle ? 0.4 : 0, rng: Math.random });
+    if (!out || !out.legs.length) r = "The AI could not build that from the games available. Try another day or a lower number.";
+    else {
+      const t = totalsOf(out.legs);
+      const draft = { target, risk, day, total: t.total, chance: t.chance, sub: `Target ${target} odds · ${riskName(risk)}`, legs: out.legs.map((l) => ({ id: l.id, k: l.k, h: l.match.h, a: l.match.a, lg: l.match.lg || l.lg || "", t: l.match.t, pick: l.pick, odd: l.odd, pct: l.pct })) };
+      draft.x = aiCardX(draft);
+      aiDraft = draft; aiVersion++;
+    }
+  } catch (e) { console.error("Admin ai-card build:", e.message); r = `Failed: ${e.message}`; }
+  res.redirect(303, `/admin/ai-card${r ? `?r=${encodeURIComponent(r)}` : ""}`);
+});
+app.get("/admin/ai-card/preview.png", (req, res) => {
+  if (!isAdmin(req) || !aiDraft) return res.status(404).end();
+  try { res.set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }).type("png").send(aiCardPng({ ...aiDraft, no: 0, sub: aiDraft.sub })); } catch (e) { res.status(500).send("Card error"); }
+});
+app.post("/admin/ai-card/post", adminForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  let r;
+  try {
+    if (!aiDraft) r = "Build a card first.";
+    else { const c = await postAiCard(aiDraft); r = `Posted as Case No. ${String(c.no).padStart(3, "0")}. Tonight the result goes on the same card.`; }
+  } catch (e) { console.error("Admin ai-card post:", e.message); r = `Failed: ${e.message}`; }
+  res.redirect(303, `/admin/ai-card?r=${encodeURIComponent(r)}`);
+});
+app.post("/admin/ai-card/results", adminForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  let r;
+  try { const d = await adminData(); const o = await postCardResults(d.board.matches, { force: true }); r = o.posted ? `${o.posted} result card${o.posted === 1 ? "" : "s"} posted.` : "Nothing waiting for results."; }
+  catch (e) { console.error("Admin ai-card results:", e.message); r = `Failed: ${e.message}`; }
+  res.redirect(303, `/admin/ai-card?r=${encodeURIComponent(r)}`);
 });
 
 // ---------- admin: pick of the day (today and the next two days) ----------
@@ -638,44 +694,46 @@ const sendAsset = (file, type) => (req, res) => {
 app.get("/styles.css", sendAsset("styles.css", "text/css"));
 app.get("/app.js", sendAsset("app.js", "application/javascript"));
 app.get("/scout.js", sendAsset("scout.js", "application/javascript"));
-app.get("/slip.js", sendAsset("slip.js", "application/javascript"));
-app.get("/slip-engine.js", sendAsset("slip-engine.js", "application/javascript"));
-app.get("/case.js", sendAsset("case.js", "application/javascript"));
-app.get("/case-engine.js", sendAsset("case-engine.js", "application/javascript"));
-app.get("/case-judge.js", sendAsset("case-judge.js", "application/javascript"));
 app.get("/case.css", sendAsset("case.css", "text/css"));
-// Case Room archive: full-time scores for the games in a visitor's saved cases (ids only, nothing personal).
-app.get("/api/case-results", async (req, res, next) => {
-  try {
-    const ids = String(req.query.ids || "").split(",").map((x) => Number(x)).filter((x) => Number.isFinite(x)).slice(0, 80);
-    const [board, live, done] = await Promise.all([getBoard(), withTimeout(getLive(), 4000, { matches: [] }), withTimeout(getResults(), 4000, { results: [] })]);
-    const list = done.results || [];
-    const matches = annotate(board.matches, live.matches || [], list);
-    const scores = scoreMap(matches.filter((m) => ids.includes(Number(m.id))));
-    for (const id of ids) {
-      if (scores[id] && scores[id][0] === "ft") continue;
-      const r = list.find((x) => Number(x.id) === id);
-      if (!r) continue;
-      const a = annotate([{ id, ts: r.ts || 0, home: r.home, away: r.away }], [], [r])[0];
-      if (a && a.res && a.res.state === "ft") scores[id] = [a.res.state, a.res.h, a.res.a, a.res.label];
-    }
-    res.set("Cache-Control", "no-store").json({ scores });
-  } catch (e) { next(e); }
-});
+app.get("/slip.js", sendAsset("slip.js", "application/javascript"));
+// slip.js imports this file by its plain name, so it must always be re-checked (a stale copy would break the Case Room for a few minutes after an update).
+app.get("/slip-engine.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("slip-engine.js", { root: __dirname }); });
+app.get("/league-country.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("league-country.js", { root: __dirname }); });
 
 // Data for the AI slip builder: upcoming matches with their prices and model chances. No keys, no personal data.
 const SLIP_ODDS = ["home_win", "draw", "away_win", "over_15_goals", "over_25_goals", "under_25_goals", "over_35_goals", "under_35_goals", "btts_yes", "btts_no"];
 const SLIP_PRED = ["home_win_pct", "draw_pct", "away_win_pct", "over_15_pct", "over_25_pct", "over_35_pct", "btts_yes_pct"];
 const keep = (obj, keys) => Object.fromEntries(keys.filter((k) => obj && obj[k] !== undefined && obj[k] !== null).map((k) => [k, obj[k]]));
+const slipMatchesOf = (board) => {
+  const today = todayKey(), tomorrow = addDays(today, 1);
+  return board.matches
+    .filter((m) => m.odds && m.prediction && (!m.res || m.res.state === "pre") && m.ts - Date.now() > 15 * 60 * 1000 && [today, tomorrow].includes(dayKeyOf(m.ts)))
+    .map((m) => ({ id: m.id, lg: m.league?.name || "", h: m.home.name, a: m.away.name, t: m.kickoff || new Date(m.ts).toISOString(), d: dayKeyOf(m.ts), o: keep(m.odds, SLIP_ODDS), p: keep(m.prediction, SLIP_PRED) }));
+};
 app.get("/api/slip-data", async (req, res, next) => {
   try {
     const board = await getBoard();
     const today = todayKey(), tomorrow = addDays(today, 1);
-    const matches = board.matches
-      .filter((m) => m.odds && m.prediction && (!m.res || m.res.state === "pre") && m.ts - Date.now() > 15 * 60 * 1000 && [today, tomorrow].includes(dayKeyOf(m.ts)))
-      .map((m) => ({ id: m.id, lg: m.league?.name || "", h: m.home.name, a: m.away.name, t: m.kickoff || new Date(m.ts).toISOString(), d: dayKeyOf(m.ts), o: keep(m.odds, SLIP_ODDS), p: keep(m.prediction, SLIP_PRED) }));
+    const matches = slipMatchesOf(board);
     res.set("Cache-Control", "public, max-age=120").json({ today, tomorrow, demo: !!DEMO, updatedAt: board.updatedAt, matches });
   } catch (e) { next(e); }
+});
+// Final scores for saved cases (the Archive tab marks picks won or lost from these). ids = comma-separated match ids.
+app.get("/api/slip-scores", async (req, res) => {
+  try {
+    const want = new Set(String(req.query.ids || "").split(",").map((x) => Number(x)).filter((x) => Number.isFinite(x)).slice(0, 80));
+    const [board0, live, done0] = await Promise.all([getBoard(), withTimeout(getLive(), 4000, { matches: [] }), withTimeout(getResults(), 4000, { results: [] })]);
+    const results = [...(done0.results || []), ...(await finalScoresFor(board0.matches, live.matches, done0.results))];
+    const map = scoreMap(annotate(board0.matches, live.matches, results));
+    for (const r of results) {
+      if (map[r.id]) continue;
+      const x = annotate([r], [], [r])[0].res;
+      if (x && x.state === "ft") map[r.id] = ["ft", x.h, x.a, "FT"];
+    }
+    const out = {};
+    for (const id of want) if (map[id]) out[id] = map[id];
+    res.set("Cache-Control", "no-store").json({ scores: out, at: new Date().toISOString() });
+  } catch (e) { res.status(200).set("Cache-Control", "no-store").json({ scores: {}, error: true }); }
 });
 app.get("/build-slip", route(({ ctx }) => V.slipPage(ctx), { maxAge: 300 }));
 

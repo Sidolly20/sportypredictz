@@ -19,6 +19,8 @@ import { SITE_URL } from "./siteUrl.js";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { renderCard } from "./cardpic.js";
+import { judgeFinal } from "./slip-engine.js";
 import { SITE_TZ, dayKey, todayKey, clock, longDate, esc, fmtOdd, judge } from "./logic.js";
 
 const TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
@@ -30,6 +32,7 @@ const MORNING_END = 11 * 60; // after 11:00 a missed morning post is skipped for
 const RESULTS_AFTER = hm(process.env.TELEGRAM_RESULTS_AFTER, 20 * 60);
 const DEADLINE = hm(process.env.TELEGRAM_DEADLINE, 23 * 60 + 45);
 const SITE = SITE_URL;
+const API = (process.env.TELEGRAM_API_BASE || "https://api.telegram.org").replace(/\/+$/, "");
 
 const SB = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
@@ -42,7 +45,7 @@ const clockFmt = new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TZ, hour: "2-
 const minutesNow = (now = Date.now()) => { const [h, m] = clockFmt.format(new Date(now)).split(":").map(Number); return h * 60 + m; };
 
 // ---------- remembering what was posted ----------
-let state = { morningDay: null, banker: [], acca: null, resultsDay: null };
+let state = { morningDay: null, banker: [], acca: null, resultsDay: null, cardNo: 0, bankerNo: 0, accaNo: 0, cards: [], ownerChat: null };
 let loaded = false;
 
 async function sbFetch(url, opt = {}) {
@@ -80,7 +83,7 @@ async function saveState() {
 // ---------- sending ----------
 export async function sendText(text) {
   if (!TOKEN) throw new Error("TELEGRAM_BOT_TOKEN is not set");
-  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
+  const r = await fetch(`${API}/bot${TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ chat_id: CHAT, text, parse_mode: "HTML", disable_web_page_preview: true }),
@@ -91,6 +94,51 @@ export async function sendText(text) {
   tgStatus.lastPost = new Date().toISOString();
   tgStatus.lastError = null;
   return j;
+}
+
+// Sends a picture (the case card) with a short caption. If the picture cannot be made or sent, the same words go out as a plain message,
+// so a day is never missed because of a picture problem.
+export async function sendPhoto(png, caption, fallbackText) {
+  if (!TOKEN) throw new Error("TELEGRAM_BOT_TOKEN is not set");
+  try {
+    const fd = new FormData();
+    fd.append("chat_id", CHAT); fd.append("caption", caption); fd.append("parse_mode", "HTML");
+    fd.append("photo", new Blob([png], { type: "image/png" }), "goaldossier-card.png");
+    const r = await fetch(`${API}/bot${TOKEN}/sendPhoto`, { method: "POST", body: fd, signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(`Telegram refused the picture (${r.status}${j.description ? `: ${j.description}` : ""})`);
+    tgStatus.lastPost = new Date().toISOString(); tgStatus.lastError = null;
+    return j;
+  } catch (e) {
+    tgStatus.lastError = `picture failed, sent text instead: ${e.message}`;
+    return sendText(fallbackText || caption);
+  }
+}
+
+// ---------- a private message to the owner: "Tap to post this on X" ----------
+// The owner presses Start on the bot once, then "Connect my Telegram" in the admin. After that every channel post is followed by a
+// private message with a ready-to-post X link. Nothing here is ever sent to the channel.
+const OWNER_ENV = (process.env.TELEGRAM_OWNER_CHAT_ID || "").trim();
+export const ownerChatId = () => OWNER_ENV || state.ownerChat || null;
+export async function connectOwner() {
+  if (!TOKEN) throw new Error("TELEGRAM_BOT_TOKEN is not set");
+  await loadState();
+  const r = await fetch(`${API}/bot${TOKEN}/getUpdates?limit=100`, { signal: AbortSignal.timeout(10000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(`Telegram refused (${r.status}${j.description ? `: ${j.description}` : ""})`);
+  const msg = [...(j.result || [])].reverse().map((u) => u.message).find((m) => m && m.chat && m.chat.type === "private");
+  if (!msg) return { ok: false };
+  state.ownerChat = String(msg.chat.id);
+  await saveState();
+  await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: state.ownerChat, text: "✅ Connected. After every post to the channel you will get a link here to share it on X." }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+  return { ok: true, name: [msg.chat.first_name, msg.chat.last_name].filter(Boolean).join(" ") };
+}
+async function dmOwner(xLink, label = "Tap to post this on X") {
+  const id = ownerChatId();
+  if (!TOKEN || !id || !xLink) return;
+  try {
+    await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: id, text: `📝 <a href="${esc(xLink)}">${esc(label)}</a>`, parse_mode: "HTML", disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) });
+  } catch { /* the channel post already went out; the private link is a bonus */ }
 }
 
 const FOOT = "18+ · Information only, not betting advice. Predictions are estimates, never guarantees. Bet only what you can afford to lose.";
@@ -112,6 +160,90 @@ export function morningText(picks, now = Date.now()) {
   out.push("", `Full details: ${SITE}/predictions/banker-picks`, "", `<i>${esc(FOOT)}</i>`);
   return out.join("\n");
 }
+
+// ---------- the cards (pictures) ----------
+const shortDate = (now = Date.now()) => new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TZ, day: "numeric", month: "short" }).format(new Date(now));
+const legOf = (p, extra = {}) => ({ h: p.home, a: p.away, lg: p.league || "", t: p.ts, pick: p.label, odd: p.odd, note: Number.isFinite(+p.pct) ? `${p.pct}%` : "", ...extra });
+export function bankerCard(st, { marks = null, now = Date.now() } = {}) {
+  const legs = st.banker.map((p) => legOf(p, marks ? { mark: marks(p).state, pick: marks(p).score ? `${p.label} · ${marks(p).score}` : p.label } : {}));
+  const avg = Math.round(st.banker.reduce((t, p) => t + (Number(p.pct) || 0), 0) / Math.max(1, st.banker.length));
+  const won = marks ? st.banker.filter((p) => marks(p).state === "won").length : 0, done = marks ? st.banker.filter((p) => marks(p).state !== "open").length : 0;
+  if (st.banker.length === 1) {
+    const p = st.banker[0], v = marks ? marks(p) : null;
+    const seal = v && v.state === "won" ? { text: "WON", color: "#1f7a4d" } : v && v.state === "lost" ? { text: "LOST", color: "#b3261e" } : null;
+    return renderCard({ no: st.bankerNo, date: shortDate(now), sub: v ? (seal ? `Result · the pick ${v.state}` : "Result · waiting for the final whistle") : "Pick of the day", legs, kpi: [["ODDS", Number(p.odd) > 1 ? Number(p.odd).toFixed(2) : "–"], ["CHANCE", `${Number(p.pct) || 0}%`]], ...(seal ? { seal } : {}) });
+  }
+  return renderCard({ no: st.bankerNo, date: shortDate(now), sub: marks ? `Banker picks · ${won} of ${done} won` : "Banker picks of the day", legs, kpi: [["BANKERS", st.banker.length], ["AVG CHANCE", `${avg}%`]] });
+}
+export function accaCard(st, { marks = null, now = Date.now() } = {}) {
+  const a = st.acca, chance = a.legs.reduce((t, l) => t * ((Number(l.pct) || 0) / 100), 1) * 100;
+  const legs = a.legs.map((l) => legOf(l, marks ? { mark: marks(l).state, pick: marks(l).score ? `${l.label} · ${marks(l).score}` : l.label } : {}));
+  let sub = "2 odds accumulator";
+  if (marks) { const v = a.legs.map((l) => marks(l).state); sub += v.includes("lost") ? " · Lost" : v.includes("open") ? " · Not settled" : " · Won"; }
+  return renderCard({ no: st.accaNo, date: shortDate(now), sub, legs, total: a.total, chance: Number(chance.toFixed(1)) });
+}
+const captionMorning = (now = Date.now()) => `<b>🌅 GoalDossier pick of the day · ${esc(longDate(now))}</b>\nFull details: ${SITE}\n\n<i>${esc(FOOT)}</i>`;
+const captionResults = (now = Date.now()) => `<b>🌙 GoalDossier results · ${esc(longDate(now))}</b>\nOur full record, including every loss: ${SITE}/track-record\n\n<i>${esc(FOOT)}</i>`;
+
+// ---------- AI cards: slips built in the admin and posted by hand ----------
+// A card = { id, no, day, target, risk, total, chance, legs:[{id,k,h,a,lg,t,pick,odd,pct}] }. It is remembered so the night
+// result can be posted on the same card, each game ticked or crossed, with a WON or LOST seal.
+const legMark = (l, byId) => {
+  const m = byId.get(l.id);
+  if (!m || !m.res || m.res.state !== "ft") return { state: "open", score: null };
+  const r = judgeFinal(l.k, m.res.h, m.res.a);
+  return { state: r === "won" || r === "lost" ? r : "open", score: `${m.res.h}-${m.res.a}` };
+};
+export function aiCardPng(card, { matches = null, now = Date.now() } = {}) {
+  const byId = matches ? new Map(matches.map((m) => [m.id, m])) : null;
+  const marks = byId ? card.legs.map((l) => legMark(l, byId)) : null;
+  const legs = card.legs.map((l, i) => ({ h: l.h, a: l.a, lg: l.lg, t: l.t, odd: l.odd, pick: marks && marks[i].score ? `${l.pick} · ${marks[i].score}` : l.pick, ...(marks ? { mark: marks[i].state } : {}) }));
+  let seal = null, sub = card.sub || `Target ${card.target} odds`;
+  if (marks) {
+    const st = marks.map((x) => x.state);
+    if (st.includes("lost")) { seal = { text: "LOST", color: "#b3261e" }; sub = "Result · the slip lost"; }
+    else if (st.every((x) => x === "won")) { seal = { text: "WON", color: "#1f7a4d" }; sub = "Result · the slip won"; }
+    else sub = "Result · waiting for the last games";
+  }
+  return renderCard({ no: card.no, date: shortDate(now), sub, legs, total: card.total, chance: card.chance, ...(seal ? { seal } : {}) });
+}
+const xLine = (card, extra = "") => `GoalDossier slip: ${card.legs.length} game${card.legs.length === 1 ? "" : "s"}, ${Number(card.total).toFixed(2)} odds${extra}\n18+. Info only, no guarantees.`;
+export const aiCardX = (card, extra = "") => xIntent(xLine(card, extra), `${SITE}/build-slip`);
+const aiCaption = (card, kind, outcome) => {
+  const link = aiCardX(card, outcome ? ` · ${outcome}` : "");
+  const head = kind === "result" ? `<b>🌙 GoalDossier result${outcome ? ` · ${esc(outcome)}` : ""}</b>` : `<b>🎯 GoalDossier slip · ${card.legs.length} games · ${Number(card.total).toFixed(2)} odds</b>`;
+  return `${head}\n<a href="${esc(link)}">Share on X</a> · <a href="${esc(SITE)}/build-slip">Build your own</a>\n\n<i>${esc(FOOT)}</i>`;
+};
+export async function postAiCard(card) {
+  await loadState();
+  const id = card.id || `c${Date.now().toString(36)}`;
+  const no = (Number(state.cardNo) || 0) + 1;
+  const saved = { ...card, id, no, day: todayKey(), postedAt: new Date().toISOString(), resultsPosted: false };
+  await sendPhoto(aiCardPng(saved), aiCaption(saved, "slip"), `${xLine(saved)}\n${SITE}/build-slip`);
+  state.cardNo = no;
+  state.cards = [...(state.cards || []), saved].filter((c) => c.day >= addDaysKey(todayKey(), -3)).slice(-30);
+  await saveState();
+  await dmOwner(aiCardX(saved));
+  return saved;
+}
+const addDaysKey = (key, n) => new Date(Date.parse(`${key}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const cardSettled = (c, byId) => c.legs.every((l) => legMark(l, byId).state !== "open");
+export async function postCardResults(matches, { force = false, now = Date.now() } = {}) {
+  await loadState();
+  const byId = new Map(matches.map((m) => [m.id, m]));
+  const todo = (state.cards || []).filter((c) => !c.resultsPosted && (force || cardSettled(c, byId) || c.day < todayKey() || minutesNow(now) >= DEADLINE));
+  let n = 0;
+  for (const c of todo) {
+    const png = aiCardPng(c, { matches });
+    const st = c.legs.map((l) => legMark(l, byId).state), outcome = st.includes("lost") ? "LOST" : st.every((x) => x === "won") ? "WON" : "";
+    await sendPhoto(png, aiCaption(c, "result", outcome), `${xLine(c, outcome ? ` · ${outcome}` : "")}\n${SITE}/track-record`);
+    c.resultsPosted = true; n++;
+    await saveState();
+    await dmOwner(aiCardX(c, outcome ? ` · ${outcome}` : ""), "Tap to post the result on X");
+  }
+  return { posted: n };
+}
+export async function aiCardsToday() { await loadState(); return (state.cards || []).filter((c) => c.day === todayKey()); }
 
 // ---------- results ----------
 function verdict(p, byId) {
@@ -154,8 +286,19 @@ export async function postMorning(matches, upcoming, build, { force = false } = 
   const b = build(matches, upcoming);
   const picks = { banker: b.banker.slice(0, BANKERS).map(snapBanker), acca: b.acca ? { total: Number(b.acca.total), legs: b.acca.legs.map(snapLeg) } : null };
   if (!picks.banker.length && !picks.acca) return { skipped: "no picks to post yet" };
-  await sendText(morningText(picks));
-  state = { morningDay: today, banker: picks.banker, acca: picks.acca, resultsDay: null };
+  const next = { ...state, morningDay: today, banker: picks.banker, acca: picks.acca, resultsDay: null };
+  state = next;
+  const txt = morningText(picks);
+  let first = true;
+  for (const kind of ["banker", "acca"]) {
+    if (kind === "banker" ? !picks.banker.length : !picks.acca) continue;
+    let png = null;
+    try { state.cardNo = (Number(state.cardNo) || 0) + 1; state[kind === "banker" ? "bankerNo" : "accaNo"] = state.cardNo; png = kind === "banker" ? bankerCard(state) : accaCard(state); } catch (e) { tgStatus.lastError = `card: ${e.message}`; }
+    if (png) await sendPhoto(png, first ? captionMorning() : `<b>2 odds accumulator</b>\n\n<i>${esc(FOOT)}</i>`, first ? txt : undefined);
+    else if (first) await sendText(txt);
+    first = false;
+  }
+  await dmOwner(xIntent(xMorningText(state), SITE + "/"));
   await saveState();
   return { posted: true, banker: picks.banker.length, acca: !!picks.acca };
 }
@@ -163,9 +306,17 @@ export async function postResults(matches, { force = false } = {}) {
   await loadState();
   if (!state.morningDay || (!state.banker.length && !state.acca)) return { skipped: "nothing was posted to report on" };
   if (!force && state.resultsDay === state.morningDay) return { skipped: "results already posted" };
-  await sendText(resultsText(state, matches));
+  const byId = new Map(matches.map((m) => [m.id, m])), marks = (p) => verdict(p, byId);
+  let sent = false;
+  try {
+    const cards = [];
+    if (state.banker.length) cards.push(bankerCard(state, { marks }));
+    if (state.acca) cards.push(accaCard(state, { marks }));
+    for (let i = 0; i < cards.length; i++) { await sendPhoto(cards[i], i === 0 ? captionResults() : "", i === 0 ? resultsText(state, matches) : captionResults()); sent = true; }
+  } catch (e) { tgStatus.lastError = `result card: ${e.message}`; if (!sent) await sendText(resultsText(state, matches)); }
   state.resultsDay = state.morningDay;
   await saveState();
+  await dmOwner(xIntent(xResultsText(state, matches), SITE + "/track-record"), "Tap to post the result on X");
   return { posted: true };
 }
 export async function sendTest() {
@@ -215,6 +366,7 @@ export async function tgTick(matches, upcoming, build, now = Date.now()) {
     await loadState();
     const mins = minutesNow(now), today = todayKey();
     if (state.morningDay !== today && mins >= MORNING && mins < MORNING_END) await postMorning(matches, upcoming, build);
+    if ((state.cards || []).some((c) => !c.resultsPosted) && mins >= RESULTS_AFTER) await postCardResults(matches, { now });
     const posted = state.morningDay && state.resultsDay !== state.morningDay && (state.banker.length || state.acca);
     if (posted) {
       const pastDay = state.morningDay < today;
