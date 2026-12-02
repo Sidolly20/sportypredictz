@@ -1910,81 +1910,19 @@ export function warmingPage() {
 export function slipPage(ctx) {
   const path = "/build-slip";
   const body = `<link rel="stylesheet" href="/case.css?v=${ctx.v}">
-<section class="cr-page" aria-labelledby="crTitle">
-  <header class="cr-bar"><a class="cr-brand" href="/"><img src="/assets/goaldossier-mark.svg" width="28" height="28" alt=""><span>GoalDossier</span></a><a class="cr-home" href="/football-predictions-today">Today's predictions →</a></header>
-  <div class="cr-front">
-    <div class="cr-folder-tab" aria-hidden="true">CASE ROOM</div>
-    <div class="cr-folder">
-      <p class="cr-kick">Slip builder · investigated before kick-off</p>
-      <h1 id="crTitle">Every slip is a case.<br>Test it before you trust it.</h1>
-      <p class="cr-lede">Set any target odds from 1.5 to 50, pick games yourself, or paste a slip someone sent you. The Case Room shows the real chance, the weakest game, a softer replacement, and what the slip would return over 100 tries.</p>
-      <div class="cr-cta">
-        <button type="button" class="cr-btn cr-btn-ink" id="crOpen">Open a case</button>
-        <button type="button" class="cr-btn" id="crOpenPaste">Paste a slip</button>
-      </div>
-      <ul class="cr-points" aria-label="What the Case Room does">
-        <li><b>Any odds</b><span>Type 4, 10 or 25. A risk dial runs from careful to bold.</span></li>
-        <li><b>Weakest link</b><span>The shakiest game is marked, with a softer swap.</span></li>
-        <li><b>100 tries</b><span>See how often a slip like yours lands.</span></li>
-        <li><b>Archive</b><span>Saved cases are marked won or lost from real scores.</span></li>
-      </ul>
-      <p class="cr-fine">A case is information, not advice. No slip is guaranteed. GoalDossier takes no bets. 18+ only.</p>
-    </div>
-  </div>
-  <div id="caseApp" class="cr-app" hidden></div>
-  <section class="sb-more" aria-labelledby="sbGlanceH"><h2 id="sbGlanceH" class="sb-h">At a glance</h2>
-    <div class="sb-widgets">
-      <div class="sb-widget" id="sbGlance"><p class="sb-q-sub">Loading today's numbers…</p></div>
-      <div class="sb-widget">
-        <h3>Quick return calculator</h3>
-        <p class="sb-q-sub">Type the total odds and a stake to see the possible return. Nothing is placed or paid.</p>
-        <div class="sb-calc2"><label>Total odds <input id="calcOdds" type="number" min="1" step="0.01" value="2.50"></label><label>Stake <input id="calcStake" type="number" min="0" step="1" value="10"></label></div>
-        <p class="sb-ret">Possible return: <b id="calcOut">25.00</b></p>
-      </div>
-    </div>
-  </section>
-  <section class="sb-more"><h2 class="sb-h">How a case is investigated</h2>
-    <div class="sb-steps">
-      <div class="sb-step"><b>1</b><span>The Case Room reads today's and tomorrow's games that still have bookmaker prices and a model chance.</span></div>
-      <div class="sb-step"><b>2</b><span>It keeps picks above a minimum model chance, set by your risk dial: about 80% when careful, down to about 56% when bold.</span></div>
-      <div class="sb-step"><b>3</b><span>It uses one pick per game, spreads leagues and markets, and aims for your target odds.</span></div>
-      <div class="sb-step"><b>4</b><span>It shows the evidence: model chance against the bookmaker's own chance, so you can judge each pick yourself.</span></div>
-    </div>
-  </section>
-  <section class="sb-more"><h2 class="sb-h">Markets the Case Room uses</h2>
-    <div class="catgrid small">
-      <a class="catcard" href="/predictions/over-1-5-goals"><b>Over 1.5 goals</b><span>Matches likely to see two or more goals</span></a>
-      <a class="catcard" href="/predictions/over-2-5-goals"><b>Over 2.5 goals</b><span>Goal-rich games across all leagues</span></a>
-      <a class="catcard" href="/predictions/under-2-5-goals"><b>Under 2.5 goals</b><span>Tighter games with fewer goals</span></a>
-      <a class="catcard" href="/predictions/both-teams-to-score"><b>Both teams to score</b><span>Where both sides are likely to find the net</span></a>
-      <a class="catcard" href="/predictions/double-chance"><b>Double chance</b><span>Cover two of the three results</span></a>
-      <a class="catcard" href="/predictions/draws"><b>Draws</b><span>Evenly matched games</span></a>
-      <a class="catcard" href="/predictions/banker-picks"><b>Banker picks</b><span>The strongest reads of the day</span></a>
-      <a class="catcard" href="/predictions/weekend-match-predictions"><b>Weekend picks</b><span>Friday to Sunday fixtures</span></a>
-    </div>
-  </section>
-  <section class="sb-more"><h2 class="sb-h">Questions people ask</h2>
-    <details class="sb-faq"><summary>Is a slip guaranteed to win?</summary><p>No. Each pick is an estimate, and a slip's chance is roughly one divided by its total odds, usually a little lower once the bookmaker's margin is counted. Any game can change.</p></details>
-    <details class="sb-faq"><summary>What are the STRONG, FAIR and RISKY stamps?</summary><p>They describe the slip's own numbers. STRONG means every game is rated 72% or more and the whole slip still has a fair chance. RISKY means at least one game is shaky or the slip is a long shot. The stamp is never a promise.</p></details>
-    <details class="sb-faq"><summary>What is the weakest link?</summary><p>The game with the lowest model chance on your slip. The Case Room suggests a softer pick with a higher chance and shows how the total odds and chance would change if you swap.</p></details>
-    <details class="sb-faq"><summary>What does the 100 tries grid mean?</summary><p>It plays your slip 100 times, giving each game its model chance. Green tickets landed, red did not. It treats games as independent and uses estimates, so it is a picture of the odds, not a forecast.</p></details>
-    <details class="sb-faq"><summary>Can I paste a slip someone sent me?</summary><p>Yes. Paste lines like "Arsenal v Chelsea over 2.5". The Case Room finds games that have not started, reads the market and shows our own price and chance for each pick. Games already played or in play are not offered.</p></details>
-    <details class="sb-faq"><summary>Where are saved cases kept?</summary><p>In your own browser, on your own device. They are marked won or lost from final scores when you open the Archive. Clearing your browser data removes them.</p></details>
-    <details class="sb-faq"><summary>Is it betting advice?</summary><p>No. GoalDossier is an information site and takes no bets. Bet only where it is legal where you live, and only what you can afford to lose.</p></details>
-  </section>
-  <section class="prose sb-seo">
-    <h2>How the Case Room slip builder works</h2>
-    <p>The Case Room reads today's and tomorrow's football matches that have bookmaker prices and a model chance. It looks at each game across the markets we carry: match result, double chance, goals and both teams to score. You choose the target odds, how careful or bold to be, and which markets and leagues to use. A slip never uses two bets from the same match.</p>
-    <h2>Check your own slip</h2>
-    <p>Pick games yourself, or paste a slip, and the Case Room works out the combined odds, the combined model chance, the weakest game and a softer replacement. Every pick shows the model chance against the chance implied by the bookmaker's price.</p>
-    <h2>Why there is no guarantee</h2>
-    <p>Every extra game lowers a slip's chance. Even a strong pick can lose to a late goal or a red card. The Case Room helps you see the numbers clearly. It cannot promise a win.</p>
-    <p class="sb-fine-page">18+ only. Bet responsibly, only where it is legal where you live, and only what you can afford to lose. <a href="/responsible-gambling">Responsible gambling</a></p>
-  </section>
-  <noscript><p>The Case Room needs JavaScript. You can still read the <a href="/football-predictions-today">predictions for today</a>.</p></noscript>
-</section>
-<script type="module" src="/slip.js?v=${ctx.v}"></script>`;
-  return { bare: true, title: "AI Slip Builder: Test Any Football Slip, 1.5 to 50 Odds | GoalDossier", desc: "Build or check a football slip. Set any target odds, find the weakest game, see a softer swap and replay the slip 100 times. Free, no sign-up, no guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["AI slip builder", path]])] };
+<div class="cr-wrap"><div id="caseRoom" aria-live="polite"><p class="cr-loading">Opening the case room…</p></div><div id="crToast" class="cr-toast" role="status"></div>
+<noscript><p class="cr-seo">The Case Room needs JavaScript. You can still read the <a href="/football-predictions-today">predictions for today</a>.</p></noscript>
+<section class="cr-seo">
+  <h2>How the Case Room works</h2>
+  <p>Every slip is treated as a case file. Choose a target, pick your own games, or paste a slip someone sent you. The Case Room reads today's and tomorrow's games that have prices and a model chance, then shows the real chance of the whole slip, its weakest game, a softer replacement, and what the same slip returns over 100 imagined tries.</p>
+  <h2>What the stamp means</h2>
+  <p>STRONG means the whole slip has a good chance and no weak game. FAIR means a middling chance. RISKY means the slip is likely to fall somewhere, which is normal for long odds. The stamp is a reading of the numbers, not a promise.</p>
+  <details><summary>Is a slip guaranteed to win?</summary><p>No. A slip's chance is every game's chance multiplied together, so each extra game lowers it. Even a strong pick can lose to a late goal or a red card.</p></details>
+  <details><summary>Are my saved cases private?</summary><p>Yes. They are saved only in your own browser. The page asks our server for scores of the games in them, nothing else.</p></details>
+  <details><summary>Do you take bets?</summary><p>No. GoalDossier is an information site. Bet only where it is legal where you live, and only what you can afford to lose. 18+. <a href="/responsible-gambling">Responsible gambling</a></p></details>
+</section></div>
+<script type="module" src="/case.js?v=${ctx.v}"></script>`;
+  return { bare: true, title: "The Case Room: AI Football Slip Builder with Real Chances | GoalDossier", desc: "Build a football slip for any target odds, pick your own games or paste a slip. See its real chance, weakest game, a softer swap and 100 imagined tries. Free, no sign-up, no guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["The Case Room", path]])] };
 }
 
 export function advertisePage(ctx) {
