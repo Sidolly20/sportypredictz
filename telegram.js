@@ -194,9 +194,9 @@ const legMark = (l, byId) => {
   const r = judgeFinal(l.k, m.res.h, m.res.a);
   return { state: r === "won" || r === "lost" ? r : "open", score: `${m.res.h}-${m.res.a}` };
 };
-export function aiCardPng(card, { matches = null, now = Date.now() } = {}) {
+export function aiCardPng(card, { matches = null, now = Date.now(), result = false } = {}) {
   const byId = matches ? new Map(matches.map((m) => [m.id, m])) : null;
-  const marks = byId ? card.legs.map((l) => legMark(l, byId)) : null;
+  const marks = byId ? card.legs.map((l) => legMark(l, byId)) : (result && card.marks) || null;
   const legs = card.legs.map((l, i) => ({ h: l.h, a: l.a, lg: l.lg, t: l.t, odd: l.odd, pick: marks && marks[i].score ? `${l.pick} · ${marks[i].score}` : l.pick, ...(marks ? { mark: marks[i].state } : {}) }));
   let seal = null, sub = card.sub || `Target ${card.target} odds`;
   if (marks) {
@@ -208,9 +208,13 @@ export function aiCardPng(card, { matches = null, now = Date.now() } = {}) {
   return renderCard({ no: card.no, date: shortDate(now), sub, legs, total: card.total, chance: card.chance, ...(seal ? { seal } : {}) });
 }
 const xLine = (card, extra = "") => `GoalDossier slip: ${card.legs.length} game${card.legs.length === 1 ? "" : "s"}, ${Number(card.total).toFixed(2)} odds${extra}\n18+. Info only, no guarantees.`;
-export const aiCardX = (card, extra = "") => xIntent(xLine(card, extra), `${SITE}/build-slip`);
+// X cannot attach a picture to a share link, but it shows a big picture under the tweet when the shared page has "card" tags.
+// So every share link points to /card/<id>, a tiny page whose picture is the very card that was posted (see server.js).
+export const potdId = (day) => `p${String(day).replace(/-/g, "")}`;
+export const cardShareUrl = (id, result = false) => `${SITE}/card/${id}${result ? "-r" : ""}`;
+export const aiCardX = (card, extra = "", result = false) => xIntent(xLine(card, extra), cardShareUrl(card.id, result));
 const aiCaption = (card, kind, outcome) => {
-  const link = aiCardX(card, outcome ? ` · ${outcome}` : "");
+  const link = aiCardX(card, outcome ? ` · ${outcome}` : "", kind === "result");
   const head = kind === "result" ? `<b>🌙 GoalDossier result${outcome ? ` · ${esc(outcome)}` : ""}</b>` : `<b>🎯 GoalDossier slip · ${card.legs.length} games · ${Number(card.total).toFixed(2)} odds</b>`;
   return `${head}\n<a href="${esc(link)}">Share on X</a> · <a href="${esc(SITE)}/build-slip">Build your own</a>\n\n<i>${esc(FOOT)}</i>`;
 };
@@ -221,7 +225,7 @@ export async function postAiCard(card) {
   const saved = { ...card, id, no, day: todayKey(), postedAt: new Date().toISOString(), resultsPosted: false };
   await sendPhoto(aiCardPng(saved), aiCaption(saved, "slip"), `${xLine(saved)}\n${SITE}/build-slip`);
   state.cardNo = no;
-  state.cards = [...(state.cards || []), saved].filter((c) => c.day >= addDaysKey(todayKey(), -3)).slice(-30);
+  state.cards = [...(state.cards || []), saved].filter((c) => c.day >= addDaysKey(todayKey(), -30)).slice(-200);
   await saveState();
   await dmOwner(aiCardX(saved));
   return saved;
@@ -234,12 +238,13 @@ export async function postCardResults(matches, { force = false, now = Date.now()
   const todo = (state.cards || []).filter((c) => !c.resultsPosted && (force || cardSettled(c, byId) || c.day < todayKey() || minutesNow(now) >= DEADLINE));
   let n = 0;
   for (const c of todo) {
-    const png = aiCardPng(c, { matches });
+    const png = aiCardPng(c, { matches, result: true });
+    c.marks = c.legs.map((l) => legMark(l, byId));
     const st = c.legs.map((l) => legMark(l, byId).state), outcome = st.includes("lost") ? "LOST" : st.every((x) => x === "won") ? "WON" : "";
     await sendPhoto(png, aiCaption(c, "result", outcome), `${xLine(c, outcome ? ` · ${outcome}` : "")}\n${SITE}/track-record`);
     c.resultsPosted = true; n++;
     await saveState();
-    await dmOwner(aiCardX(c, outcome ? ` · ${outcome}` : ""), "Tap to post the result on X");
+    await dmOwner(aiCardX(c, outcome ? ` · ${outcome}` : "", true), "Tap to post the result on X");
   }
   return { posted: n };
 }
@@ -288,6 +293,7 @@ export async function postMorning(matches, upcoming, build, { force = false } = 
   if (!picks.banker.length && !picks.acca) return { skipped: "no picks to post yet" };
   const next = { ...state, morningDay: today, banker: picks.banker, acca: picks.acca, resultsDay: null };
   state = next;
+  state.potdHist = Object.fromEntries(Object.entries(state.potdHist || {}).filter(([d]) => d >= addDaysKey(today, -30)));
   const txt = morningText(picks);
   let first = true;
   for (const kind of ["banker", "acca"]) {
@@ -298,7 +304,7 @@ export async function postMorning(matches, upcoming, build, { force = false } = 
     else if (first) await sendText(txt);
     first = false;
   }
-  await dmOwner(xIntent(xMorningText(state), SITE + "/"));
+  if (picks.banker.length) { state.potdHist[today] = { banker: picks.banker, bankerNo: state.bankerNo, final: null }; await dmOwner(xIntent(xMorningText(state), cardShareUrl(potdId(today)))); }
   await saveState();
   return { posted: true, banker: picks.banker.length, acca: !!picks.acca };
 }
@@ -315,8 +321,9 @@ export async function postResults(matches, { force = false } = {}) {
     for (let i = 0; i < cards.length; i++) { await sendPhoto(cards[i], i === 0 ? captionResults() : "", i === 0 ? resultsText(state, matches) : captionResults()); sent = true; }
   } catch (e) { tgStatus.lastError = `result card: ${e.message}`; if (!sent) await sendText(resultsText(state, matches)); }
   state.resultsDay = state.morningDay;
+  if (state.banker.length && state.potdHist && state.potdHist[state.morningDay]) { const v = marks(state.banker[0]); state.potdHist[state.morningDay].final = { state: v.state, score: v.score }; }
   await saveState();
-  await dmOwner(xIntent(xResultsText(state, matches), SITE + "/track-record"), "Tap to post the result on X");
+  await dmOwner(xIntent(xResultsText(state, matches), state.banker.length ? cardShareUrl(potdId(state.morningDay), true) : SITE + "/track-record"), "Tap to post the result on X");
   return { posted: true };
 }
 export async function sendTest() {
@@ -375,4 +382,26 @@ export async function tgTick(matches, upcoming, build, now = Date.now()) {
     }
   } catch (e) { tgStatus.lastError = e.message; console.error("Telegram:", e.message); }
   finally { busy = false; }
+}
+
+// The picture and the words for a share page: /card/<id> (the slip as posted) or /card/<id>-r (the result). Returns null for an unknown id.
+export async function publicCard(id, matches = []) {
+  const m = /^(c[a-z0-9]+|p\d{8})(-r)?$/.exec(String(id));
+  if (!m) return null;
+  await loadState();
+  const result = !!m[2];
+  if (m[1][0] === "c") {
+    const c = (state.cards || []).find((x) => x.id === m[1]);
+    if (!c) return null;
+    const png = aiCardPng(c, { matches: result && !c.marks ? matches : null, result });
+    const head = `${c.legs.length} game${c.legs.length === 1 ? "" : "s"} · ${Number(c.total).toFixed(2)} odds`;
+    return { png, title: result ? `GoalDossier result · ${head}` : `GoalDossier slip · ${head}`, desc: result ? "Every game marked. Wins and losses, all shown." : `Chance ${c.chance}%. Estimates, not guarantees. 18+.` };
+  }
+  const day = `${m[1].slice(1, 5)}-${m[1].slice(5, 7)}-${m[1].slice(7, 9)}`, h = (state.potdHist || {})[day];
+  if (!h) return null;
+  const st = { banker: h.banker, bankerNo: h.bankerNo };
+  const byId = result && !h.final ? new Map(matches.map((x) => [x.id, x])) : null;
+  const marks = result ? (h.final ? () => h.final : (p) => verdict(p, byId)) : null;
+  const png = bankerCard(st, { marks, now: Date.parse(`${day}T12:00:00Z`) });
+  return { png, title: result ? "GoalDossier pick of the day · result" : "GoalDossier pick of the day", desc: result ? "The result, marked on the card." : "Estimates, not guarantees. 18+." };
 }

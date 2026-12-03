@@ -17,6 +17,7 @@ import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
+import { publicCard } from "./telegram.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX } from "./telegram.js";
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
@@ -611,6 +612,26 @@ app.post("/admin/notice/save", adminForm, async (req, res) => {
 app.get("/healthz", (req, res) => res.send("ok"));
 
 // ---------- search-engine files ----------
+// Share pages for X: /card/<id> carries the posted card as its picture, so a tweet with this link shows the card under it.
+app.get(/^\/card\/([A-Za-z0-9-]+)\.png$/, async (req, res) => {
+  try {
+    const board = await getBoard().catch(() => null), c = await publicCard(req.params[0], (board && board.matches) || []);
+    if (!c) return res.status(404).send("Not found");
+    res.set({ "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex" }).type("png").send(c.png);
+  } catch (e) { console.error("card png:", e.message); res.status(500).send("Card error"); }
+});
+app.get(/^\/card\/([A-Za-z0-9-]+)$/, async (req, res) => {
+  try {
+    const id = req.params[0], board = await getBoard().catch(() => null), c = await publicCard(id, (board && board.matches) || []);
+    if (!c) return res.status(404).send("Card not found");
+    const origin = SITE_URL || `${req.protocol}://${req.get("host")}`, img = `${origin}/card/${id}.png`, e = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+    const w = c.png.readUInt32BE(16), h = c.png.readUInt32BE(20);
+    res.set({ "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex" }).type("html").send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(c.title)}</title><meta name="robots" content="noindex"><meta name="description" content="${e(c.desc)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="GoalDossier"><meta property="og:title" content="${e(c.title)}"><meta property="og:description" content="${e(c.desc)}"><meta property="og:url" content="${e(origin)}/card/${e(id)}"><meta property="og:image" content="${e(img)}"><meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${e(c.title)}"><meta name="twitter:description" content="${e(c.desc)}"><meta name="twitter:image" content="${e(img)}">
+<style>body{margin:0;background:#16120c;color:#efe3c0;font:16px system-ui,sans-serif;display:grid;justify-items:center;gap:18px;padding:20px}img{width:100%;max-width:520px;height:auto;border-radius:10px}a{color:#16120c;background:#d8b467;padding:12px 20px;border-radius:10px;font-weight:700;text-decoration:none}</style></head><body><img src="${e(img)}" alt="${e(c.title)}"><a href="${e(origin)}/build-slip">Build your own slip</a></body></html>`);
+  } catch (e2) { console.error("card page:", e2.message); res.status(500).send("Card error"); }
+});
 app.get("/robots.txt", (req, res) => {
   const origin = SITE_URL || `${req.protocol}://${req.get("host")}`;
   res.type("text/plain").send(DEMO
