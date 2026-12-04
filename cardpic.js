@@ -44,7 +44,7 @@ export function renderCard(o) {
     if (Number.isFinite(+l.odd) && +l.odd > 0) { x.font = `bold 42px ${MONO}`; x.fillText(fmt(l.odd), W - 60, y + 14); }
     else if (l.note) { x.font = `bold 38px ${MONO}`; x.fillText(l.note, W - 60, y + 14); }
     x.textAlign = "left";
-    if (l.mark) { x.font = `bold 36px ${MARK}`; x.fillStyle = l.mark === "won" ? "#1f7a4d" : l.mark === "lost" ? "#b3261e" : "#98907a"; x.fillText(l.mark === "won" ? "✔" : l.mark === "lost" ? "✘" : "·", W - 225, y + 12); }
+    if (l.mark) { x.font = `bold 36px ${MARK}`; x.fillStyle = l.mark === "won" ? "#1f7a4d" : l.mark === "lost" ? "#b3261e" : "#98907a"; x.fillText(l.mark === "won" ? "✔" : l.mark === "lost" ? "✘" : l.late ? "?" : "·", W - 225, y + 12); }
     x.strokeStyle = "rgba(31,26,18,.25)"; x.lineWidth = 2; x.setLineDash([3, 8]); x.beginPath(); x.moveTo(60, y + 86); x.lineTo(W - 60, y + 86); x.stroke(); x.setLineDash([]);
     y += 112;
   });

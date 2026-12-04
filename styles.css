@@ -1984,3 +1984,33 @@ h3 { font-family: var(--display); }
 .ah-none { opacity: 0.7; }
 .ah-empty { color: var(--mute); font-size: 0.8rem; padding: 10px 0 14px; margin: 0; }
 @media (max-width: 760px) { .ah-grid { grid-template-columns: 1fr; } }
+
+/* ---------- contact logos ---------- */
+.ci { flex: none; display: inline-block; vertical-align: middle; }
+/* footer: round logo buttons */
+.foot-soc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.soc { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel); cursor: pointer; padding: 0; text-decoration: none; transition: transform .15s ease, border-color .15s ease, background .15s ease; }
+.soc:hover, .soc:focus-visible { transform: translateY(-2px); border-color: currentColor; background: var(--panel2); }
+.soc:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+.ic-telegram { color: #2aabee; }
+.ic-whatsapp { color: #25d366; }
+.ic-email { color: var(--acid); }
+.ic-x { color: var(--text); }
+/* join block and advertise buttons: logo + label */
+.join-btn, .hz-cta .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.join-btn.xx { background: var(--panel2); color: var(--text); border: 1px solid var(--line2); }
+.join-btn .ci, .hz-cta .btn .ci { color: inherit; }
+/* contact page cards */
+.cbtn { grid-template-columns: auto 1fr; align-items: center; column-gap: 14px; text-decoration: none; }
+.cbtn:hover { transform: translateY(-1px); }
+.cbtn .cb-ic { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); font-size: 1rem; }
+.cbtn .cb-t { display: grid; gap: 4px; color: var(--text); font-size: 1rem; }
+.cbtn .cb-t span { color: var(--mute); font-size: .84rem; }
+.soc.ic-telegram, .foot .soc.ic-telegram { color: #2aabee; }
+.soc.ic-whatsapp, .foot .soc.ic-whatsapp { color: #25d366; }
+.soc.ic-email, .foot .soc.ic-email { color: var(--acid); }
+.soc.ic-x, .foot .soc.ic-x { color: var(--text); }
+.cbtn .cb-ic.ic-telegram { color: #2aabee; }
+.cbtn .cb-ic.ic-whatsapp { color: #25d366; }
+.cbtn .cb-ic.ic-email { color: var(--acid); }
+.cbtn .cb-ic.ic-x { color: var(--text); }

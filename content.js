@@ -423,6 +423,17 @@ export const HOME = {
   ]
 };
 
+// ---------- contact logos (inline SVG, so no extra requests) ----------
+const CI = {
+  whatsapp: "M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z",
+  telegram: "M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z",
+  x: "M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z",
+  email: "M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1.6 2.2 7.4 5.6 7.4-5.6zM4 8.9V17h16V8.9l-8 6.1z"
+};
+CI.channel = CI.telegram;
+// A contact logo. kind: whatsapp | telegram | channel | x | email.
+export const cIcon = (kind, size = 20) => CI[kind] ? `<svg class="ci ci-${kind}" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="${CI[kind]}"/></svg>` : "";
+
 // ---------- static pages ----------
 // Contact details. Change them here only.
 export const CONTACT = {
@@ -432,8 +443,11 @@ export const CONTACT = {
   telegramPersonalLink: "https://t.me/Aiam_B",
   channel: "t.me/goaldossierr",
   channelLink: "https://t.me/goaldossierr",
-  email: "allotips8@gmail.com",
-  emailLink: "mailto:allotips8@gmail.com"
+  email: "goaldossier.official@gmail.com",
+  emailLink: "mailto:goaldossier.official@gmail.com",
+  // X (Twitter): fill both lines and the X logo appears everywhere. Example: x: "@yourname", xLink: "https://x.com/yourname"
+  x: "",
+  xLink: ""
 };
 
 
@@ -566,10 +580,13 @@ export const PAGES = {
     h1: "Contact us",
     body: [
       `<p>Questions about a prediction, a page that looks wrong, or a bug you have spotted? Choose the channel that suits you.</p>`,
-      `<div class="cbtns"><button type="button" class="cbtn" data-contact="email"><b>Email us</b><span>Longer questions and bug reports</span></button>`
-      + `<button type="button" class="cbtn" data-contact="whatsapp"><b>WhatsApp</b><span>Quick questions</span></button>`
-      + `<button type="button" class="cbtn" data-contact="telegram"><b>Telegram</b><span>Direct messages</span></button>`
-      + `<button type="button" class="cbtn" data-contact="channel"><b>Telegram channel</b><span>Daily updates and results</span></button></div>`,
+      `<div class="cbtns">`
+      + `<button type="button" class="cbtn" data-contact="email"><span class="cb-ic ic-email">${cIcon("email", 24)}</span><span class="cb-t"><b>Email us</b><span>Longer questions and bug reports</span></span></button>`
+      + `<button type="button" class="cbtn" data-contact="whatsapp"><span class="cb-ic ic-whatsapp">${cIcon("whatsapp", 24)}</span><span class="cb-t"><b>WhatsApp</b><span>Quick questions</span></span></button>`
+      + `<button type="button" class="cbtn" data-contact="telegram"><span class="cb-ic ic-telegram">${cIcon("telegram", 24)}</span><span class="cb-t"><b>Telegram</b><span>Direct messages</span></span></button>`
+      + `<button type="button" class="cbtn" data-contact="channel"><span class="cb-ic ic-telegram">${cIcon("channel", 24)}</span><span class="cb-t"><b>Telegram channel</b><span>Daily updates and results</span></span></button>`
+      + (CONTACT.xLink ? `<a class="cbtn" href="${CONTACT.xLink}" target="_blank" rel="noopener"><span class="cb-ic ic-x">${cIcon("x", 22)}</span><span class="cb-t"><b>X (Twitter)</b><span>${CONTACT.x || "Follow us"}</span></span></a>` : "")
+      + `</div>`,
       `<h2>What we do with your message</h2><p>We only use the details you send to reply to you. We do not sell them or add them to a mailing list without asking first. We are not able to give personal betting advice; the predictions on this site are the same for everyone.</p>`
     ]
   },

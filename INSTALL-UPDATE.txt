@@ -1,0 +1,19 @@
+GOALDOSSIER UPDATE: pick of the day odds + new email + contact logos (includes the earlier result-card fix)
+
+EASIEST: upload only the 8 changed files (zip: goaldossier-changed-files.zip)
+  logic.js  views.js  server.js  content.js  app.js  styles.css  telegram.js  cardpic.js
+1. Unzip. On GitHub open your repo > Add file > Upload files > drag the 7 files in > Commit changes.
+2. Wait for Render to redeploy (3 to 5 minutes).
+
+What changed:
+  - Pick of the day now looks only at picks priced 1.35 to 1.55 and takes the one with the highest chance.
+    If no game has a pick in that range, it takes the nearest price above 1.55. Only if there is none, it falls back to the old rule.
+    Games already started are skipped. This is used on the home page, the Telegram morning post and the "Model's strongest" list in /admin/potd.
+    A pick you choose by hand in /admin/potd still wins over the automatic one.
+  - The "Email us" buttons now open goaldossier.official@gmail.com (the old allotips8 address is no longer used on the site).
+  - Contacts now show logos (Telegram, WhatsApp, email, X) instead of plain words: round logo buttons in the footer,
+    logo + label buttons on the Get the daily picks block and the Advertise page, and logo cards on the Contact page.
+  - X: open content.js, find CONTACT, fill  x: "@yourname"  and  xLink: "https://x.com/yourname".  The X logo then appears everywhere by itself.
+  - Includes the Telegram result-card fix from the last job (telegram.js, server.js, cardpic.js).
+
+To change the odds range later: logic.js, the line  POTD_ODDS = { min: 1.35, max: 1.55 }

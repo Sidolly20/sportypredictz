@@ -165,19 +165,19 @@ export function morningText(picks, now = Date.now()) {
 const shortDate = (now = Date.now()) => new Intl.DateTimeFormat("en-GB", { timeZone: SITE_TZ, day: "numeric", month: "short" }).format(new Date(now));
 const legOf = (p, extra = {}) => ({ h: p.home, a: p.away, lg: p.league || "", t: p.ts, pick: p.label, odd: p.odd, note: Number.isFinite(+p.pct) ? `${p.pct}%` : "", ...extra });
 export function bankerCard(st, { marks = null, now = Date.now() } = {}) {
-  const legs = st.banker.map((p) => legOf(p, marks ? { mark: marks(p).state, pick: marks(p).score ? `${p.label} · ${marks(p).score}` : p.label } : {}));
+  const legs = st.banker.map((p) => legOf(p, marks ? { mark: marks(p).state, late: !!marks(p).overdue, pick: marks(p).score ? `${p.label} · ${marks(p).score}` : p.label } : {}));
   const avg = Math.round(st.banker.reduce((t, p) => t + (Number(p.pct) || 0), 0) / Math.max(1, st.banker.length));
   const won = marks ? st.banker.filter((p) => marks(p).state === "won").length : 0, done = marks ? st.banker.filter((p) => marks(p).state !== "open").length : 0;
   if (st.banker.length === 1) {
     const p = st.banker[0], v = marks ? marks(p) : null;
     const seal = v && v.state === "won" ? { text: "WON", color: "#1f7a4d" } : v && v.state === "lost" ? { text: "LOST", color: "#b3261e" } : null;
-    return renderCard({ no: st.bankerNo, date: shortDate(now), sub: v ? (seal ? `Result · the pick ${v.state}` : "Result · waiting for the final whistle") : "Pick of the day", legs, kpi: [["ODDS", Number(p.odd) > 1 ? Number(p.odd).toFixed(2) : "–"], ["CHANCE", `${Number(p.pct) || 0}%`]], ...(seal ? { seal } : {}) });
+    return renderCard({ no: st.bankerNo, date: shortDate(now), sub: v ? (seal ? `Result · the pick ${v.state}` : v.overdue ? "Result · final score not found yet" : "Result · waiting for the final whistle") : "Pick of the day", legs, kpi: [["ODDS", Number(p.odd) > 1 ? Number(p.odd).toFixed(2) : "–"], ["CHANCE", `${Number(p.pct) || 0}%`]], ...(seal ? { seal } : {}) });
   }
   return renderCard({ no: st.bankerNo, date: shortDate(now), sub: marks ? `Banker picks · ${won} of ${done} won` : "Banker picks of the day", legs, kpi: [["BANKERS", st.banker.length], ["AVG CHANCE", `${avg}%`]] });
 }
 export function accaCard(st, { marks = null, now = Date.now() } = {}) {
   const a = st.acca, chance = a.legs.reduce((t, l) => t * ((Number(l.pct) || 0) / 100), 1) * 100;
-  const legs = a.legs.map((l) => legOf(l, marks ? { mark: marks(l).state, pick: marks(l).score ? `${l.label} · ${marks(l).score}` : l.label } : {}));
+  const legs = a.legs.map((l) => legOf(l, marks ? { mark: marks(l).state, late: !!marks(l).overdue, pick: marks(l).score ? `${l.label} · ${marks(l).score}` : l.label } : {}));
   let sub = "2 odds accumulator";
   if (marks) { const v = a.legs.map((l) => marks(l).state); sub += v.includes("lost") ? " · Lost" : v.includes("open") ? " · Not settled" : " · Won"; }
   return renderCard({ no: st.accaNo, date: shortDate(now), sub, legs, total: a.total, chance: Number(chance.toFixed(1)) });
@@ -188,24 +188,31 @@ const captionResults = (now = Date.now()) => `<b>🌙 GoalDossier results · ${e
 // ---------- AI cards: slips built in the admin and posted by hand ----------
 // A card = { id, no, day, target, risk, total, chance, legs:[{id,k,h,a,lg,t,pick,odd,pct}] }. It is remembered so the night
 // result can be posted on the same card, each game ticked or crossed, with a WON or LOST seal.
-const legMark = (l, byId) => {
-  const m = byId.get(l.id);
-  if (!m || !m.res || m.res.state !== "ft") return { state: "open", score: null };
-  const r = judgeFinal(l.k, m.res.h, m.res.a);
-  return { state: r === "won" || r === "lost" ? r : "open", score: `${m.res.h}-${m.res.a}` };
+// A game normally ends about 2 hours after kick-off. After 4 hours with no score we stop saying "waiting" and say the score was not found.
+const GRACE_MS = 4 * 3600e3;
+const legTs = (l) => Number(l.t ?? l.ts) || 0;
+const overdue = (l, now) => legTs(l) > 0 && legTs(l) + GRACE_MS <= now;
+// The final score comes from the live match list, or from the copy saved on the pick the first time the game was seen finished
+// (so a game that has dropped off the lists is still marked correctly).
+const finalOf = (l, m) => (m && m.res && m.res.state === "ft" && m.res.h != null && m.res.a != null ? [m.res.h, m.res.a] : Array.isArray(l.fin) && l.fin.length === 2 ? l.fin : null);
+const legMark = (l, byId, now = Date.now()) => {
+  const fin = finalOf(l, byId.get(l.id));
+  if (!fin) return { state: "open", score: null, overdue: overdue(l, now) };
+  const r = judgeFinal(l.k, fin[0], fin[1]);
+  return { state: r === "won" || r === "lost" ? r : "open", score: `${fin[0]}-${fin[1]}`, overdue: false };
 };
 export function aiCardPng(card, { matches = null, now = Date.now(), result = false } = {}) {
   const byId = matches ? new Map(matches.map((m) => [m.id, m])) : null;
-  const marks = byId ? card.legs.map((l) => legMark(l, byId)) : (result && card.marks) || null;
-  const legs = card.legs.map((l, i) => ({ h: l.h, a: l.a, lg: l.lg, t: l.t, odd: l.odd, pick: marks && marks[i].score ? `${l.pick} · ${marks[i].score}` : l.pick, ...(marks ? { mark: marks[i].state } : {}) }));
+  const marks = byId ? card.legs.map((l) => legMark(l, byId, now)) : (result && card.marks) || null;
+  const legs = card.legs.map((l, i) => ({ h: l.h, a: l.a, lg: l.lg, t: l.t, odd: l.odd, pick: marks && marks[i].score ? `${l.pick} · ${marks[i].score}` : l.pick, ...(marks ? { mark: marks[i].state, late: !!marks[i].overdue } : {}) }));
   let seal = null, sub = card.sub || `Target ${card.target} odds`;
   if (marks) {
     const st = marks.map((x) => x.state);
     if (st.includes("lost")) { seal = { text: "LOST", color: "#b3261e" }; sub = "Result · the slip lost"; }
     else if (st.every((x) => x === "won")) { seal = { text: "WON", color: "#1f7a4d" }; sub = "Result · the slip won"; }
-    else sub = "Result · waiting for the last games";
+    else { const nLate = marks.filter((x) => x.overdue).length; sub = nLate ? `Result · score not found for ${nLate} game${nLate === 1 ? "" : "s"}` : "Result · waiting for the last games"; }
   }
-  return renderCard({ no: card.no, date: shortDate(now), sub, legs, total: card.total, chance: card.chance, ...(seal ? { seal } : {}) });
+  return renderCard({ no: card.no, date: shortDate(card.day ? Date.parse(`${card.day}T12:00:00Z`) : now), sub, legs, total: card.total, chance: card.chance, ...(seal ? { seal } : {}) });
 }
 const xLine = (card, extra = "") => `GoalDossier slip: ${card.legs.length} game${card.legs.length === 1 ? "" : "s"}, ${Number(card.total).toFixed(2)} odds${extra}\n18+. Info only, no guarantees.`;
 // X cannot attach a picture to a share link, but it shows a big picture under the tweet when the shared page has "card" tags.
@@ -232,15 +239,18 @@ export async function postAiCard(card) {
 }
 const addDaysKey = (key, n) => new Date(Date.parse(`${key}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const cardSettled = (c, byId) => c.legs.every((l) => legMark(l, byId).state !== "open");
+// Ready to post: every game has its final score, or has been over for 4 hours with no score found. Never earlier,
+// so a result card is not posted with games still to be played.
+const cardReady = (c, byId, now) => c.legs.every((l) => { const k = legMark(l, byId, now); return k.state !== "open" || !!k.score || k.overdue; });
 export async function postCardResults(matches, { force = false, now = Date.now() } = {}) {
   await loadState();
   const byId = new Map(matches.map((m) => [m.id, m]));
-  const todo = (state.cards || []).filter((c) => !c.resultsPosted && (force || cardSettled(c, byId) || c.day < todayKey() || minutesNow(now) >= DEADLINE));
+  const todo = (state.cards || []).filter((c) => !c.resultsPosted && (force || (cardReady(c, byId, now) && (minutesNow(now) >= RESULTS_AFTER || c.day < todayKey()))));
   let n = 0;
   for (const c of todo) {
-    const png = aiCardPng(c, { matches, result: true });
-    c.marks = c.legs.map((l) => legMark(l, byId));
-    const st = c.legs.map((l) => legMark(l, byId).state), outcome = st.includes("lost") ? "LOST" : st.every((x) => x === "won") ? "WON" : "";
+    const png = aiCardPng(c, { matches, result: true, now });
+    c.marks = c.legs.map((l) => legMark(l, byId, now));
+    const st = c.marks.map((x) => x.state), outcome = st.includes("lost") ? "LOST" : st.every((x) => x === "won") ? "WON" : "";
     await sendPhoto(png, aiCaption(c, "result", outcome), `${xLine(c, outcome ? ` · ${outcome}` : "")}\n${SITE}/track-record`);
     c.resultsPosted = true; n++;
     await saveState();
@@ -251,11 +261,11 @@ export async function postCardResults(matches, { force = false, now = Date.now()
 export async function aiCardsToday() { await loadState(); return (state.cards || []).filter((c) => c.day === todayKey()); }
 
 // ---------- results ----------
-function verdict(p, byId) {
-  const m = byId.get(p.id);
-  if (!m || !m.res || m.res.state !== "ft") return { state: "open", score: null };
-  const s = judge(p.k, m.res.h, m.res.a, true);
-  return { state: s === "won" || s === "lost" ? s : "open", score: `${m.res.h}-${m.res.a}` };
+function verdict(p, byId, now = Date.now()) {
+  const fin = finalOf(p, byId.get(p.id));
+  if (!fin) return { state: "open", score: null, overdue: overdue(p, now) };
+  const s = judge(p.k, fin[0], fin[1], true);
+  return { state: s === "won" || s === "lost" ? s : "open", score: `${fin[0]}-${fin[1]}`, overdue: false };
 }
 export function resultsText(st, matches, now = Date.now()) {
   const byId = new Map(matches.map((m) => [m.id, m]));
@@ -281,6 +291,30 @@ const allSettled = (st, matches) => {
   const byId = new Map(matches.map((m) => [m.id, m]));
   return [...st.banker, ...(st.acca ? st.acca.legs : [])].every((p) => verdict(p, byId).state !== "open");
 };
+// every game is either settled or has been over for 4 hours (nothing is still to be played)
+const allDue = (st, matches, now) => {
+  const byId = new Map(matches.map((m) => [m.id, m]));
+  return [...st.banker, ...(st.acca ? st.acca.legs : [])].every((p) => { const v = verdict(p, byId, now); return v.state !== "open" || !!v.score || v.overdue; });
+};
+// The games the bot is still waiting on (posted picks and slips without a final score yet). The server only asks odds-api
+// for the score of these, so the extra lookups stay few.
+export async function tgWatchIds() {
+  await loadState();
+  const ids = new Set();
+  for (const c of state.cards || []) if (!c.resultsPosted) for (const l of c.legs || []) if (!l.fin) ids.add(l.id);
+  if (state.morningDay && state.resultsDay !== state.morningDay) for (const p of [...(state.banker || []), ...(state.acca ? state.acca.legs || [] : [])]) if (!p.fin) ids.add(p.id);
+  return ids;
+}
+// Keeps a copy of each posted pick's final score the first time the game is seen finished.
+async function rememberScores(matches) {
+  await loadState();
+  const byId = new Map(matches.map((m) => [m.id, m]));
+  let changed = false;
+  const keep = (l) => { if (l.fin) return; const m = byId.get(l.id); if (m && m.res && m.res.state === "ft" && m.res.h != null && m.res.a != null) { l.fin = [m.res.h, m.res.a]; changed = true; } };
+  for (const c of state.cards || []) if (!c.resultsPosted) (c.legs || []).forEach(keep);
+  if (state.morningDay && state.resultsDay !== state.morningDay) { (state.banker || []).forEach(keep); if (state.acca) (state.acca.legs || []).forEach(keep); }
+  if (changed) await saveState();
+}
 
 // ---------- the two posts ----------
 // build(matches, upcoming) is supplied by the server: it returns { banker: [rankPicks items], acca: resolveAcca result | null }.
@@ -373,12 +407,13 @@ export async function tgTick(matches, upcoming, build, now = Date.now()) {
     await loadState();
     const mins = minutesNow(now), today = todayKey();
     if (state.morningDay !== today && mins >= MORNING && mins < MORNING_END) await postMorning(matches, upcoming, build);
-    if ((state.cards || []).some((c) => !c.resultsPosted) && mins >= RESULTS_AFTER) await postCardResults(matches, { now });
+    await rememberScores(matches);
+    if ((state.cards || []).some((c) => !c.resultsPosted)) await postCardResults(matches, { now });
     const posted = state.morningDay && state.resultsDay !== state.morningDay && (state.banker.length || state.acca);
     if (posted) {
       const pastDay = state.morningDay < today;
       const ready = allSettled(state, matches) && mins >= RESULTS_AFTER;
-      if (pastDay || ready || mins >= DEADLINE) await postResults(matches);
+      if (pastDay || ready || (mins >= DEADLINE && allDue(state, matches, now))) await postResults(matches);
     }
   } catch (e) { tgStatus.lastError = e.message; console.error("Telegram:", e.message); }
   finally { busy = false; }

@@ -307,7 +307,7 @@
 // Contact buttons. The addresses are not written into the page; they are assembled only when someone clicks.
 (function () {
   const T = {
-    email: "bWFpbHRvOmFsbG90aXBzOEBnbWFpbC5jb20=",
+    email: "bWFpbHRvOmdvYWxkb3NzaWVyLm9mZmljaWFsQGdtYWlsLmNvbQ==",
     whatsapp: "aHR0cHM6Ly93YS5tZS8yMzQ5MTU0Njk3NTA3",
     telegram: "aHR0cHM6Ly90Lm1lL0FpYW1fQg==",
     channel: "aHR0cHM6Ly90Lm1lL2dvYWxkb3NzaWVycg=="

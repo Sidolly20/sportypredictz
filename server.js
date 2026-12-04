@@ -11,14 +11,14 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 
 import { API_BASE, EMBEDDED_API, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
-import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, topPick, esc, dedupeFixtures } from "./logic.js";
+import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, topPick, potdRank, potdChoice, esc, dedupeFixtures } from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
 import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { publicCard } from "./telegram.js";
-import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX } from "./telegram.js";
+import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchIds } from "./telegram.js";
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
@@ -353,8 +353,10 @@ const ADMIN_CATS = [["1", "Home win"], ["X", "Draw"], ["2", "Away win"], ["1X", 
 
 async function adminData() {
   const [board0, live, done0] = await Promise.all([getBoard(), withTimeout(getLive(), 4000, { matches: [] }), withTimeout(getResults(), 4000, { results: [] })]);
-  const board = { ...board0, matches: annotate(board0.matches, live.matches, done0.results) };
-  const scoresFor = (m) => annotate([m], live.matches, done0.results)[0];
+  const watch0 = await tgWatchIds().catch(() => new Set());
+  const results0 = [...(done0.results || []), ...(watch0.size ? await finalScoresFor(board0.matches.filter((m) => watch0.has(m.id)), live.matches, done0.results) : [])];
+  const board = { ...board0, matches: annotate(board0.matches, live.matches, results0) };
+  const scoresFor = (m) => annotate([m], live.matches, results0)[0];
   setAccaContext({ matches: board.matches, scoresFor });
   return { board, live, scoresFor, upcoming: board.matches.filter((m) => !m.res || m.res.state === "pre") };
 }
@@ -459,8 +461,9 @@ function tgBuild(matches, upcoming) {
   const fx = forced && Object.values(marketsOf(forced)).flat().find((x) => x.k === chosen.k && Number(x.odd) > 1);
   if (fx) pick = { m: forced, k: fx.k, label: fx.pick, pct: Number(fx.pct) || 0, odd: Number(fx.odd) };
   else {
-    const ranked = todays.filter((m) => topPick(m)).sort((x, y) => topPick(y).pct - topPick(x).pct)[0];
-    if (ranked) { const tp = topPick(ranked); pick = { m: ranked, k: tp.k, label: tp.label, pct: Number(tp.pct) || 0, odd: Number(tp.odd) || null }; }
+    // Odds 1.35 to 1.55, highest chance first (see potdChoice in logic.js); only games not yet kicked off.
+    const pc = potdChoice(todays.filter((m) => !m.res || m.res.state === "pre"));
+    if (pc) pick = { m: pc.m, k: pc.k, label: pc.label, pct: Number(pc.pct) || 0, odd: Number(pc.odd) || null };
   }
   return { banker: pick ? [pick] : [], acca: null };
 }
@@ -545,7 +548,7 @@ app.post("/admin/ai-card/results", adminForm, async (req, res) => {
 const potdDays = () => [0, 1, 2].map((i) => { const key = addDays(todayKey(), i); return { key, label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : "Day after", nice: new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }) }; });
 const potdEligible = (upcoming, day, k) => {
   const games = upcoming.filter((m) => dayKey(m.ts) === day).sort((a, b) => a.ts - b.ts);
-  if (!k) return games.map((m) => { const tp = topPick(m); const x = tp && Object.values(marketsOf(m)).flat().find((y) => y.k === tp.k); return x ? { m, x } : null; }).filter(Boolean).sort((a, b) => (Number(b.x.pct) || 0) - (Number(a.x.pct) || 0));
+  if (!k) return potdRank(games).map((r) => ({ m: r.m, x: r.x }));
   return games.map((m) => ({ m, x: Object.values(marketsOf(m)).flat().find((y) => y.k === k && Number(y.odd) > 1) })).filter((r) => r.x).sort((a, b) => (Number(b.x.pct) || 0) - (Number(a.x.pct) || 0));
 };
 app.get("/admin/potd", async (req, res) => {
@@ -799,9 +802,13 @@ app.listen(PORT, () => {
   const tick = async () => {
     try {
       const [b0, live, done] = await Promise.all([getBoard(), getLive(), getResults()]);
-      const matches = annotate(b0.matches, live.matches, done.results);
+      // The results list only holds the latest 100 finished games. For a game that kicked off 100+ minutes ago and is still
+      // without a score, ask odds-api for it directly (the website pages already do this; the Telegram posts must too).
+      const watch = await tgWatchIds().catch(() => new Set());
+      const results = [...(done.results || []), ...(watch.size ? await finalScoresFor(b0.matches.filter((m) => watch.has(m.id)), live.matches, done.results) : [])];
+      const matches = annotate(b0.matches, live.matches, results);
       rememberFinished(matches);
-      setAccaContext({ matches, scoresFor: (m) => annotate([m], live.matches, done.results)[0] });
+      setAccaContext({ matches, scoresFor: (m) => annotate([m], live.matches, results)[0] });
       const upcoming = matches.filter((m) => !m.res || m.res.state === "pre");
       for (const c of CATEGORIES) if (c.kind === "acca") resolveAcca(c, upcoming);
       await logPicks(matches);

@@ -145,6 +145,32 @@ export function topPick(m) {
   return d ? { k: d.k, label: d.pick, pct: d.pct, odd: num(d.odd), calc: !!d.calc } : null;
 }
 
+// Pick of the day. It must not be the shortest-priced banker. We look at every pick the model is willing to make
+// (the same chance limits as topPick), keep the ones priced 1.35 to 1.55, and take the highest chance among them.
+// If nothing sits in that band, the nearest price above 1.55 is used; only if there is none either do we fall back to the old rule.
+export const POTD_ODDS = { min: 1.35, max: 1.55 };
+export function potdRank(matches) {
+  const lim = (k) => (k === "1" || k === "X" || k === "2" ? PICK_MIN.side : k === "O2.5" || k === "U2.5" ? PICK_MIN.goals : k === "GG" ? PICK_MIN.btts : k === "NG" ? PICK_MIN.btts + 5 : ["1X", "12", "X2"].includes(k) ? PICK_MIN.dc : null);
+  const all = [];
+  for (const m of matches || []) {
+    if (!m || !m.prediction || !m.odds) continue;
+    for (const x of Object.values(marketsOf(m)).flat()) {
+      const min = lim(x.k), pct = num(x.pct), odd = num(x.odd);
+      if (min === null || pct === null || !(odd > 1) || pct < min) continue;
+      const tier = odd >= POTD_ODDS.min && odd <= POTD_ODDS.max ? 0 : odd > POTD_ODDS.max ? 1 : 2;
+      all.push({ m, x, pct, odd, tier });
+    }
+  }
+  all.sort((a, b) => a.tier - b.tier || (a.tier === 1 ? a.odd - b.odd || b.pct - a.pct : b.pct - a.pct || b.odd - a.odd));
+  const seen = new Set(), out = [];
+  for (const r of all) { if (seen.has(r.m)) continue; seen.add(r.m); out.push(r); }
+  return out;
+}
+export function potdChoice(matches) {
+  const r = potdRank(matches)[0];
+  return r ? { m: r.m, k: r.x.k, label: r.x.pick, pct: r.pct, odd: r.odd, calc: !!r.x.calc } : null;
+}
+
 const inv = (...odds) => {
   const xs = odds.map(num);
   return xs.every((x) => x && x > 1) ? 1 / xs.reduce((s, x) => s + 1 / x, 0) : null;

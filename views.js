@@ -2,9 +2,9 @@
 
 import {
   esc, num, fmtOdd, pctTxt, initials, clock, longDate, shortDate, dayKey, todayKey, addDays, keyToTs,
-  matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, PLAY_MS
+  matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, potdChoice, PLAY_MS
 , kickLabel} from "./logic.js";
-import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT } from "./content.js";
+import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT, cIcon } from "./content.js";
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca, historyAcca } from "./accas.js";
 
@@ -516,7 +516,7 @@ function noticeBar(n) {
 export function layout(ctx, o) {
   const url = ctx.origin + o.path;
   const robots = o.noindex || ctx.demo ? "noindex,follow" : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
-  const contactLinks = [CONTACT.channelLink].filter(Boolean);
+  const contactLinks = [CONTACT.channelLink, CONTACT.xLink].filter(Boolean);
   const siteLd = o.path === "/" ? [
     { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: ctx.origin + "/", logo: `${ctx.origin}/assets/icon-512.png`, sameAs: contactLinks },
     { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: ctx.origin + "/", inLanguage: "en", publisher: { "@type": "Organization", name: SITE_NAME } }
@@ -565,7 +565,7 @@ ${o.body}
 </main>
 <footer class="foot foot-card">
   <div class="foot-grid">
-    <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join"><button type="button" class="linkish" data-contact="channel">Telegram channel</button><button type="button" class="linkish" data-contact="whatsapp">WhatsApp</button><button type="button" class="linkish" data-contact="email">Email</button></p></div>
+    <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join foot-soc"><button type="button" class="soc ic-telegram" data-contact="channel" aria-label="Telegram channel" title="Telegram channel">${cIcon("channel", 20)}</button><button type="button" class="soc ic-whatsapp" data-contact="whatsapp" aria-label="WhatsApp" title="WhatsApp">${cIcon("whatsapp", 20)}</button><button type="button" class="soc ic-email" data-contact="email" aria-label="Email us" title="Email us">${cIcon("email", 20)}</button>${CONTACT.xLink ? `<a class="soc ic-x" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">${cIcon("x", 18)}</a>` : ""}</p></div>
     <div class="foot-col"><h5>Predictions</h5><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
     <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
     <div class="foot-col"><h5>Site</h5><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
@@ -675,8 +675,9 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   // A pick of the day chosen in the admin wins. If it is missing or no longer on the board, the model's strongest pick is used.
   const forced = ctx.potd && pool.find((m) => String(m.id) === String(ctx.potd.mid));
   const forcedMk = forced ? Object.values(marketsOf(forced)).flat().find((x) => x.k === ctx.potd.k && Number(x.odd) > 1) : null;
-  const pod = forcedMk ? forced : spots[0];
-  const podPick = (m) => (forcedMk && m === forced ? { k: forcedMk.k, label: forcedMk.pick, pct: Number(forcedMk.pct) || 0, odd: Number(forcedMk.odd), calc: !!forcedMk.calc } : topPick(m));
+  const auto = forcedMk ? null : potdChoice(ranked);
+  const pod = forcedMk ? forced : (auto ? auto.m : spots[0]);
+  const podPick = (m) => (forcedMk && m === forced ? { k: forcedMk.k, label: forcedMk.pick, pct: Number(forcedMk.pct) || 0, odd: Number(forcedMk.odd), calc: !!forcedMk.calc } : auto && m === auto.m ? auto : topPick(m));
   const counts = countsFor(matches);
   const rec = ctx.record;
   const when = isToday ? "today" : "this week";
@@ -1821,7 +1822,7 @@ export function livePage(ctx, { live, upcoming = [] }) {
 function joinBlock() {
   return `<section class="block join"><div class="block-head"><h2>Get the daily picks</h2></div>
     <p class="mut" style="margin:0 0 10px">Daily updates, results and match notes come through our Telegram channel.</p>
-    <div class="join-btns"><button type="button" class="join-btn tg" data-contact="channel">Join Telegram</button><button type="button" class="join-btn wa" data-contact="whatsapp">WhatsApp us</button></div></section>`;
+    <div class="join-btns"><button type="button" class="join-btn tg" data-contact="channel">${cIcon("channel", 18)}Join Telegram</button><button type="button" class="join-btn wa" data-contact="whatsapp">${cIcon("whatsapp", 18)}WhatsApp us</button>${CONTACT.xLink ? `<a class="join-btn xx" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener">${cIcon("x", 16)}Follow on X</a>` : ""}</div></section>`;
 }
 
 export function trackRecordPage(ctx, { record }) {
@@ -1941,7 +1942,7 @@ export function advertisePage(ctx) {
     match: `<svg viewBox="0 0 120 70" aria-hidden="true"><rect x="4" y="4" width="112" height="18" rx="3"/><rect x="4" y="26" width="112" height="14" rx="3" class="pv-hi"/><rect x="4" y="44" width="54" height="22" rx="3"/><rect x="62" y="44" width="54" height="22" rx="3"/></svg>`
   })[slot];
   const body = `${crumbs([["Home", "/"], ["Advertise", path]])}
-  <header class="ph5"><p class="ph5-d">Sponsorship and partnerships</p><h1>Advertise on GoalDossier</h1><p class="ph5-s">Football fans open GoalDossier right before kick-off to check the numbers. Four clearly labelled placements put your brand beside that moment, without touching a single pick.</p><div class="hz-cta"><button type="button" class="btn solid" data-contact="email">Email us</button><button type="button" class="btn" data-contact="whatsapp">WhatsApp</button><button type="button" class="btn" data-contact="telegram">Telegram</button></div></header>
+  <header class="ph5"><p class="ph5-d">Sponsorship and partnerships</p><h1>Advertise on GoalDossier</h1><p class="ph5-s">Football fans open GoalDossier right before kick-off to check the numbers. Four clearly labelled placements put your brand beside that moment, without touching a single pick.</p><div class="hz-cta"><button type="button" class="btn solid" data-contact="email">${cIcon("email", 18)}Email us</button><button type="button" class="btn" data-contact="whatsapp">${cIcon("whatsapp", 18)}WhatsApp</button><button type="button" class="btn" data-contact="telegram">${cIcon("telegram", 18)}Telegram</button>${CONTACT.xLink ? `<a class="btn" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener">${cIcon("x", 16)}X</a>` : ""}</div></header>
   ${facts.length ? `<section class="sec"><h2>Audience</h2><dl class="hz-stats">${facts.map(([n, l]) => `<div><dt>${esc(n)}</dt><dd>${esc(l)}</dd></div>`).join("")}</dl>${kit.updated ? `<p class="sec-sub">Figures from our own analytics, ${esc(kit.updated)}.</p>` : ""}</section>` : ""}
   <section class="sec" aria-labelledby="h-pl"><div class="sec-h"><h2 id="h-pl">Placements</h2></div><div class="pl5">${PLACEMENTS.map((x) => `<article class="pl5-c">${preview(x.slot)}<h3>${esc(x.name)}</h3><p>${esc(x.where)}</p><small>Best size: ${esc(x.size)}</small></article>`).join("")}</div></section>
   <section class="prose"><h2>How sponsorship works here</h2>
