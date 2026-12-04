@@ -7,6 +7,7 @@ import {
 import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT, cIcon } from "./content.js";
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca, historyAcca } from "./accas.js";
+import { whereOf } from "./league-country.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
 const GC_CODE = /^[a-z0-9-]{2,40}$/i.test(process.env.GOATCOUNTER_CODE || "") ? process.env.GOATCOUNTER_CODE : "";
@@ -516,9 +517,9 @@ function noticeBar(n) {
 export function layout(ctx, o) {
   const url = ctx.origin + o.path;
   const robots = o.noindex || ctx.demo ? "noindex,follow" : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
-  const contactLinks = [CONTACT.channelLink, CONTACT.xLink].filter(Boolean);
+  const contactLinks = [CONTACT.channelLink, CONTACT.telegramPersonalLink, CONTACT.xLink].filter(Boolean);
   const siteLd = o.path === "/" ? [
-    { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: ctx.origin + "/", logo: `${ctx.origin}/assets/icon-512.png`, sameAs: contactLinks },
+    { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: ctx.origin + "/", logo: `${ctx.origin}/assets/icon-512.png`, email: CONTACT.email, telephone: CONTACT.phoneIntl, contactPoint: [{ "@type": "ContactPoint", telephone: CONTACT.phoneIntl, email: CONTACT.email, contactType: "customer support", availableLanguage: ["English"], url: ctx.origin + "/contact" }], sameAs: contactLinks },
     { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: ctx.origin + "/", inLanguage: "en", publisher: { "@type": "Organization", name: SITE_NAME } }
   ] : [];
   const ld = [...siteLd, ...(o.ld || [])].map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, "\\u003c")}</script>`).join("");
@@ -567,7 +568,7 @@ ${o.body}
   <div class="foot-grid">
     <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join foot-soc"><button type="button" class="soc ic-telegram" data-contact="channel" aria-label="Telegram channel" title="Telegram channel">${cIcon("channel", 20)}</button><button type="button" class="soc ic-whatsapp" data-contact="whatsapp" aria-label="WhatsApp" title="WhatsApp">${cIcon("whatsapp", 20)}</button><button type="button" class="soc ic-email" data-contact="email" aria-label="Email us" title="Email us">${cIcon("email", 20)}</button>${CONTACT.xLink ? `<a class="soc ic-x" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">${cIcon("x", 18)}</a>` : ""}</p></div>
     <div class="foot-col"><h5>Predictions</h5><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
-    <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
+    <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(topLeagues.filter((o) => o.name === l.name).length > 1 ? whereOf(l.name) : l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
     <div class="foot-col"><h5>Site</h5><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
   </div>
   <div class="foot-bar"><p><b class="age-pill">18+</b> ${SITE_NAME} is an information site, not a bookmaker, and takes no bets. Odds can change at any time. Predictions are estimates, not guarantees. Bet only where it is legal and only what you can afford to lose.</p><span>&copy; ${new Date().getFullYear()} ${SITE_NAME}</span></div>
@@ -1911,6 +1912,7 @@ export function warmingPage() {
 export function slipPage(ctx) {
   const path = "/build-slip";
   const body = `<link rel="stylesheet" href="/case.css?v=${ctx.v}">
+<style>.scout,.slip-fab{display:none!important}</style>
 <div class="cr-wrap"><div id="caseRoom" aria-live="polite"><p class="cr-loading">Opening the case room…</p></div><div id="crToast" class="cr-toast" role="status"></div>
 <noscript><p class="cr-seo">The Case Room needs JavaScript. You can still read the <a href="/football-predictions-today">predictions for today</a>.</p></noscript>
 <section class="cr-seo">

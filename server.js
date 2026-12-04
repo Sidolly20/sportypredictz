@@ -81,6 +81,9 @@ const ASSET_V = crypto.createHash("md5")
   .update(fs.readFileSync(path.join(__dirname, "case.css")))
   .update(fs.readFileSync(path.join(__dirname, "slip.js")))
   .update(fs.readFileSync(path.join(__dirname, "slip-engine.js")))
+  .update(fs.readFileSync(path.join(__dirname, "case.js")))
+  .update(fs.readFileSync(path.join(__dirname, "case-engine.js")))
+  .update(fs.readFileSync(path.join(__dirname, "case-judge.js")))
   .update(fs.readFileSync(path.join(__dirname, "league-country.js")))
   .digest("hex").slice(0, 8);
 
@@ -722,6 +725,10 @@ app.get("/case.css", sendAsset("case.css", "text/css"));
 app.get("/slip.js", sendAsset("slip.js", "application/javascript"));
 // slip.js imports this file by its plain name, so it must always be re-checked (a stale copy would break the Case Room for a few minutes after an update).
 app.get("/slip-engine.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("slip-engine.js", { root: __dirname }); });
+// The Case Room (/build-slip) loads these three files; without these routes they 404 and the page stays on "Opening the case room...".
+app.get("/case.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("case.js", { root: __dirname }); });
+app.get("/case-engine.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("case-engine.js", { root: __dirname }); });
+app.get("/case-judge.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("case-judge.js", { root: __dirname }); });
 app.get("/league-country.js", (req, res) => { res.type("application/javascript").set("Cache-Control", "no-cache"); res.sendFile("league-country.js", { root: __dirname }); });
 
 // Data for the AI slip builder: upcoming matches with their prices and model chances. No keys, no personal data.

@@ -2014,3 +2014,11 @@ h3 { font-family: var(--display); }
 .cbtn .cb-ic.ic-whatsapp { color: #25d366; }
 .cbtn .cb-ic.ic-email { color: var(--acid); }
 .cbtn .cb-ic.ic-x { color: var(--text); }
+
+/* ---- footer + case room polish ---- */
+.foot-card .foot-soc { justify-content: center; margin-top: 18px; }
+.foot-card .foot-brand .logo { justify-content: center; }
+.foot-card .foot-col:nth-of-type(n+2) { margin-top: 4px; }
+.ct-line { margin-top: 18px; line-height: 1.8; overflow-wrap: anywhere; }
+.ct-line a { color: var(--acid); }
+.foot-bar { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }

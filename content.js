@@ -438,6 +438,7 @@ export const cIcon = (kind, size = 20) => CI[kind] ? `<svg class="ci ci-${kind}"
 // Contact details. Change them here only.
 export const CONTACT = {
   whatsapp: "+234 915 469 7507",
+  phoneIntl: "+2349154697507", // international format (E.164), used in the structured data Google reads
   whatsappLink: "https://wa.me/2349154697507",
   telegramPersonal: "@Aiam_B",
   telegramPersonalLink: "https://t.me/Aiam_B",
@@ -446,8 +447,8 @@ export const CONTACT = {
   email: "goaldossier.official@gmail.com",
   emailLink: "mailto:goaldossier.official@gmail.com",
   // X (Twitter): fill both lines and the X logo appears everywhere. Example: x: "@yourname", xLink: "https://x.com/yourname"
-  x: "",
-  xLink: ""
+  x: "@goaldossier",
+  xLink: "https://x.com/goaldossier"
 };
 
 
@@ -587,6 +588,7 @@ export const PAGES = {
       + `<button type="button" class="cbtn" data-contact="channel"><span class="cb-ic ic-telegram">${cIcon("channel", 24)}</span><span class="cb-t"><b>Telegram channel</b><span>Daily updates and results</span></span></button>`
       + (CONTACT.xLink ? `<a class="cbtn" href="${CONTACT.xLink}" target="_blank" rel="noopener"><span class="cb-ic ic-x">${cIcon("x", 22)}</span><span class="cb-t"><b>X (Twitter)</b><span>${CONTACT.x || "Follow us"}</span></span></a>` : "")
       + `</div>`,
+      `<p class="ct-line"><b>Phone / WhatsApp:</b> <a href="tel:${CONTACT.phoneIntl}">${CONTACT.whatsapp}</a> &middot; <b>Email:</b> <a href="${CONTACT.emailLink}">${CONTACT.email}</a> &middot; <b>X:</b> <a href="${CONTACT.xLink}" target="_blank" rel="noopener">${CONTACT.x}</a></p>`,
       `<h2>What we do with your message</h2><p>We only use the details you send to reply to you. We do not sell them or add them to a mailing list without asking first. We are not able to give personal betting advice; the predictions on this site are the same for everyone.</p>`
     ]
   },
