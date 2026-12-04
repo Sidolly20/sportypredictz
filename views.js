@@ -1912,19 +1912,31 @@ export function warmingPage() {
 export function slipPage(ctx) {
   const path = "/build-slip";
   const body = `<link rel="stylesheet" href="/case.css?v=${ctx.v}">
-<style>.scout,.slip-fab{display:none!important}</style>
-<div class="cr-wrap"><div id="caseRoom" aria-live="polite"><p class="cr-loading">Opening the case room…</p></div><div id="crToast" class="cr-toast" role="status"></div>
-<noscript><p class="cr-seo">The Case Room needs JavaScript. You can still read the <a href="/football-predictions-today">predictions for today</a>.</p></noscript>
-<section class="cr-seo">
-  <h2>How the Case Room works</h2>
-  <p>Every slip is treated as a case file. Choose a target, pick your own games, or paste a slip someone sent you. The Case Room reads today's and tomorrow's games that have prices and a model chance, then shows the real chance of the whole slip, its weakest game, a softer replacement, and what the same slip returns over 100 imagined tries.</p>
-  <h2>What the stamp means</h2>
-  <p>STRONG means the whole slip has a good chance and no weak game. FAIR means a middling chance. RISKY means the slip is likely to fall somewhere, which is normal for long odds. The stamp is a reading of the numbers, not a promise.</p>
-  <details><summary>Is a slip guaranteed to win?</summary><p>No. A slip's chance is every game's chance multiplied together, so each extra game lowers it. Even a strong pick can lose to a late goal or a red card.</p></details>
-  <details><summary>Are my saved cases private?</summary><p>Yes. They are saved only in your own browser. The page asks our server for scores of the games in them, nothing else.</p></details>
-  <details><summary>Do you take bets?</summary><p>No. GoalDossier is an information site. Bet only where it is legal where you live, and only what you can afford to lose. 18+. <a href="/responsible-gambling">Responsible gambling</a></p></details>
-</section></div>
-<script type="module" src="/case.js?v=${ctx.v}"></script>`;
+<div class="cr-page">
+  <div class="cr-bar"><a class="cr-brand" href="/"><span aria-hidden="true">&#9906;</span> GOALDOSSIER</a><a class="cr-home" href="/">&larr; Back to the site</a></div>
+  <section class="cr-front">
+    <span class="cr-folder-tab">CASE FILE</span>
+    <div class="cr-folder">
+      <p class="cr-kick">Free &middot; no sign-up &middot; no guarantees</p>
+      <h1>The Case Room</h1>
+      <p class="cr-lede">Every slip is a case file. Choose a target, pick your own games or paste a slip someone sent you. The Case Room reads today's and tomorrow's games that have prices and a model chance, then shows the real chance of the whole slip, its weakest game and a softer swap.</p>
+      <div class="cr-cta"><button type="button" class="cr-btn cr-btn-ink" id="crOpen">Open a case</button><button type="button" class="cr-btn" id="crOpenPaste">Check a slip I was sent</button></div>
+      <ul class="cr-points"><li><b>Real chance</b><span>Every game's chance multiplied together.</span></li><li><b>Weakest game</b><span>The leg most likely to break the slip.</span></li><li><b>Softer swap</b><span>A safer replacement for that leg.</span></li><li><b>100 tries</b><span>What the slip returns over 100 imagined tries.</span></li></ul>
+      <div id="sbGlance" class="cr-side"></div>
+      <p class="cr-fine">18+. GoalDossier is an information site and takes no bets. <a href="/responsible-gambling">Responsible gambling</a></p>
+    </div>
+  </section>
+  <div id="caseApp" class="cr-app" hidden></div>
+  <div id="crToast" class="cr-toast" role="status"></div>
+  <noscript><p class="cr-fine">The Case Room needs JavaScript. You can still read the <a href="/football-predictions-today">predictions for today</a>.</p></noscript>
+  <section class="cr-seo-wrap" style="margin-top:22px;color:var(--mute);font-size:.9rem;line-height:1.6">
+    <h2 style="font-size:1rem;color:var(--text)">What the stamp means</h2>
+    <p>STRONG means the whole slip has a good chance and no weak game. FAIR means a middling chance. RISKY means the slip is likely to fall somewhere, which is normal for long odds. The stamp is a reading of the numbers, not a promise.</p>
+    <details><summary>Is a slip guaranteed to win?</summary><p>No. A slip's chance is every game's chance multiplied together, so each extra game lowers it. Even a strong pick can lose to a late goal or a red card.</p></details>
+    <details><summary>Are my saved cases private?</summary><p>Yes. They are saved only in your own browser.</p></details>
+  </section>
+</div>
+<script type="module" src="/slip.js?v=${ctx.v}"></script>`;
   return { bare: true, title: "The Case Room: AI Football Slip Builder with Real Chances | GoalDossier", desc: "Build a football slip for any target odds, pick your own games or paste a slip. See its real chance, weakest game, a softer swap and 100 imagined tries. Free, no sign-up, no guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["The Case Room", path]])] };
 }
 
