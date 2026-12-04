@@ -5,15 +5,44 @@
 // Saved in Supabase table acca_slips when SUPABASE_URL and SUPABASE_SERVICE_KEY are set. Without them it lives in memory
 // only, so a restart of the site forgets it (the automatic slip is simply rebuilt).
 
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildAccaSure, marketsOf, pickState, todayKey, dayKey, addDays } from "./logic.js";
 
 const BASE = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
 const ON = !!(BASE && KEY);
 const TABLE = `${BASE}/rest/v1/acca_slips`;
-export const accaStatus = { on: ON, ready: !ON, loaded: 0, saved: 0, lastError: null };
+export const accaStatus = { on: ON, ready: !ON, loaded: 0, saved: 0, lastError: null, degraded: false };
+
+// Backup copy on the server's own disk. It covers restarts when the database is off or not answering. (Render wipes the disk on a new
+// deploy, so the database stays the real home of the history; this only stops a quiet restart from emptying the last 3 days.)
+const CACHE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".acca-cache.json");
+let cacheAt = 0, cacheTimer = null;
+function writeCache() {
+  cacheTimer = null; cacheAt = Date.now();
+  try {
+    const t = todayKey(), keep = new Set([-3, -2, -1, 0, 1, 2].map((n) => addDays(t, n)));
+    fs.writeFileSync(CACHE_FILE, JSON.stringify([...state.values()].filter((r) => keep.has(r.day))));
+  } catch { /* read-only disk: nothing to do */ }
+}
+function saveCache() {
+  if (cacheTimer) return;
+  cacheTimer = setTimeout(writeCache, Math.max(1000, 20e3 - (Date.now() - cacheAt)));
+  if (cacheTimer.unref) cacheTimer.unref();
+}
+function readCache() {
+  try {
+    for (const r of JSON.parse(fs.readFileSync(CACHE_FILE, "utf8"))) {
+      const key = `${r.day}|${r.slug}`;
+      if (r && r.day && r.slug && Array.isArray(r.legs) && !state.has(key)) state.set(key, { day: r.day, slug: r.slug, mode: r.mode, frozen: !!r.frozen, tier: r.tier || 0, legs: r.legs });
+    }
+  } catch { /* first run */ }
+}
 
 const state = new Map(); // "day|slug" -> { day, slug, mode, frozen, tier, legs }
+if (!ON) readCache();   // no database: at least survive a quiet restart
 let latest = new Map();  // board matches by id (with live score and result attached)
 let scoreFn = (m) => m;
 
@@ -31,7 +60,7 @@ async function sb(url, opt = {}) {
 // Until the saved slips have been read from the database once, the site must not write anything: an automatic slip saved
 // too early would replace a hand-made one that is still waiting in the database.
 let ready = !ON;
-let loading = false;
+let loading = false, loadFails = 0;
 const touched = new Map(); // key -> time of the last change made here, so a database re-read cannot undo a fresh change
 export const accaReady = () => ready;
 const fresh = (key) => Date.now() - (touched.get(key) || 0) < 60e3;
@@ -54,11 +83,20 @@ export async function loadAccas() {
     }
     ready = true;
     accaStatus.ready = true;
+    accaStatus.degraded = false;
+    loadFails = 0;
     accaStatus.loaded = n;
     accaStatus.lastError = null;
-  } catch (e) { accaStatus.lastError = `load: ${e.message}`; }
+    // Anything built before the database answered is saved now (an automatic slip can never replace a hand-made one).
+    for (const r of state.values()) if (r.mode === "auto") persist(r);
+  } catch (e) {
+    accaStatus.lastError = `load: ${e.message}`;
+    // The database is not answering (most often the acca_slips table has not been created). After 3 tries keep slips in memory and
+    // on disk so the 3-day history still builds, and keep trying the database quietly in the background.
+    if (++loadFails >= 3 && !ready) { readCache(); ready = true; accaStatus.ready = true; accaStatus.degraded = true; }
+  }
   loading = false;
-  if (!ready) setTimeout(loadAccas, 10e3).unref?.();   // keep trying until the database answers
+  if (!ready || accaStatus.degraded) setTimeout(loadAccas, accaStatus.degraded ? 5 * 60e3 : 10e3).unref?.();   // keep trying until the database answers
 }
 // Re-read every few minutes so this server never drifts from the saved hand-made slips.
 if (ON) setInterval(loadAccas, 3 * 60e3).unref?.();
@@ -69,7 +107,8 @@ const withRetry = async (fn, tries = 4) => {
   }
 };
 function persist(rec) {
-  if (!ON || !ready) return;
+  if (ready) saveCache();
+  if (!ON || !ready || accaStatus.degraded) return;   // database off or down: the disk copy above is kept, the database is filled when it is back
   const row = { day: rec.day, slug: rec.slug, mode: rec.mode, frozen: rec.frozen, tier: rec.tier || 0, legs: rec.legs, updated_at: new Date().toISOString() };
   const q = `day=eq.${encodeURIComponent(rec.day)}&slug=eq.${encodeURIComponent(rec.slug)}`;
   touched.set(`${rec.day}|${rec.slug}`, Date.now());
@@ -169,6 +208,17 @@ export function historyAcca(cat, n = 3) {
     out.push({ day, acca: rec ? pack(rec) : null });
   }
   return out;
+}
+
+// Called by the 3-minute background job. Past days' slips are only looked at when a visitor opens a page, and the feed forgets a
+// finished game after a while, so without this a late game would never get its final score recorded.
+export function settleHistory(n = 3) {
+  const t = todayKey();
+  for (const r of [...state.values()]) {
+    if (r.day >= t || r.day < addDays(t, -n)) continue;
+    pack(r);   // records the final score of every finished leg and saves it (pack does that itself)
+    if (!r.frozen && r.mode === "auto") { r.frozen = true; persist(r); }
+  }
 }
 
 // A later day (tomorrow, the day after): the hand-made slip if there is one, otherwise what the automatic builder would make

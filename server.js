@@ -16,7 +16,7 @@ import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.j
 import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
-import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
+import { accaStatus, loadAccas, setAccaContext, resolveAcca, settleHistory, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { publicCard } from "./telegram.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchIds } from "./telegram.js";
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
@@ -386,6 +386,7 @@ app.get("/admin", async (req, res) => {
     const cards = slips.map((s) => ({ slug: s.slug, name: s.name, legs: s.legs, total: s.total, manual: s.manual,
       note: !s.manual && s.legs > ((s.cat.acca && s.cat.acca.legs) || 3) + 1 ? `The automatic slip has ${s.legs} legs at low odds each. A shorter hand-picked slip reads better.` : "" }));
     const saveWarn = !accaStatus.on ? "Slips are NOT being saved: SUPABASE_URL or SUPABASE_SERVICE_KEY is missing on the server, so every restart wipes your hand-picked slips."
+      : accaStatus.degraded ? `The database is not answering (${accaStatus.lastError || "unknown"}). Slips are kept on this server for now. Open Supabase and run supabase-setup.sql once if the acca_slips table is missing.`
       : !accaStatus.ready ? "Your saved slips are still loading from the database. Edits are paused until they load." + (accaStatus.lastError ? ` (${accaStatus.lastError})` : "")
       : accaStatus.lastError ? `The last save to the database failed: ${accaStatus.lastError}. Hand-picked slips may not survive a restart.` : "";
     adminPage(res, dashboardPage({ saveWarn, slips: cards, flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
@@ -818,6 +819,7 @@ app.listen(PORT, () => {
       setAccaContext({ matches, scoresFor: (m) => annotate([m], live.matches, results)[0] });
       const upcoming = matches.filter((m) => !m.res || m.res.state === "pre");
       for (const c of CATEGORIES) if (c.kind === "acca") resolveAcca(c, upcoming);
+      settleHistory();
       await logPicks(matches);
       await settleFinished(matches);
       await tgTick(matches, upcoming, tgBuild);
