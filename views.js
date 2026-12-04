@@ -518,7 +518,8 @@ export function layout(ctx, o) {
   const url = ctx.origin + o.path;
   const robots = o.noindex || ctx.demo ? "noindex,follow" : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
   const contactLinks = [CONTACT.channelLink, CONTACT.telegramPersonalLink, CONTACT.xLink].filter(Boolean);
-  const siteLd = o.path === "/" ? [
+  const orgLd = { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: ctx.origin + "/", logo: `${ctx.origin}/assets/icon-512.png`, email: CONTACT.email, telephone: CONTACT.phoneIntl, contactPoint: [{ "@type": "ContactPoint", telephone: CONTACT.phoneIntl, email: CONTACT.email, contactType: "customer support", availableLanguage: ["English"], url: ctx.origin + "/contact" }], sameAs: contactLinks };
+  const siteLd = o.path === "/about" || o.path === "/contact" ? [orgLd] : o.path === "/" ? [
     { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: ctx.origin + "/", logo: `${ctx.origin}/assets/icon-512.png`, email: CONTACT.email, telephone: CONTACT.phoneIntl, contactPoint: [{ "@type": "ContactPoint", telephone: CONTACT.phoneIntl, email: CONTACT.email, contactType: "customer support", availableLanguage: ["English"], url: ctx.origin + "/contact" }], sameAs: contactLinks },
     { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: ctx.origin + "/", inLanguage: "en", publisher: { "@type": "Organization", name: SITE_NAME } }
   ] : [];
@@ -533,7 +534,7 @@ export function layout(ctx, o) {
   <nav class="mainnav" aria-label="Main">${nav("/football-predictions-today", "Today")}${nav("/football-predictions-tomorrow", "Tomorrow")}${nav("/predictions/weekend-match-predictions", "Weekend")}${nav("/leagues", "Leagues")}${nav("/live", "Live", ` <i class="live-dot" id="liveCount"${ctx.liveCount ? "" : " hidden"}>${ctx.liveCount || 0}</i>`)}${nav("/results", "Results")}</nav>
 </div></header>
 <div class="ticker" aria-label="Live scores and next matches"><a class="ticker-label${t.label === "LIVE" ? " live" : ""}" id="tickerLabel" href="/live">${t.label === "LIVE" ? "Live" : "Next up"}</a><div class="ticker-window"><div class="ticker-track" id="ticker">${t.items}</div></div></div>`;
-  const desc = String(o.desc || "").replace(/\s+/g, " ").trim();
+  const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -973,7 +974,7 @@ export function leaguesPage(ctx, { leagues, counts }) {
   ${pop.length ? `<section class="sec" aria-labelledby="h-pop"><div class="sec-h"><h2 id="h-pop">Popular leagues</h2></div><div class="leaguegrid big">${pop.map(card).join("")}</div></section>` : ""}
   ${rest.length ? `<section class="sec" aria-labelledby="h-more"><div class="sec-h"><h2 id="h-more">${pop.length ? "More leagues and cups" : "All leagues"}</h2></div><div class="leaguegrid big">${rest.map(card).join("")}</div></section>` : ""}
   ${leagues.length ? "" : `<div class="empty">Leagues appear once matches are loaded.</div>`}`;
-  return { title: `Football Leagues: Tables and Predictions | ${SITE_NAME}`, desc: "Browse football leagues with live tables, upcoming matches, odds and predictions.", path: "/leagues", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"]])] };
+  return { title: `Football Leagues: Live Tables & Free Predictions | ${SITE_NAME}`, desc: "Browse football leagues from England, Spain, Italy, Germany and Africa: live tables, upcoming matches, odds, win probabilities and free predictions.", path: "/leagues", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"]])] };
 }
 
 function standingsTable(st) {
@@ -1745,7 +1746,7 @@ export function teamsIndexPage(ctx, { teams }) {
   const body = `${crumbs([["Home", "/"], ["Teams", "/teams"]])}
   ${pageHead("Football team predictions", "Pick a club for its upcoming matches, model picks and recent results.")}
   <div class="catgrid small">${teams.map((t) => `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Predictions and results</span></a>`).join("")}</div>`;
-  return { title: `Football Team Predictions | ${SITE_NAME}`, desc: "Football team pages: upcoming matches, model picks and recent results for popular clubs.", path: "/teams", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Teams", "/teams"]])] };
+  return { title: `Football Team Predictions, Odds & Results | ${SITE_NAME}`, desc: "Team pages for popular clubs such as Arsenal, Chelsea, Real Madrid and Barcelona: upcoming matches, model picks, odds and recent results.", path: "/teams", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Teams", "/teams"]])] };
 }
 
 export function matchPage(ctx, { m, related, standings = null, nextFor = null }) {
@@ -1937,7 +1938,7 @@ export function slipPage(ctx) {
   </section>
 </div>
 <script type="module" src="/slip.js?v=${ctx.v}"></script>`;
-  return { bare: true, title: "The Case Room: AI Football Slip Builder with Real Chances | GoalDossier", desc: "Build a football slip for any target odds, pick your own games or paste a slip. See its real chance, weakest game, a softer swap and 100 imagined tries. Free, no sign-up, no guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["The Case Room", path]])] };
+  return { bare: true, title: "AI Football Slip Builder: The Case Room | GoalDossier", desc: "Build a football slip for any target odds, pick your own games or paste a slip. See its real chance, weakest game, a softer swap and 100 imagined tries. Free, no sign-up, no guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["The Case Room", path]])] };
 }
 
 export function advertisePage(ctx) {

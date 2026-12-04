@@ -576,7 +576,7 @@ export const PAGES = {
     ]
   },
   contact: {
-    title: "Contact GoalDossier",
+    title: "Contact GoalDossier: Email, WhatsApp, Telegram & X",
     desc: "Get in touch with GoalDossier by email, WhatsApp or Telegram. Questions about a prediction, the site or a bug are welcome.",
     h1: "Contact us",
     body: [
@@ -631,7 +631,7 @@ export const PAGES = {
     ]
   },
   about: {
-    title: "About GoalDossier",
+    title: "About GoalDossier: Free Football Predictions & Public Track Record",
     desc: "GoalDossier is a free football predictions site: market odds, model probabilities, live scores and league tables in one place.",
     h1: "About GoalDossier",
     body: [
