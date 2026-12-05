@@ -1,4 +1,5 @@
 // logic.js - shared helpers: dates, formatting, markets, and the prediction categories.
+import { countryOf } from "./league-country.js";
 
 export const SITE_TZ = process.env.SITE_TZ || "Africa/Lagos";
 
@@ -14,8 +15,11 @@ export const fmtOdd = (v) => {
 };
 export const pctTxt = (v) => (num(v) === null ? "–" : `${Math.round(num(v))}%`);
 
+// Letters that do not split into "letter + accent" (ø, ł, ß...) are mapped by hand, so "Lillestrøm" gives "lillestrom" and not "lillestr-m".
+const SPECIAL = { "ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "ß": "ss", "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE", "đ": "d", "Đ": "D", "ð": "d", "Ð": "D", "þ": "th", "Þ": "Th", "ı": "i", "ħ": "h", "Ħ": "H" };
+const foldSpecial = (s) => String(s || "").replace(/[øØłŁßæÆœŒđĐðÐþÞıħĦ]/g, (c) => SPECIAL[c]);
 export function slugify(s) {
-  return String(s || "")
+  return foldSpecial(s)
     .normalize("NFD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "match";
 }
@@ -67,7 +71,13 @@ export function normMatch(m) {
 
 // ---------- paths ----------
 export const matchPath = (m) => `/match/${m.id}/${slugify(`${m.home.name} vs ${m.away.name}`)}`;
-export const leaguePath = (lg) => `/leagues/${slugify(lg.name)}-${lg.id}`;
+// One competition can arrive from two feeds under two league ids (the Premier League listed twice, its matches split between the pages).
+// Leagues with the same country and name are one league. leagueKey says which ones belong together; the server picks the main one
+// and registers it here, so every link on the site points to the main page.
+export const leagueKey = (lg) => { const c = lg && lg.name ? countryOf(lg.name) : null; return c ? `${slugify(c)}:${slugify(lg.name)}` : `id:${lg && lg.id}`; };
+let leagueResolver = (lg) => lg;
+export const setLeagueResolver = (fn) => { leagueResolver = typeof fn === "function" ? fn : (lg) => lg; };
+export const leaguePath = (lg) => { const l = (lg && leagueResolver(lg)) || lg; return `/leagues/${slugify(l.name)}-${l.id}`; };
 export const parseLeagueSlug = (slug) => {
   const x = /-(\d+)$/.exec(slug || "");
   return x ? Number(x[1]) : null;
@@ -143,32 +153,6 @@ export function topPick(m) {
   const dcs = mk.dc.filter((d) => ok(d, PICK_MIN.dc)).sort((a, b) => b.pct - a.pct)[0];
   const d = mk1 || others || dcs;
   return d ? { k: d.k, label: d.pick, pct: d.pct, odd: num(d.odd), calc: !!d.calc } : null;
-}
-
-// Pick of the day. It must not be the shortest-priced banker. We look at every pick the model is willing to make
-// (the same chance limits as topPick), keep the ones priced 1.35 to 1.55, and take the highest chance among them.
-// If nothing sits in that band, the nearest price above 1.55 is used; only if there is none either do we fall back to the old rule.
-export const POTD_ODDS = { min: 1.35, max: 1.55 };
-export function potdRank(matches) {
-  const lim = (k) => (k === "1" || k === "X" || k === "2" ? PICK_MIN.side : k === "O2.5" || k === "U2.5" ? PICK_MIN.goals : k === "GG" ? PICK_MIN.btts : k === "NG" ? PICK_MIN.btts + 5 : ["1X", "12", "X2"].includes(k) ? PICK_MIN.dc : null);
-  const all = [];
-  for (const m of matches || []) {
-    if (!m || !m.prediction || !m.odds) continue;
-    for (const x of Object.values(marketsOf(m)).flat()) {
-      const min = lim(x.k), pct = num(x.pct), odd = num(x.odd);
-      if (min === null || pct === null || !(odd > 1) || pct < min) continue;
-      const tier = odd >= POTD_ODDS.min && odd <= POTD_ODDS.max ? 0 : odd > POTD_ODDS.max ? 1 : 2;
-      all.push({ m, x, pct, odd, tier });
-    }
-  }
-  all.sort((a, b) => a.tier - b.tier || (a.tier === 1 ? a.odd - b.odd || b.pct - a.pct : b.pct - a.pct || b.odd - a.odd));
-  const seen = new Set(), out = [];
-  for (const r of all) { if (seen.has(r.m)) continue; seen.add(r.m); out.push(r); }
-  return out;
-}
-export function potdChoice(matches) {
-  const r = potdRank(matches)[0];
-  return r ? { m: r.m, k: r.x.k, label: r.x.pick, pct: r.pct, odd: r.odd, calc: !!r.x.calc } : null;
 }
 
 const inv = (...odds) => {

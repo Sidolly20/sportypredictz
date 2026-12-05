@@ -2,12 +2,11 @@
 
 import {
   esc, num, fmtOdd, pctTxt, initials, clock, longDate, shortDate, dayKey, todayKey, addDays, keyToTs,
-  matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, potdChoice, PLAY_MS
+  matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, PLAY_MS
 , kickLabel} from "./logic.js";
-import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT, cIcon } from "./content.js";
+import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT } from "./content.js";
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca, historyAcca } from "./accas.js";
-import { whereOf } from "./league-country.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
 const GC_CODE = /^[a-z0-9-]{2,40}$/i.test(process.env.GOATCOUNTER_CODE || "") ? process.env.GOATCOUNTER_CODE : "";
@@ -517,10 +516,9 @@ function noticeBar(n) {
 export function layout(ctx, o) {
   const url = ctx.origin + o.path;
   const robots = o.noindex || ctx.demo ? "noindex,follow" : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
-  const contactLinks = [CONTACT.channelLink, CONTACT.telegramPersonalLink, CONTACT.xLink].filter(Boolean);
-  const orgLd = { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: ctx.origin + "/", logo: `${ctx.origin}/assets/icon-512.png`, email: CONTACT.email, telephone: CONTACT.phoneIntl, contactPoint: [{ "@type": "ContactPoint", telephone: CONTACT.phoneIntl, email: CONTACT.email, contactType: "customer support", availableLanguage: ["English"], url: ctx.origin + "/contact" }], sameAs: contactLinks };
-  const siteLd = o.path === "/about" || o.path === "/contact" ? [orgLd] : o.path === "/" ? [
-    { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: ctx.origin + "/", logo: `${ctx.origin}/assets/icon-512.png`, email: CONTACT.email, telephone: CONTACT.phoneIntl, contactPoint: [{ "@type": "ContactPoint", telephone: CONTACT.phoneIntl, email: CONTACT.email, contactType: "customer support", availableLanguage: ["English"], url: ctx.origin + "/contact" }], sameAs: contactLinks },
+  const contactLinks = [CONTACT.channelLink].filter(Boolean);
+  const siteLd = o.path === "/" ? [
+    { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: ctx.origin + "/", logo: `${ctx.origin}/assets/icon-512.png`, sameAs: contactLinks },
     { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: ctx.origin + "/", inLanguage: "en", publisher: { "@type": "Organization", name: SITE_NAME } }
   ] : [];
   const ld = [...siteLd, ...(o.ld || [])].map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, "\\u003c")}</script>`).join("");
@@ -534,7 +532,7 @@ export function layout(ctx, o) {
   <nav class="mainnav" aria-label="Main">${nav("/football-predictions-today", "Today")}${nav("/football-predictions-tomorrow", "Tomorrow")}${nav("/predictions/weekend-match-predictions", "Weekend")}${nav("/leagues", "Leagues")}${nav("/live", "Live", ` <i class="live-dot" id="liveCount"${ctx.liveCount ? "" : " hidden"}>${ctx.liveCount || 0}</i>`)}${nav("/results", "Results")}</nav>
 </div></header>
 <div class="ticker" aria-label="Live scores and next matches"><a class="ticker-label${t.label === "LIVE" ? " live" : ""}" id="tickerLabel" href="/live">${t.label === "LIVE" ? "Live" : "Next up"}</a><div class="ticker-window"><div class="ticker-track" id="ticker">${t.items}</div></div></div>`;
-  const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
+  const desc = String(o.desc || "").replace(/\s+/g, " ").trim();
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -567,9 +565,9 @@ ${o.body}
 </main>
 <footer class="foot foot-card">
   <div class="foot-grid">
-    <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join foot-soc"><button type="button" class="soc ic-telegram" data-contact="channel" aria-label="Telegram channel" title="Telegram channel">${cIcon("channel", 20)}</button><button type="button" class="soc ic-whatsapp" data-contact="whatsapp" aria-label="WhatsApp" title="WhatsApp">${cIcon("whatsapp", 20)}</button><button type="button" class="soc ic-email" data-contact="email" aria-label="Email us" title="Email us">${cIcon("email", 20)}</button>${CONTACT.xLink ? `<a class="soc ic-x" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">${cIcon("x", 18)}</a>` : ""}</p></div>
+    <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join"><button type="button" class="linkish" data-contact="channel">Telegram channel</button><button type="button" class="linkish" data-contact="whatsapp">WhatsApp</button><button type="button" class="linkish" data-contact="email">Email</button></p></div>
     <div class="foot-col"><h5>Predictions</h5><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
-    <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(topLeagues.filter((o) => o.name === l.name).length > 1 ? whereOf(l.name) : l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
+    <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
     <div class="foot-col"><h5>Site</h5><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
   </div>
   <div class="foot-bar"><p><b class="age-pill">18+</b> ${SITE_NAME} is an information site, not a bookmaker, and takes no bets. Odds can change at any time. Predictions are estimates, not guarantees. Bet only where it is legal and only what you can afford to lose.</p><span>&copy; ${new Date().getFullYear()} ${SITE_NAME}</span></div>
@@ -677,9 +675,8 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   // A pick of the day chosen in the admin wins. If it is missing or no longer on the board, the model's strongest pick is used.
   const forced = ctx.potd && pool.find((m) => String(m.id) === String(ctx.potd.mid));
   const forcedMk = forced ? Object.values(marketsOf(forced)).flat().find((x) => x.k === ctx.potd.k && Number(x.odd) > 1) : null;
-  const auto = forcedMk ? null : potdChoice(ranked);
-  const pod = forcedMk ? forced : (auto ? auto.m : spots[0]);
-  const podPick = (m) => (forcedMk && m === forced ? { k: forcedMk.k, label: forcedMk.pick, pct: Number(forcedMk.pct) || 0, odd: Number(forcedMk.odd), calc: !!forcedMk.calc } : auto && m === auto.m ? auto : topPick(m));
+  const pod = forcedMk ? forced : spots[0];
+  const podPick = (m) => (forcedMk && m === forced ? { k: forcedMk.k, label: forcedMk.pick, pct: Number(forcedMk.pct) || 0, odd: Number(forcedMk.odd), calc: !!forcedMk.calc } : topPick(m));
   const counts = countsFor(matches);
   const rec = ctx.record;
   const when = isToday ? "today" : "this week";
@@ -974,7 +971,7 @@ export function leaguesPage(ctx, { leagues, counts }) {
   ${pop.length ? `<section class="sec" aria-labelledby="h-pop"><div class="sec-h"><h2 id="h-pop">Popular leagues</h2></div><div class="leaguegrid big">${pop.map(card).join("")}</div></section>` : ""}
   ${rest.length ? `<section class="sec" aria-labelledby="h-more"><div class="sec-h"><h2 id="h-more">${pop.length ? "More leagues and cups" : "All leagues"}</h2></div><div class="leaguegrid big">${rest.map(card).join("")}</div></section>` : ""}
   ${leagues.length ? "" : `<div class="empty">Leagues appear once matches are loaded.</div>`}`;
-  return { title: `Football Leagues: Live Tables & Free Predictions | ${SITE_NAME}`, desc: "Browse football leagues from England, Spain, Italy, Germany and Africa: live tables, upcoming matches, odds, win probabilities and free predictions.", path: "/leagues", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"]])] };
+  return { title: `Football Leagues: Tables and Predictions | ${SITE_NAME}`, desc: "Browse football leagues with live tables, upcoming matches, odds and predictions.", path: "/leagues", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"]])] };
 }
 
 function standingsTable(st) {
@@ -1107,13 +1104,14 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   const hue = (Number(league.id) * 47) % 360;
   const rows = (standings && standings.groups && standings.groups[0] && standings.groups[0].rows) || [];
   const teams = rows.length;
-  const live = (ctx.liveItems || []).filter((m) => m.league && m.league.id === league.id).length;
+  const inLeague = (id) => (ctx.leagueIds ? ctx.leagueIds.has(id) : id === league.id);
+  const live = (ctx.liveItems || []).filter((m) => m.league && inLeague(m.league.id)).length;
   const leader = rows.find((r) => r.pts !== null && r.p);
   const stats = `<div class="lgb-stats">
       <div><b>${matches.length}</b><span>to play</span></div>
       <div><b>${live}</b><span>live now</span></div>
       <div><b>${teams || "–"}</b><span>teams</span></div>
-      <div><b>${leader ? leader.pts : "–"}</b><span>${leader ? esc(leader.team) : "leader pts"}</span></div>
+      <div><b>${leader ? leader.pts : "–"}</b><span>${leader ? `${esc(leader.team)} (top)` : "leader pts"}</span></div>
     </div>`;
   const best = picks.length ? `<div class="lgb-best" role="list">${picks.map((it) => {
       const tp = topPick(it.m || it);
@@ -1746,7 +1744,7 @@ export function teamsIndexPage(ctx, { teams }) {
   const body = `${crumbs([["Home", "/"], ["Teams", "/teams"]])}
   ${pageHead("Football team predictions", "Pick a club for its upcoming matches, model picks and recent results.")}
   <div class="catgrid small">${teams.map((t) => `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Predictions and results</span></a>`).join("")}</div>`;
-  return { title: `Football Team Predictions, Odds & Results | ${SITE_NAME}`, desc: "Team pages for popular clubs such as Arsenal, Chelsea, Real Madrid and Barcelona: upcoming matches, model picks, odds and recent results.", path: "/teams", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Teams", "/teams"]])] };
+  return { title: `Football Team Predictions | ${SITE_NAME}`, desc: "Football team pages: upcoming matches, model picks and recent results for popular clubs.", path: "/teams", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Teams", "/teams"]])] };
 }
 
 export function matchPage(ctx, { m, related, standings = null, nextFor = null }) {
@@ -1824,7 +1822,7 @@ export function livePage(ctx, { live, upcoming = [] }) {
 function joinBlock() {
   return `<section class="block join"><div class="block-head"><h2>Get the daily picks</h2></div>
     <p class="mut" style="margin:0 0 10px">Daily updates, results and match notes come through our Telegram channel.</p>
-    <div class="join-btns"><button type="button" class="join-btn tg" data-contact="channel">${cIcon("channel", 18)}Join Telegram</button><button type="button" class="join-btn wa" data-contact="whatsapp">${cIcon("whatsapp", 18)}WhatsApp us</button>${CONTACT.xLink ? `<a class="join-btn xx" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener">${cIcon("x", 16)}Follow on X</a>` : ""}</div></section>`;
+    <div class="join-btns"><button type="button" class="join-btn tg" data-contact="channel">Join Telegram</button><button type="button" class="join-btn wa" data-contact="whatsapp">WhatsApp us</button></div></section>`;
 }
 
 export function trackRecordPage(ctx, { record }) {
@@ -1913,32 +1911,19 @@ export function warmingPage() {
 export function slipPage(ctx) {
   const path = "/build-slip";
   const body = `<link rel="stylesheet" href="/case.css?v=${ctx.v}">
-<div class="cr-page">
-  <div class="cr-bar"><a class="cr-brand" href="/"><span aria-hidden="true">&#9906;</span> GOALDOSSIER</a><a class="cr-home" href="/">&larr; Back to the site</a></div>
-  <section class="cr-front">
-    <span class="cr-folder-tab">CASE FILE</span>
-    <div class="cr-folder">
-      <p class="cr-kick">Free &middot; no sign-up &middot; no guarantees</p>
-      <h1>The Case Room</h1>
-      <p class="cr-lede">Every slip is a case file. Choose a target, pick your own games or paste a slip someone sent you. The Case Room reads today's and tomorrow's games that have prices and a model chance, then shows the real chance of the whole slip, its weakest game and a softer swap.</p>
-      <div class="cr-cta"><button type="button" class="cr-btn cr-btn-ink" id="crOpen">Open a case</button><button type="button" class="cr-btn" id="crOpenPaste">Check a slip I was sent</button></div>
-      <ul class="cr-points"><li><b>Real chance</b><span>Every game's chance multiplied together.</span></li><li><b>Weakest game</b><span>The leg most likely to break the slip.</span></li><li><b>Softer swap</b><span>A safer replacement for that leg.</span></li><li><b>100 tries</b><span>What the slip returns over 100 imagined tries.</span></li></ul>
-      <div id="sbGlance" class="cr-side"></div>
-      <p class="cr-fine">18+. GoalDossier is an information site and takes no bets. <a href="/responsible-gambling">Responsible gambling</a></p>
-    </div>
-  </section>
-  <div id="caseApp" class="cr-app" hidden></div>
-  <div id="crToast" class="cr-toast" role="status"></div>
-  <noscript><p class="cr-fine">The Case Room needs JavaScript. You can still read the <a href="/football-predictions-today">predictions for today</a>.</p></noscript>
-  <section class="cr-seo-wrap" style="margin-top:22px;color:var(--mute);font-size:.9rem;line-height:1.6">
-    <h2 style="font-size:1rem;color:var(--text)">What the stamp means</h2>
-    <p>STRONG means the whole slip has a good chance and no weak game. FAIR means a middling chance. RISKY means the slip is likely to fall somewhere, which is normal for long odds. The stamp is a reading of the numbers, not a promise.</p>
-    <details><summary>Is a slip guaranteed to win?</summary><p>No. A slip's chance is every game's chance multiplied together, so each extra game lowers it. Even a strong pick can lose to a late goal or a red card.</p></details>
-    <details><summary>Are my saved cases private?</summary><p>Yes. They are saved only in your own browser.</p></details>
-  </section>
-</div>
-<script type="module" src="/slip.js?v=${ctx.v}"></script>`;
-  return { bare: true, title: "AI Football Slip Builder: The Case Room | GoalDossier", desc: "Build a football slip for any target odds, pick your own games or paste a slip. See its real chance, weakest game, a softer swap and 100 imagined tries. Free, no sign-up, no guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["The Case Room", path]])] };
+<div class="cr-wrap"><div id="caseRoom" aria-live="polite"><p class="cr-loading">Opening the case room…</p></div><div id="crToast" class="cr-toast" role="status"></div>
+<noscript><p class="cr-seo">The Case Room needs JavaScript. You can still read the <a href="/football-predictions-today">predictions for today</a>.</p></noscript>
+<section class="cr-seo">
+  <h2>How the Case Room works</h2>
+  <p>Every slip is treated as a case file. Choose a target, pick your own games, or paste a slip someone sent you. The Case Room reads today's and tomorrow's games that have prices and a model chance, then shows the real chance of the whole slip, its weakest game, a softer replacement, and what the same slip returns over 100 imagined tries.</p>
+  <h2>What the stamp means</h2>
+  <p>STRONG means the whole slip has a good chance and no weak game. FAIR means a middling chance. RISKY means the slip is likely to fall somewhere, which is normal for long odds. The stamp is a reading of the numbers, not a promise.</p>
+  <details><summary>Is a slip guaranteed to win?</summary><p>No. A slip's chance is every game's chance multiplied together, so each extra game lowers it. Even a strong pick can lose to a late goal or a red card.</p></details>
+  <details><summary>Are my saved cases private?</summary><p>Yes. They are saved only in your own browser. The page asks our server for scores of the games in them, nothing else.</p></details>
+  <details><summary>Do you take bets?</summary><p>No. GoalDossier is an information site. Bet only where it is legal where you live, and only what you can afford to lose. 18+. <a href="/responsible-gambling">Responsible gambling</a></p></details>
+</section></div>
+<script type="module" src="/case.js?v=${ctx.v}"></script>`;
+  return { bare: true, title: "The Case Room: AI Football Slip Builder with Real Chances | GoalDossier", desc: "Build a football slip for any target odds, pick your own games or paste a slip. See its real chance, weakest game, a softer swap and 100 imagined tries. Free, no sign-up, no guarantees.", path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["The Case Room", path]])] };
 }
 
 export function advertisePage(ctx) {
@@ -1957,7 +1942,7 @@ export function advertisePage(ctx) {
     match: `<svg viewBox="0 0 120 70" aria-hidden="true"><rect x="4" y="4" width="112" height="18" rx="3"/><rect x="4" y="26" width="112" height="14" rx="3" class="pv-hi"/><rect x="4" y="44" width="54" height="22" rx="3"/><rect x="62" y="44" width="54" height="22" rx="3"/></svg>`
   })[slot];
   const body = `${crumbs([["Home", "/"], ["Advertise", path]])}
-  <header class="ph5"><p class="ph5-d">Sponsorship and partnerships</p><h1>Advertise on GoalDossier</h1><p class="ph5-s">Football fans open GoalDossier right before kick-off to check the numbers. Four clearly labelled placements put your brand beside that moment, without touching a single pick.</p><div class="hz-cta"><button type="button" class="btn solid" data-contact="email">${cIcon("email", 18)}Email us</button><button type="button" class="btn" data-contact="whatsapp">${cIcon("whatsapp", 18)}WhatsApp</button><button type="button" class="btn" data-contact="telegram">${cIcon("telegram", 18)}Telegram</button>${CONTACT.xLink ? `<a class="btn" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener">${cIcon("x", 16)}X</a>` : ""}</div></header>
+  <header class="ph5"><p class="ph5-d">Sponsorship and partnerships</p><h1>Advertise on GoalDossier</h1><p class="ph5-s">Football fans open GoalDossier right before kick-off to check the numbers. Four clearly labelled placements put your brand beside that moment, without touching a single pick.</p><div class="hz-cta"><button type="button" class="btn solid" data-contact="email">Email us</button><button type="button" class="btn" data-contact="whatsapp">WhatsApp</button><button type="button" class="btn" data-contact="telegram">Telegram</button></div></header>
   ${facts.length ? `<section class="sec"><h2>Audience</h2><dl class="hz-stats">${facts.map(([n, l]) => `<div><dt>${esc(n)}</dt><dd>${esc(l)}</dd></div>`).join("")}</dl>${kit.updated ? `<p class="sec-sub">Figures from our own analytics, ${esc(kit.updated)}.</p>` : ""}</section>` : ""}
   <section class="sec" aria-labelledby="h-pl"><div class="sec-h"><h2 id="h-pl">Placements</h2></div><div class="pl5">${PLACEMENTS.map((x) => `<article class="pl5-c">${preview(x.slot)}<h3>${esc(x.name)}</h3><p>${esc(x.where)}</p><small>Best size: ${esc(x.size)}</small></article>`).join("")}</div></section>
   <section class="prose"><h2>How sponsorship works here</h2>

@@ -1,9 +1,28 @@
-GoalDossier - scores everywhere + accumulators that never fail + Admin page
-Files inside: logic.js, views.js, app.js, styles.css, server.js, accas.js (new), supabase-setup.sql
-These REPLACE the files from the first scores fix, so use this zip (not both).
+GOALDOSSIER SEO + RESULT CARD FIX: install steps (about 5 minutes)
 
-1. Unzip. Copy all files from the "sportypredictz-main" folder into your site's main folder (next to package.json). Replace when asked.
-2. Render > your site > Environment: add ADMIN_PASSWORD = a long password only you know. Save.
-3. (Optional but recommended) Supabase > SQL Editor: paste all of supabase-setup.sql and Run. It is safe to run again. This lets the day's slips and your hand-picked slips survive a restart.
-4. Commit and push to GitHub. Render redeploys by itself.
-5. Open yoursite/admin and log in.
+Files in this zip (copy them over the files with the same names in your repo):
+  logic.js  views.js  server.js  telegram.js  cardpic.js  styles.css
+
+(telegram.js and cardpic.js are the same as in the earlier result-card fix. They are here again so nothing is lost.
+ server.js contains the earlier fix AND the new one.)
+
+1. Unzip this file.
+2. Open your GoalDossier repo on GitHub (the one you sent me as sportypredictz-main).
+3. Tap "Add file", then "Upload files".
+4. Drag in the 6 files. They replace the old ones. Commit changes.
+5. Wait for Render to redeploy (about 3 to 5 minutes).
+6. Check:
+   - Open goaldossier.com/leagues : each league should appear only ONCE.
+   - Open goaldossier.com/leagues/premier-league-<old number> : it should jump to the main Premier League page.
+   - Open the Premier League page on your phone: the Table and "More leagues" boxes should fit the screen.
+   - A match page for a team like Lillestrøm should now have "lillestrom" in its address, and the old address should jump to it.
+7. In Search Console, open Sitemaps and press "Submit" once on your sitemap again, so Google reads the new league list.
+
+What changes:
+  1. The same league listed twice (Premier League, Serie A, Bundesliga, Ligue 1) becomes ONE page. Matches from both are shown together. The extra address jumps to the main one.
+  2. Match addresses keep letters like ø, ł, ß (Lillestrøm used to become "lillestr-m"). Old addresses jump to the new ones.
+  3. Team pages now count finished games that are still on the board, so form and results can show.
+  4. League page: the side boxes can no longer be wider than the phone screen. "30 Arsenal FC" now reads "Arsenal FC (top)".
+  5. Result cards: the earlier fix (no more dots for finished games).
+
+To go back: upload the old files from your previous zip.
