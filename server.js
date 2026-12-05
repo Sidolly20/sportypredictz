@@ -25,7 +25,7 @@ import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCar
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
-import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague } from "./fixtures.js";
+import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores } from "./fixtures.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -271,7 +271,7 @@ app.get("/team/:slug", route(async ({ req, ctx, board }) => {
   const team = TEAM_BY_SLUG[req.params.slug];
   if (!team) return null;
   const fx = await withTimeout(fixtureMatches(dayKey(Date.now() - 60 * 864e5) + "T00:00:00Z", dayKey(Date.now() + 60 * 864e5) + "T00:00:00Z").catch(() => []), 6000, []);
-  const matches = dedupeFixtures([...board.matches, ...fx.filter((m) => !m.res || m.res.state === "pre")]).filter((m) => V.teamMatches([m], team).length);
+  const matches = attachFixtureScores(dedupeFixtures([...board.matches, ...fx.filter((m) => !m.res || m.res.state === "pre")]), fx).filter((m) => V.teamMatches([m], team).length);
   const done = await withTimeout(getResults(), 6000, { results: [] });
   // The results list only holds the latest 100 games from every league, so also look through the saved matches of the last two weeks.
   const stored = await withTimeout(loadMatchesBetween(dayKey(Date.now() - 14 * 864e5), todayKey()).catch(() => []), 5000, []);
@@ -313,7 +313,7 @@ app.get("/leagues/:slug", route(async ({ req, ctx, board }) => {
   const code = codeForLeague(league.name);
   const fx = code ? await withTimeout(fixtureMatches(dayKey(Date.now() - 14 * 864e5) + "T00:00:00Z", dayKey(Date.now() + 14 * 864e5) + "T00:00:00Z").catch(() => []), 6000, []) : [];
   const mine = fx.filter((m) => m.league && m.league.code === code);
-  const allMatches = dedupeFixtures([...matches, ...mine.filter((m) => !m.score)]);
+  const allMatches = attachFixtureScores(dedupeFixtures([...matches, ...mine.filter((m) => !m.score)]), fx);
   const allRecent = [...recent, ...mine.filter((m) => m.score)];
   return V.leaguePage(ctx, { league, matches: allMatches, standings, allLeagues: ctx.leagues, recent: allRecent, snapshot });
 }));

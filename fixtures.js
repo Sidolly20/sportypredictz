@@ -11,6 +11,8 @@ const KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
 const TABLE = `${BASE}/rest/v1/fixtures`;
 const CACHE_MS = 5 * 60 * 1000;
 
+import { sameTeam } from "./logic.js";
+
 const cache = new Map(); // range key -> { at, list }
 
 const headers = () => ({ apikey: KEY, ...(KEY.startsWith("sb_") ? {} : { authorization: `Bearer ${KEY}` }) });
@@ -60,6 +62,18 @@ const CODE_BY_NAME = [
 export function codeForLeague(name) {
   const hit = CODE_BY_NAME.find(([re]) => re.test(String(name || "").trim()));
   return hit ? hit[1] : null;
+}
+
+// Gives a match the final score from our fixtures table when the live feed has the match as finished but without a score.
+// Matches are paired by kick-off within six hours and the same two clubs.
+export function attachFixtureScores(list, fixtures) {
+  const done = (fixtures || []).filter((f) => f.score);
+  return list.map((m) => {
+    if (m.res && m.res.state === "post" && Number.isFinite(Number(m.res.h)) && Number.isFinite(Number(m.res.a))) return m;
+    if (!m.ts || !m.home || !m.away) return m;
+    const f = done.find((x) => Math.abs(x.ts - m.ts) < 6 * 36e5 && sameTeam(x.home.name, m.home.name) && sameTeam(x.away.name, m.away.name));
+    return f ? { ...m, score: f.score, res: f.res } : m;
+  });
 }
 
 // One fixture match by its site id (FIXTURE_ID_OFFSET + football-data id), or null.

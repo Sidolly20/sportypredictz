@@ -919,7 +919,7 @@ details.v4-more[open] > summary::after { content: "–"; }
 
 /* Desktop: use the screen. Board on the left, a sticky side column on the right. */
 @media (min-width: 1100px) {
-  .wrap { max-width: 1340px; padding-top: 26px; }
+  .wrap { max-width: 1600px; padding-top: 26px; }
   .h30 { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
   .h30-main { min-width: 0; }
   .h30-side { position: sticky; top: 84px; display: grid; gap: 16px; }
@@ -1098,9 +1098,13 @@ details.v4-more[open] > summary::after { content: "–"; }
 .lgb-table .tblcap { display: none; }
 .lgb-others { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px; }
 .lgb .stand th { position: sticky; top: 0; }
+/* Sidebar table: long club names shorten with "…" so every column, including points, stays on screen */
+.lgb-table .stand { font-size: 0.8rem; }
+.lgb-table .stand th, .lgb-table .stand td { padding: 7px 4px; }
+.lgb-table .stand td.l .nm { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .lgb .stand td:first-child { color: var(--lc); }
 @media (min-width: 1100px) {
-  .lgb-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+  .lgb-grid { grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
   .lgb-side { position: sticky; top: 84px; }
   .lgb-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
 }
