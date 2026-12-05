@@ -555,3 +555,34 @@ export function buildAccaSure(matches, target, maxLegs) {
   }
   return null;
 }
+
+// Pick of the day: odds 1.35 to 1.55, highest chance first. If none is in that range,
+// the nearest price above 1.55. If there is still none, the model's strongest pick.
+export const POTD_ODDS = { min: 1.35, max: 1.55 };
+function potdCandidates(matches) {
+  const out = [];
+  for (const m of matches || []) {
+    for (const x of Object.values(marketsOf(m)).flat()) {
+      const odd = Number(x.odd);
+      if (!(odd > 1)) continue;
+      out.push({ m, k: x.k, label: x.pick, pct: Number(x.pct) || 0, odd });
+    }
+  }
+  return out;
+}
+export function potdChoice(matches) {
+  const cands = potdCandidates(matches);
+  const inRange = cands.filter((c) => c.odd >= POTD_ODDS.min && c.odd <= POTD_ODDS.max);
+  if (inRange.length) return inRange.sort((a, b) => b.pct - a.pct)[0];
+  const above = cands.filter((c) => c.odd > POTD_ODDS.max).sort((a, b) => a.odd - b.odd || b.pct - a.pct);
+  if (above.length) return above[0];
+  const best = (matches || []).map((m) => topPick(m)).filter(Boolean).sort((a, b) => (Number(b.pct) || 0) - (Number(a.pct) || 0));
+  return best.length ? best[0] : null;
+}
+// Ranked list for the admin "Model's strongest" view: each match with its best pick, strongest first.
+export function potdRank(matches) {
+  return (matches || [])
+    .map((m) => ({ m, x: topPick(m) }))
+    .filter((r) => r.x)
+    .sort((a, b) => (Number(b.x.pct) || 0) - (Number(a.x.pct) || 0));
+}
