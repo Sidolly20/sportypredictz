@@ -1673,7 +1673,7 @@ export const isClub = (name, team) => team.aliases.some((a) => clubKey(a) === cl
 export const teamMatches = (matches, team) => matches.filter((m) => isClub(m.home.name, team) || isClub(m.away.name, team));
 
 const ordinal = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
-export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [], knownLeague = null }) {
+export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [], knownLeague = null, info = null }) {
   const path = `/team/${team.slug}`;
   const upcoming = matches.filter((m) => !m.res || m.res.state === "pre").sort((a, b) => a.ts - b.ts);
   const recent = past.filter((m) => m.score && m.score.home != null && m.score.away != null).sort((a, b) => b.ts - a.ts);
@@ -1738,6 +1738,7 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
   ${pageHead(`${team.name} predictions`, esc(`${team.name} fixtures, results, league position, form and model picks.`))}
   <section class="prose"><h2>About ${esc(team.name)}</h2>${overview}</section>
   ${factsBlock}
+  ${info && info.description ? `<section class="prose"><h2>About ${esc(team.name)}: club history</h2>${info.badge ? `<p><img src="${esc(info.badge)}" alt="${esc(team.name)} badge" width="96" height="96" loading="lazy"></p>` : ""}<p>${esc(info.description)}</p>${info.founded || info.capacity || (!team.stadium && info.stadium) ? `<p>${[info.founded ? `Founded ${esc(info.founded)}` : "", info.stadium && !team.stadium ? `Home ground ${esc(info.stadium)}` : "", info.capacity ? `capacity ${Number(info.capacity).toLocaleString("en-GB")}` : ""].filter(Boolean).join(", ")}.</p>` : ""}<p class="src">Club details from <a href="https://www.thesportsdb.com" rel="nofollow noopener">TheSportsDB</a>.</p></section>` : ""}
   ${tableBlock}
   ${formBlock}
   ${picks.length ? `<section class="block"><div class="block-head"><h2>${esc(team.name)}: strongest model picks</h2></div><div class="catgrid small">${picks.map((x) => `<a class="catcard" href="${matchPath(x.m)}"><b>${esc(x.m.home.name)} vs ${esc(x.m.away.name)}</b><span>${esc(x.tp.label)} · ${Math.round(x.tp.pct)}% model</span></a>`).join("")}</div></section>` : ""}
@@ -1747,7 +1748,8 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
   ${faqHtml(faq, `${team.name}: frequently asked questions`)}
   ${matesBlock}
   <section class="block"><div class="block-head"><h2>Keep browsing</h2></div><div class="catgrid small"><a class="catcard" href="/football-predictions-today"><b>Today's predictions</b><span>Every match on today's list</span></a><a class="catcard" href="/football-predictions-tomorrow"><b>Tomorrow's predictions</b><span>Every match on tomorrow's list</span></a><a class="catcard" href="/results"><b>Results</b><span>Finished matches and final scores</span></a><a class="catcard" href="/teams"><b>All club pages</b><span>Every popular club we cover</span></a></div></section>`;
-  const indexable = upcoming.length + playedCount >= 2 || !!tableInfo || !!(team.city && knownLeague);
+  const infoOk = !!(info && info.stadium && info.description);
+  const indexable = upcoming.length + playedCount >= 2 || !!tableInfo || !!(team.city && knownLeague) || infoOk;
   return {
     title: `${team.name} Predictions, Fixtures and Results | ${SITE_NAME}`,
     desc: `${team.name} football predictions: ${tableInfo ? `${ordinal(tableInfo.idx + 1)} in the ${tableInfo.league.name}, ` : ""}${next ? `next match ${next.home.name} vs ${next.away.name}, ` : ""}recent results, form and model picks.`,

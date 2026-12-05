@@ -24,6 +24,7 @@ import { buildCase, totalsOf, riskName } from "./slip-engine.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
+import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -287,7 +288,7 @@ app.get("/team/:slug", route(async ({ req, ctx, board }) => {
     return { league: groupOf(league.id)[0] || league, standings };
   }));
   const mates = team.lk ? TEAMS.filter((t) => t.slug !== team.slug && TEAM_BY_SLUG[t.slug].lk === team.lk).slice(0, 8) : [];
-  return V.teamPage(ctx, { team, matches, past, tables, mates, knownLeague: leagues[0] || null });
+  return V.teamPage(ctx, { team, matches, past, tables, mates, knownLeague: leagues[0] || null, info: getTeamInfo(team.slug) });
 }, { maxAge: 300, needsBoard: false }));
 app.get("/leagues/:slug", route(async ({ req, ctx, board }) => {
   const id = parseLeagueSlug(req.params.slug);
@@ -357,7 +358,7 @@ app.get("/api/live", async (req, res) => {
 });
 
 app.get("/api/status", (req, res) => {
-  res.json({ mode: DEMO ? "demo" : "live", upstream: API_BASE.replace(/^https?:\/\//, ""), assets: ASSET_V, board: boardInfo(), store: storeStatus, accas: accaStatus, pickLog: LOG_ON ? logStatus : "off (set SUPABASE_URL and SUPABASE_SERVICE_KEY to turn on)", ...status });
+  res.json({ mode: DEMO ? "demo" : "live", upstream: API_BASE.replace(/^https?:\/\//, ""), assets: ASSET_V, board: boardInfo(), store: storeStatus, teamInfo: teamInfoStatus, accas: accaStatus, pickLog: LOG_ON ? logStatus : "off (set SUPABASE_URL and SUPABASE_SERVICE_KEY to turn on)", ...status });
 });
 
 // Debug: shows the SHAPE of a league table from odds-api (no keys, no secrets). Handy if a table looks empty.
@@ -688,7 +689,7 @@ app.get("/sitemap.xml", async (req, res) => {
     ...Object.keys(PAGES).map((s) => [`/${s}`, 0.3]),
     ...shownLeagues().map((l) => [leaguePath(l), 0.6]),
     ["/teams", 0.6], ["/african-football-predictions", 0.7],
-    ...TEAMS.filter((t) => V.teamMatches(board.matches, t).length >= 2).map((t) => [`/team/${t.slug}`, 0.6]),
+    ...TEAMS.filter((t) => V.teamMatches(board.matches, t).length >= 2 || hasTeamInfo(getTeamInfo(t.slug))).map((t) => [`/team/${t.slug}`, 0.6]),
     ...board.matches.filter((m) => m.prediction && m.odds?.home_win && m.res?.state !== "live").slice(0, 400).map((m) => [matchPath(m), 0.5, dayKey(m.ts)])
   ];
   const day = today;
@@ -828,6 +829,9 @@ app.listen(PORT, () => {
   console.log(`GoalDossier running on port ${PORT}`);
   console.log(DEMO ? "ODDS_API_KEY_SPORTY is not set: showing DEMO data (and hiding from Google)." : `Using odds-api at ${API_BASE}`);
   if (oddsApi) oddsApi.startJobs();
+  // Club facts: load the saved copy now, look up anything missing 90 s later, then check once a day.
+  loadTeamInfo().then(() => setTimeout(() => refreshTeamInfo(TEAMS), 90 * 1000).unref?.());
+  setInterval(() => refreshTeamInfo(TEAMS), 24 * 3600 * 1000).unref?.();
   startBoardLoop();
   setTimeout(pingIndexNow, 90 * 1000).unref();
   startStoreJanitor();
