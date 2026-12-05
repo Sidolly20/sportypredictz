@@ -42,3 +42,29 @@ export function whereOf(lg) {
   const c = countryOf(name);
   return !c || name.toLowerCase().includes(c.toLowerCase()) ? name : `${name} · ${c}`;
 }
+
+// ---- one entry per real competition ----
+// The odds feed gives the same competition more than one id (a new logo, a renamed season, "La Liga" and "Primera Division").
+// This groups them by country and name so a visitor sees each league once. A league whose country is not known is never merged.
+export function canonLeagueKey(lg) {
+  const name = String((lg && lg.name) || "").trim();
+  const c = countryOf(name);
+  if (!c) return `id:${lg && lg.id}`;
+  let n = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  n = n.replace(/^(english|england|spanish|spain|italian|italy|german|germany|french|france) /, "");
+  if (/^(la ?liga|primera division|laliga|la liga ea sports|laliga ea sports|laliga santander)$/.test(n)) n = "la liga";
+  if (/^(ligue 1|ligue 1 mcdonalds|ligue 1 uber eats)$/.test(n)) n = "ligue 1";
+  return `${c}|${n}`;
+}
+// Groups a list of leagues. The first of each group (one with a logo, then the lowest id) is the one shown and linked.
+export function groupLeagues(list) {
+  const groups = new Map();
+  for (const l of list) {
+    if (!l || l.id == null) continue;
+    const k = canonLeagueKey(l);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(l);
+  }
+  for (const g of groups.values()) g.sort((a, b) => (b.logo ? 1 : 0) - (a.logo ? 1 : 0) || Number(a.id) - Number(b.id));
+  return groups;
+}

@@ -11,12 +11,13 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 
 import { API_BASE, EMBEDDED_API, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
-import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, leagueKey, setLeagueResolver, slugify, annotate, scoreMap, rankPicks, marketsOf, topPick, esc, dedupeFixtures } from "./logic.js";
+import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, topPick, potdRank, potdChoice, esc, dedupeFixtures } from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
+import { groupLeagues, canonLeagueKey, countryOf } from "./league-country.js";
 import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
-import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
+import { accaStatus, loadAccas, setAccaContext, resolveAcca, settleHistory, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { publicCard } from "./telegram.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchIds } from "./telegram.js";
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
@@ -87,34 +88,16 @@ const ASSET_V = crypto.createHash("md5")
 // Leagues we have seen. Kept in memory, in a small file, and rebuilt from the stored matches in Supabase
 // (when it is connected), so popular leagues stay listed after a restart or on days with no fixtures.
 const seenLeagues = new Map();
+// One entry per real competition: the feed can list the same league under several ids, so these helpers merge them.
+function leagueGroups() { return groupLeagues([...seenLeagues.values()]); }
+function shownLeagues() { return [...leagueGroups().values()].map((g) => g[0]); }
+function groupOf(id) {
+  const l = seenLeagues.get(id);
+  if (!l) return [];
+  return leagueGroups().get(canonLeagueKey(l)) || [l];
+}
 const LEAGUE_FILE = path.join(__dirname, ".league-cache.json");
 try { for (const l of JSON.parse(fs.readFileSync(LEAGUE_FILE, "utf8"))) if (l && l.id != null) seenLeagues.set(l.id, l); } catch { /* first run */ }
-// ---- one league, one page ----
-// The same competition can reach us from two feeds under two league ids. Leagues with the same country and name are grouped:
-// the lowest id is the main page, the others redirect to it, and the main page shows the matches of all of them.
-let leagueGroups = new Map(); // league id -> { main, list, ids }
-let groupedSize = -1;
-function ensureGroups() {
-  if (seenLeagues.size === groupedSize) return;
-  const by = new Map();
-  for (const l of seenLeagues.values()) { const k = leagueKey(l); if (!by.has(k)) by.set(k, []); by.get(k).push(l); }
-  const next = new Map();
-  for (const list of by.values()) {
-    list.sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
-    const g = { main: list[0], list, ids: new Set(list.map((l) => l.id)) };
-    for (const l of list) next.set(l.id, g);
-  }
-  leagueGroups = next; groupedSize = seenLeagues.size;
-}
-const groupOf = (id) => { ensureGroups(); return leagueGroups.get(id) || null; };
-const isMainLeague = (l) => { const g = groupOf(l.id); return !g || g.main.id === l.id; };
-const sameLeague = (a, b) => { if (!a || !b) return false; if (a.id === b.id) return true; const g = groupOf(a.id); return !!g && g.ids.has(b.id); };
-setLeagueResolver((lg) => { const g = lg && groupOf(lg.id); return g ? g.main : lg; });
-async function standingsFor(league, ms) {
-  const g = groupOf(league.id);
-  for (const l of (g ? g.list : [league])) { const s = await withTimeout(getStandings(l), ms, null); if (s && s.groups && s.groups.length) return s; }
-  return null;
-}
 let leagueFileAt = 0;
 function saveLeagueFile() {
   if (Date.now() - leagueFileAt < 60000) return;
@@ -137,7 +120,7 @@ const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise((r) => set
 function makeCtx(req, board, live) {
   for (const m of board.matches) if (m.league.id != null) seenLeagues.set(m.league.id, m.league);
   saveLeagueFile();
-  const leagues = [...seenLeagues.values()].filter(isMainLeague).sort(byLeague);
+  const leagues = shownLeagues().sort(byLeague);
   const t = V.tickerHtml(live.matches || [], board.matches.filter((m) => !m.res || m.res.state === "pre"));
   return {
     origin: SITE_URL || `${req.protocol}://${req.get("host")}`,
@@ -188,8 +171,8 @@ function route(build, { maxAge = 60, needsBoard = false, needsRecord = false } =
         return res.status(503).set({ "Cache-Control": "no-store", "Retry-After": "20" }).type("html").send(V.layout(ctx, V.warmingPage()));
       }
       const pg = await build({ req, res, ctx, board, live });
-      if (pg && pg.redirect) return res.redirect(301, pg.redirect);
       if (!pg) return send404(req, res, ctx);
+      if (pg.redirect) return res.redirect(301, pg.redirect);
       res.status(pg.status || 200).set("Cache-Control", `public, max-age=${maxAge}`).type("html").send(V.layout(ctx, pg));
     } catch (err) {
       console.error("Page error:", req.path, err.message);
@@ -266,7 +249,7 @@ function africaBlurb(name) {
   return key ? AFRICA_BLURB[key] : "Fixtures and predictions for this league appear here as our data feed provides them.";
 }
 app.get("/african-football-predictions", route(({ ctx }) => {
-  const leagues = [...seenLeagues.values()].filter(isMainLeague)
+  const leagues = shownLeagues()
     .filter((l) => AFRICA_HUB.test(`${l.name || ""} `))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const sections = leagues.map((l) => `<h2>${esc(l.name)}</h2><p>${esc(africaBlurb(l.name))}</p><p><a href="${leaguePath(l)}">Open the ${esc(l.name)} page</a> for fixtures, the table and predictions.</p>`).join("");
@@ -277,7 +260,8 @@ app.get("/african-football-predictions", route(({ ctx }) => {
 
 app.get("/leagues", route(({ ctx, board }) => {
   const counts = new Map();
-  for (const m of board.matches) { const g = groupOf(m.league.id), id = g ? g.main.id : m.league.id; counts.set(id, (counts.get(id) || 0) + 1); }
+  for (const m of board.matches) counts.set(m.league.id, (counts.get(m.league.id) || 0) + 1);
+  for (const l of ctx.leagues) counts.set(l.id, groupOf(l.id).reduce((n, g) => n + (counts.get(g.id) || 0), 0));
   return V.leaguesPage(ctx, { leagues: ctx.leagues, counts });
 }, { needsBoard: true }));
 app.get("/teams", route(({ ctx }) => V.teamsIndexPage(ctx, { teams: TEAMS }), { maxAge: 3600 }));
@@ -285,39 +269,43 @@ app.get("/team/:slug", route(async ({ req, ctx, board }) => {
   const team = TEAM_BY_SLUG[req.params.slug];
   if (!team) return null;
   const matches = V.teamMatches(board.matches, team);
-  const done = await withTimeout(getResults(), 4000, { results: [] });
-  // Finished games that are still on the board count as results too (the results list holds only the latest 100 games).
-  const fromList = V.teamMatches(done.results || [], team), haveIds = new Set(fromList.map((m) => m.id));
-  const fromBoard = V.teamMatches(board.matches.filter((m) => m.res && m.res.state === "ft" && m.res.h != null && m.res.a != null), team)
-    .filter((m) => !haveIds.has(m.id)).map((m) => ({ ...m, score: { home: m.res.h, away: m.res.a } }));
-  const past = [...fromList, ...fromBoard];
-  const leagues = [...new Map([...matches, ...past].filter((m) => m.league).map((m) => [m.league.id, m.league])).values()].slice(0, 2);
-  const tables = await Promise.all(leagues.map(async (league) => ({ league, standings: await withTimeout(getStandings(league.id).catch(() => null), 4000, null) })));
-  return V.teamPage(ctx, { team, matches, past, tables });
+  const done = await withTimeout(getResults(), 6000, { results: [] });
+  // The results list only holds the latest 100 games from every league, so also look through the saved matches of the last two weeks.
+  const stored = await withTimeout(loadMatchesBetween(dayKey(Date.now() - 14 * 864e5), todayKey()).catch(() => []), 5000, []);
+  const seen = new Set();
+  const past = V.teamMatches([...(done.results || []), ...(stored || [])], team)
+    .filter((m) => m.score && m.score.home != null && m.score.away != null && !seen.has(m.id) && seen.add(m.id));
+  // The club's league: from its matches if we have any, otherwise from where we know it plays.
+  let leagues = [...new Map([...matches, ...past].filter((m) => m.league).map((m) => [m.league.id, m.league])).values()].slice(0, 2);
+  if (!leagues.length && team.lk) {
+    const hit = [...leagueGroups().entries()].find(([k]) => k === team.lk || (team.lk.endsWith("|") && k.startsWith(team.lk)));
+    if (hit) leagues = [hit[1][0]];
+  }
+  const tables = await Promise.all(leagues.map(async (league) => {
+    let standings = null;
+    for (const g of groupOf(league.id)) { standings = await withTimeout(getStandings(g).catch(() => null), 6000, null); if (standings) break; }
+    return { league: groupOf(league.id)[0] || league, standings };
+  }));
+  const mates = team.lk ? TEAMS.filter((t) => t.slug !== team.slug && TEAM_BY_SLUG[t.slug].lk === team.lk).slice(0, 8) : [];
+  return V.teamPage(ctx, { team, matches, past, tables, mates, knownLeague: leagues[0] || null });
 }, { maxAge: 300, needsBoard: false }));
-// A duplicate league address (or an old spelling of the address) goes to the main league page with a 301.
-app.get("/leagues/:slug", (req, res, next) => {
-  const id = parseLeagueSlug(req.params.slug);
-  const l = id != null ? seenLeagues.get(id) : null;
-  if (!l) return next();
-  const g = groupOf(id), main = g ? g.main : l, want = `/leagues/${slugify(main.name)}-${main.id}`;
-  if (req.path !== want) return res.redirect(301, want);
-  next();
-});
 app.get("/leagues/:slug", route(async ({ req, ctx, board }) => {
   const id = parseLeagueSlug(req.params.slug);
-  const seen = id != null ? seenLeagues.get(id) : null;
-  if (!seen) return null;
-  const g = groupOf(id), league = g ? g.main : seen, ids = g ? g.ids : new Set([id]);
-  if (league.id !== id) return { redirect: leaguePath(league) }; // a duplicate league id that was not known yet when the request came in
-  ctx.leagueIds = ids;
+  const found = id != null ? seenLeagues.get(id) : null;
+  if (!found) return null;
+  const group = groupOf(id);
+  const league = group[0] || found;
+  // An older duplicate address goes to the main page for the same league.
+  if (league.id !== id) return { redirect: leaguePath(league) };
+  const ids = new Set(group.map((g) => g.id));
   const matches = board.matches.filter((m) => ids.has(m.league.id)).map(ctx.scoresFor);
-  const standings = await standingsFor(league, 12000);
+  let standings = null;
+  for (const g of group) { standings = await withTimeout(getStandings(g), 12000, null); if (standings) break; }
   const seenIds = new Set(matches.map((m) => m.id));
   const recent = ((await withTimeout(getResults(), 6000, { results: [] })).results || [])
     .filter((x) => x.league && ids.has(x.league.id) && !seenIds.has(x.id)).map(ctx.scoresFor);
   let snapshot = null;
-  for (const i of ids) { snapshot = await withTimeout(loadSnapshotNear(i, 7), 4000, null); if (snapshot) break; }
+  for (const g of group) { snapshot = await withTimeout(loadSnapshotNear(g.id, 7), 4000, null); if (snapshot) break; }
   return V.leaguePage(ctx, { league, matches, standings, allLeagues: ctx.leagues, recent, snapshot });
 }));
 
@@ -330,8 +318,9 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
     if (m && req.params.slug !== slugify(`${m.home.name} vs ${m.away.name}`)) return res.redirect(301, matchPath(m));
     return route(async ({ ctx, board }) => {
       if (!m) return null;
-      const related = board.matches.filter((x) => sameLeague(x.league, m.league) && x.id !== m.id).slice(0, 5);
-      const standings = await standingsFor(m.league, 4000);
+      const related = board.matches.filter((x) => x.league.id === m.league.id && x.id !== m.id).slice(0, 5);
+      let standings = null;
+      for (const g of groupOf(m.league.id)) { standings = await withTimeout(getStandings(g), 4000, null); if (standings) break; }
       const later = board.matches.filter((x) => x.ts > m.ts && x.id !== m.id).sort((x, y) => x.ts - y.ts);
       const nextFor = {
         home: later.find((x) => x.home.name === m.home.name || x.away.name === m.home.name) || null,
@@ -427,6 +416,7 @@ app.get("/admin", async (req, res) => {
     const cards = slips.map((s) => ({ slug: s.slug, name: s.name, legs: s.legs, total: s.total, manual: s.manual,
       note: !s.manual && s.legs > ((s.cat.acca && s.cat.acca.legs) || 3) + 1 ? `The automatic slip has ${s.legs} legs at low odds each. A shorter hand-picked slip reads better.` : "" }));
     const saveWarn = !accaStatus.on ? "Slips are NOT being saved: SUPABASE_URL or SUPABASE_SERVICE_KEY is missing on the server, so every restart wipes your hand-picked slips."
+      : accaStatus.degraded ? `The database is not answering (${accaStatus.lastError || "unknown"}). Slips are kept on this server for now. Open Supabase and run supabase-setup.sql once if the acca_slips table is missing.`
       : !accaStatus.ready ? "Your saved slips are still loading from the database. Edits are paused until they load." + (accaStatus.lastError ? ` (${accaStatus.lastError})` : "")
       : accaStatus.lastError ? `The last save to the database failed: ${accaStatus.lastError}. Hand-picked slips may not survive a restart.` : "";
     adminPage(res, dashboardPage({ saveWarn, slips: cards, flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
@@ -505,8 +495,9 @@ function tgBuild(matches, upcoming) {
   const fx = forced && Object.values(marketsOf(forced)).flat().find((x) => x.k === chosen.k && Number(x.odd) > 1);
   if (fx) pick = { m: forced, k: fx.k, label: fx.pick, pct: Number(fx.pct) || 0, odd: Number(fx.odd) };
   else {
-    const ranked = todays.filter((m) => topPick(m)).sort((x, y) => topPick(y).pct - topPick(x).pct)[0];
-    if (ranked) { const tp = topPick(ranked); pick = { m: ranked, k: tp.k, label: tp.label, pct: Number(tp.pct) || 0, odd: Number(tp.odd) || null }; }
+    // Odds 1.35 to 1.55, highest chance first (see potdChoice in logic.js); only games not yet kicked off.
+    const pc = potdChoice(todays.filter((m) => !m.res || m.res.state === "pre"));
+    if (pc) pick = { m: pc.m, k: pc.k, label: pc.label, pct: Number(pc.pct) || 0, odd: Number(pc.odd) || null };
   }
   return { banker: pick ? [pick] : [], acca: null };
 }
@@ -591,7 +582,7 @@ app.post("/admin/ai-card/results", adminForm, async (req, res) => {
 const potdDays = () => [0, 1, 2].map((i) => { const key = addDays(todayKey(), i); return { key, label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : "Day after", nice: new Date(`${key}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }) }; });
 const potdEligible = (upcoming, day, k) => {
   const games = upcoming.filter((m) => dayKey(m.ts) === day).sort((a, b) => a.ts - b.ts);
-  if (!k) return games.map((m) => { const tp = topPick(m); const x = tp && Object.values(marketsOf(m)).flat().find((y) => y.k === tp.k); return x ? { m, x } : null; }).filter(Boolean).sort((a, b) => (Number(b.x.pct) || 0) - (Number(a.x.pct) || 0));
+  if (!k) return potdRank(games).map((r) => ({ m: r.m, x: r.x }));
   return games.map((m) => ({ m, x: Object.values(marketsOf(m)).flat().find((y) => y.k === k && Number(y.odd) > 1) })).filter((r) => r.x).sort((a, b) => (Number(b.x.pct) || 0) - (Number(a.x.pct) || 0));
 };
 app.get("/admin/potd", async (req, res) => {
@@ -695,7 +686,7 @@ app.get("/sitemap.xml", async (req, res) => {
     ["/predictions/weekend-match-predictions", 0.9],
     ["/leagues", 0.7], ["/results", 0.5], ["/track-record", 0.6], ["/advertise", 0.3],
     ...Object.keys(PAGES).map((s) => [`/${s}`, 0.3]),
-    ...(ensureGroups(), [...seenLeagues.values()].filter(isMainLeague)).map((l) => [leaguePath(l), 0.6]),
+    ...shownLeagues().map((l) => [leaguePath(l), 0.6]),
     ["/teams", 0.6], ["/african-football-predictions", 0.7],
     ...TEAMS.filter((t) => V.teamMatches(board.matches, t).length >= 2).map((t) => [`/team/${t.slug}`, 0.6]),
     ...board.matches.filter((m) => m.prediction && m.odds?.home_win && m.res?.state !== "live").slice(0, 400).map((m) => [matchPath(m), 0.5, dayKey(m.ts)])
@@ -854,6 +845,7 @@ app.listen(PORT, () => {
       setAccaContext({ matches, scoresFor: (m) => annotate([m], live.matches, results)[0] });
       const upcoming = matches.filter((m) => !m.res || m.res.state === "pre");
       for (const c of CATEGORIES) if (c.kind === "acca") resolveAcca(c, upcoming);
+      settleHistory();
       await logPicks(matches);
       await settleFinished(matches);
       await tgTick(matches, upcoming, tgBuild);
