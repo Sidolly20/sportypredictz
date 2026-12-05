@@ -39,6 +39,15 @@ export function hasTeamInfo(info) {
   return !!(info && info.stadium && info.description);
 }
 
+// Cuts text at the last full sentence before max characters, so a description never ends mid-word.
+function cutAtSentence(text, max = 1000) {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const end = head.lastIndexOf(". ");
+  if (end > 200) return head.slice(0, end + 1);
+  return head.slice(0, head.lastIndexOf(" ")) + ".";
+}
+
 // Turns one TheSportsDB team record into the facts we keep. Exported so it can be checked without a network call.
 export function pickTeamFacts(t) {
   const clean = (s) => (s == null ? null : String(s).trim() || null);
@@ -50,7 +59,7 @@ export function pickTeamFacts(t) {
     capacity: t.intStadiumCapacity ? Number(t.intStadiumCapacity) || null : null,
     founded: clean(t.intFormedYear),
     country: clean(t.strCountry),
-    description: desc ? desc.slice(0, 1200) : null,
+    description: desc ? cutAtSentence(desc) : null,
     source: "TheSportsDB",
     updated: new Date().toISOString()
   };

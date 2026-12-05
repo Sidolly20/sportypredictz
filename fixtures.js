@@ -1,0 +1,59 @@
+// fixtures.js - upcoming and finished matches from OUR Supabase `fixtures` table (filled by odds-api/jobs/fetchFixtures.js
+// from football-data.org every few hours). Team pages use it so they never depend on the live board's daily allowance.
+// Matches from this table get ids that start at FIXTURE_ID_OFFSET, so they can never clash with board ids.
+// Their league id is null, which makes the page link to the leagues index instead of a league page that may not exist.
+// Without SUPABASE_URL and a key, this file does nothing.
+
+export const FIXTURE_ID_OFFSET = 1000000000;
+
+const BASE = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
+const TABLE = `${BASE}/rest/v1/fixtures`;
+const CACHE_MS = 5 * 60 * 1000;
+
+const cache = new Map(); // range key -> { at, list }
+
+const headers = () => ({ apikey: KEY, ...(KEY.startsWith("sb_") ? {} : { authorization: `Bearer ${KEY}` }) });
+
+// Turns one fixtures row into the match shape the pages use.
+export function toMatch(r) {
+  const ts = Date.parse(r.utc_date);
+  const finished = r.status === "FINISHED" && r.home_score != null && r.away_score != null;
+  return {
+    id: FIXTURE_ID_OFFSET + Number(r.id),
+    ts: Number.isFinite(ts) ? ts : 0,
+    kickoff: r.utc_date || null,
+    status: r.status || null,
+    league: { id: null, name: r.competition || "Football", logo: r.competition_emblem || null },
+    home: { id: r.home_team_id ?? null, name: r.home_team || "Home", logo: r.home_crest || null },
+    away: { id: r.away_team_id ?? null, name: r.away_team || "Away", logo: r.away_crest || null },
+    score: finished ? { home: Number(r.home_score), away: Number(r.away_score) } : null,
+    res: finished ? { state: "post", h: Number(r.home_score), a: Number(r.away_score), label: "FT" } : { state: "pre" },
+    odds: null,
+    prediction: null,
+    fromFixtures: true
+  };
+}
+
+// All fixture matches with kick-off between from and to (ISO strings). Cached for five minutes.
+export async function fixtureMatches(from, to) {
+  if (!BASE || !KEY) return [];
+  const key = `${from}|${to}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.list;
+  const url = `${TABLE}?select=*&utc_date=gte.${encodeURIComponent(from)}&utc_date=lt.${encodeURIComponent(to)}&order=utc_date.asc&limit=3000`;
+  const r = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`fixtures answered ${r.status}`);
+  const list = (await r.json()).map(toMatch);
+  cache.set(key, { at: Date.now(), list });
+  return list;
+}
+
+// One fixture match by its site id (FIXTURE_ID_OFFSET + football-data id), or null.
+export async function getFixtureMatch(id) {
+  if (!BASE || !KEY || !(id >= FIXTURE_ID_OFFSET)) return null;
+  const r = await fetch(`${TABLE}?select=*&id=eq.${id - FIXTURE_ID_OFFSET}&limit=1`, { headers: headers(), signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`fixtures answered ${r.status}`);
+  const rows = await r.json();
+  return rows[0] ? toMatch(rows[0]) : null;
+}

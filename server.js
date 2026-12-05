@@ -25,6 +25,7 @@ import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCar
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
+import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET } from "./fixtures.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -269,15 +270,16 @@ app.get("/teams", route(({ ctx }) => V.teamsIndexPage(ctx, { teams: TEAMS }), { 
 app.get("/team/:slug", route(async ({ req, ctx, board }) => {
   const team = TEAM_BY_SLUG[req.params.slug];
   if (!team) return null;
-  const matches = V.teamMatches(board.matches, team);
+  const fx = await withTimeout(fixtureMatches(dayKey(Date.now() - 60 * 864e5) + "T00:00:00Z", dayKey(Date.now() + 60 * 864e5) + "T00:00:00Z").catch(() => []), 6000, []);
+  const matches = dedupeFixtures([...board.matches, ...fx.filter((m) => !m.res || m.res.state === "pre")]).filter((m) => V.teamMatches([m], team).length);
   const done = await withTimeout(getResults(), 6000, { results: [] });
   // The results list only holds the latest 100 games from every league, so also look through the saved matches of the last two weeks.
   const stored = await withTimeout(loadMatchesBetween(dayKey(Date.now() - 14 * 864e5), todayKey()).catch(() => []), 5000, []);
   const seen = new Set();
-  const past = V.teamMatches([...(done.results || []), ...(stored || [])], team)
+  const past = V.teamMatches(dedupeFixtures([...(done.results || []), ...(stored || []), ...fx.filter((m) => m.score)]), team)
     .filter((m) => m.score && m.score.home != null && m.score.away != null && !seen.has(m.id) && seen.add(m.id));
   // The club's league: from its matches if we have any, otherwise from where we know it plays.
-  let leagues = [...new Map([...matches, ...past].filter((m) => m.league).map((m) => [m.league.id, m.league])).values()].slice(0, 2);
+  let leagues = [...new Map([...matches, ...past].filter((m) => m.league && m.league.id != null).map((m) => [m.league.id, m.league])).values()].slice(0, 2);
   if (!leagues.length && team.lk) {
     const hit = [...leagueGroups().entries()].find(([k]) => k === team.lk || (team.lk.endsWith("|") && k.startsWith(team.lk)));
     if (hit) leagues = [hit[1][0]];
@@ -315,7 +317,7 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
   if (!Number.isInteger(id) || id <= 0) return next();
   try {
     await getBoard(); // on a cold start, load the board first so the match can be found
-    const m = await getMatch(id);
+    const m = id >= FIXTURE_ID_OFFSET ? await getFixtureMatch(id) : await getMatch(id);
     if (m && req.params.slug !== slugify(`${m.home.name} vs ${m.away.name}`)) return res.redirect(301, matchPath(m));
     return route(async ({ ctx, board }) => {
       if (!m) return null;
@@ -327,7 +329,7 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
         home: later.find((x) => x.home.name === m.home.name || x.away.name === m.home.name) || null,
         away: later.find((x) => x.home.name === m.away.name || x.away.name === m.away.name) || null
       };
-      return V.matchPage(ctx, { m: ctx.scoresFor(m), related, standings, nextFor });
+      return V.matchPage(ctx, { m: m.fromFixtures ? m : ctx.scoresFor(m), related, standings, nextFor });
     }, { maxAge: 45 })(req, res);
   } catch (err) {
     console.error("Match error:", err.message);
