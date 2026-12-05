@@ -25,7 +25,7 @@ import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCar
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
-import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET } from "./fixtures.js";
+import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague } from "./fixtures.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -309,7 +309,13 @@ app.get("/leagues/:slug", route(async ({ req, ctx, board }) => {
     .filter((x) => x.league && ids.has(x.league.id) && !seenIds.has(x.id)).map(ctx.scoresFor);
   let snapshot = null;
   for (const g of group) { snapshot = await withTimeout(loadSnapshotNear(g.id, 7), 4000, null); if (snapshot) break; }
-  return V.leaguePage(ctx, { league, matches, standings, allLeagues: ctx.leagues, recent, snapshot });
+  // Matches and results from our own fixtures table, so the page still has fixtures when the live board is empty.
+  const code = codeForLeague(league.name);
+  const fx = code ? await withTimeout(fixtureMatches(dayKey(Date.now() - 14 * 864e5) + "T00:00:00Z", dayKey(Date.now() + 14 * 864e5) + "T00:00:00Z").catch(() => []), 6000, []) : [];
+  const mine = fx.filter((m) => m.league && m.league.code === code);
+  const allMatches = dedupeFixtures([...matches, ...mine.filter((m) => !m.score)]);
+  const allRecent = [...recent, ...mine.filter((m) => m.score)];
+  return V.leaguePage(ctx, { league, matches: allMatches, standings, allLeagues: ctx.leagues, recent: allRecent, snapshot });
 }));
 
 app.get("/match/:id/:slug?", async (req, res, next) => {

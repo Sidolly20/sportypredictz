@@ -24,7 +24,7 @@ export function toMatch(r) {
     ts: Number.isFinite(ts) ? ts : 0,
     kickoff: r.utc_date || null,
     status: r.status || null,
-    league: { id: null, name: r.competition || "Football", logo: r.competition_emblem || null },
+    league: { id: null, name: r.competition || "Football", logo: r.competition_emblem || null, code: r.competition_code || null },
     home: { id: r.home_team_id ?? null, name: r.home_team || "Home", logo: r.home_crest || null },
     away: { id: r.away_team_id ?? null, name: r.away_team || "Away", logo: r.away_crest || null },
     score: finished ? { home: Number(r.home_score), away: Number(r.away_score) } : null,
@@ -47,6 +47,19 @@ export async function fixtureMatches(from, to) {
   const list = (await r.json()).map(toMatch);
   cache.set(key, { at: Date.now(), list });
   return list;
+}
+
+// Which football-data competition a league name belongs to (same names the odds-api standings fallback uses).
+const CODE_BY_NAME = [
+  [/^(english |england )?premier league$/i, "PL"],
+  [/^(la ?liga|laliga|primera division)$/i, "PD"],
+  [/^serie a$/i, "SA"],
+  [/^bundesliga$/i, "BL1"],
+  [/^(uefa )?champions league$/i, "CL"]
+];
+export function codeForLeague(name) {
+  const hit = CODE_BY_NAME.find(([re]) => re.test(String(name || "").trim()));
+  return hit ? hit[1] : null;
 }
 
 // One fixture match by its site id (FIXTURE_ID_OFFSET + football-data id), or null.

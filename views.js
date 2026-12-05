@@ -2,7 +2,7 @@
 
 import {
   esc, num, fmtOdd, pctTxt, initials, clock, longDate, shortDate, dayKey, todayKey, addDays, keyToTs,
-  matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, potdChoice, PLAY_MS
+  matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, potdChoice, PLAY_MS, sameTeam
 , kickLabel} from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT, cIcon } from "./content.js";
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
@@ -979,7 +979,7 @@ export function leaguesPage(ctx, { leagues, counts }) {
 
 function standingsTable(st) {
   if (!st || !st.groups.length) return "";
-  return st.groups.map((g) => `<div class="tablewrap">${g.name ? `<div class="tblcap">${esc(g.name)}</div>` : ""}<table class="stand"><thead><tr><th>#</th><th class="l">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="hide-s">GF</th><th class="hide-s">GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>${g.rows.map((r) => {
+  return st.groups.map((g) => `<div class="tablewrap" style="overflow-x:auto">${g.name ? `<div class="tblcap">${esc(g.name)}</div>` : ""}<table class="stand"><thead><tr><th>#</th><th class="l">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="hide-s">GF</th><th class="hide-s">GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>${g.rows.map((r) => {
     const fb = esc(initials(r.team));
     return `<tr><td>${r.pos ?? "–"}</td><td class="l"><span class="team">${r.crest ? `<span class="crest"><img src="${esc(r.crest)}" alt="" loading="lazy" width="20" height="20" data-fb="${fb}"></span>` : `<span class="crest">${fb}</span>`}<span class="nm">${esc(r.team)}</span></span></td><td>${r.p ?? "–"}</td><td>${r.w ?? "–"}</td><td>${r.d ?? "–"}</td><td>${r.l ?? "–"}</td><td class="hide-s">${r.gf ?? "–"}</td><td class="hide-s">${r.ga ?? "–"}</td><td>${r.gd ?? "–"}</td><td class="pts">${r.pts ?? "–"}</td></tr>`;
   }).join("")}</tbody></table></div>`).join("");
@@ -988,6 +988,7 @@ function standingsTable(st) {
 // ---------- v4.7: climbers and sinkers, and the week in review ----------
 function moversHtml(standings, snapshot) {
   if (!snapshot || !snapshot.rows || !snapshot.rows.length) return "";
+  if (!(Date.now() - Date.parse(snapshot.day) <= 7 * 864e5)) return "";
   const now = ((standings && standings.groups && standings.groups[0] && standings.groups[0].rows) || []).filter((r) => r.p);
   if (now.length < 4) return "";
   const before = new Map(snapshot.rows.map((r) => [r.team, r.pos]));
@@ -1090,8 +1091,8 @@ function leagueAbout(league, matches, rows) {
   if (leader && last && leader !== last) parts.push(`<p>${esc(leader.team)} sit at the top on ${leader.pts} points from ${leader.p} games, while ${esc(last.team)} are at the bottom on ${last.pts}. Form and points move quickly this early in a season, so the table is worth checking against the picks.</p>`);
   const best = matches.map((m) => ({ m, tp: topPick(m) })).filter((x) => x.tp).sort((a, b) => b.tp.pct - a.tp.pct)[0];
   if (best) parts.push(`<p>The strongest model read in ${esc(league.name)} right now is ${esc(best.tp.label)} in ${esc(best.m.home.name)} vs ${esc(best.m.away.name)}, at ${Math.round(best.tp.pct)}%. Model chances are estimates, so treat them as a guide, not a guarantee.</p>`);
-  const clubs = TEAMS.filter((t) => matches.some((m) => isClub(m.home.name, t) || isClub(m.away.name, t)) || rows.some((r) => isClub(r.team, t)));
-  const clubLinks = clubs.length ? `<h2>Clubs in ${esc(league.name)}</h2><div class="catgrid small">${clubs.map((t) => `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Upcoming matches and results</span></a>`).join("")}</div>` : "";
+  const clubNames = rows.length ? rows.map((r) => r.team) : [...new Set(matches.flatMap((m) => [m.home.name, m.away.name]))];
+  const clubLinks = clubNames.length ? `<h2>Clubs in ${esc(league.name)}</h2><div class="catgrid small">${clubNames.map((name) => { const t = TEAMS.find((x) => isClub(name, x)); return t ? `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Upcoming matches and results</span></a>` : `<div class="catcard"><b>${esc(name)}</b><span>Table position on this page</span></div>`; }).join("")}</div>` : "";
   return `<section class="prose lgb-about"><h2>About ${esc(league.name)} predictions</h2>${parts.join("")}
     <p>Every pick on this page comes from bookmaker odds with the margin taken out, and a model read of each match. See <a href="/how-we-predict">how we predict</a> for what the model can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>
     ${clubLinks}
@@ -1100,7 +1101,13 @@ function leagueAbout(league, matches, rows) {
   </section>`;
 }
 
+// Two entries are the same match when the day matches and both clubs match, even if one feed says "Espanyol" and another "RCD Espanyol de Barcelona".
+const sameMatchLoose = (a, b) => dayKey(a.ts) === dayKey(b.ts) && sameTeam(a.home.name, b.home.name) && sameTeam(a.away.name, b.away.name);
+const uniqueMatches = (list) => { const kept = []; for (const m of list) if (!kept.some((k) => sameMatchLoose(k, m))) kept.push(m); return kept; };
+
 export function leaguePage(ctx, { league, matches, standings, allLeagues, recent = [], snapshot = null }) {
+  matches = uniqueMatches(matches);
+  recent = uniqueMatches(recent).filter((r) => !matches.some((m) => sameMatchLoose(m, r)));
   const path = leaguePath(league);
   const picks = rankPicks("banker-picks", matches).slice(0, 4);
   const st = leagueStory(league, matches, ctx, standings);
@@ -1140,7 +1147,6 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
         <section class="lgb-section"><h2>Fixtures</h2>${leagueFeed(matches, recent)}</section>
         ${weekHtml(league, recent, matches, ctx)}
         ${moversHtml(standings, snapshot)}
-        ${leaguePulse(league, [...matches, ...recent], standings, ctx)}
       </div>
       <aside class="lgb-side">
         <section class="lgb-table"><h2>Table</h2>${standingsTable(standings) || `<p class="mut">The table for ${esc(league.name)} is not in our data yet. Fixtures and picks still update as usual.</p>`}</section>
@@ -1154,7 +1160,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   return {
     title: fitTitle([`${league.name} Predictions Today: Odds & Tips | ${SITE_NAME}`, `${league.name} Predictions & Odds | ${SITE_NAME}`, `${league.name} Predictions`]),
     desc: `${league.name} predictions for ${longDate(Date.now())}: ${st.f.now.length ? `${st.f.now.length} live now, ` : ""}${st.f.today.length || st.f.ahead.length} to play${st.f.best ? `, top pick ${st.f.best.label} (${Math.round(st.f.best.pct)}%)` : ""}. Odds, model chances and the league table.`,
-    path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"], [league.name, path]]), pageLd(ctx, { name: `${league.name} predictions`, desc: `${league.name} predictions, odds and table`, path }), faqLd(faq), ...(matches.length ? [itemListLd(ctx, `${league.name} fixtures`, matches.slice(0, 20))] : [])]
+    path, body, noindex: !(rows.length >= 4 || matches.length + recent.length >= 4), ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"], [league.name, path]]), pageLd(ctx, { name: `${league.name} predictions`, desc: `${league.name} predictions, odds and table`, path }), faqLd(faq), ...(matches.length ? [itemListLd(ctx, `${league.name} fixtures`, matches.slice(0, 20))] : [])]
   };
 }
 
