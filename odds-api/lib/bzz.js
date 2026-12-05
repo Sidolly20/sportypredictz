@@ -14,6 +14,9 @@
 const BASE = process.env.BZZOIRO_BASE || 'https://sports.bzzoiro.com/api/v2';
 const MAX_ENTRIES = 500;
 const GAP_MS = parseInt(process.env.BZZ_GAP_MS) || 150;
+// Minimum time (seconds) any answer is kept before we ask Bzzoiro again. Set BZZ_MIN_TTL on Northflank to change it.
+// Lower TTLs in the routes are raised to this floor, so the free plan's allowance lasts the whole day.
+const MIN_TTL = parseInt(process.env.BZZ_MIN_TTL) || 120;
 // Our own hard daily limit on calls to Bzzoiro (their allowance is 7,500 a day).
 // Once we reach it we stop calling and serve the saved copies until the UTC day resets.
 const DAILY_CAP = parseInt(process.env.BZZ_DAILY_CAP) || 6500;
@@ -102,6 +105,7 @@ async function request(path) {
 
 // bzzGet('/events/?status=upcoming', 60) -> { data, stale }
 async function bzzGet(path, ttlSeconds, maxStaleSeconds = 1800) {
+  ttlSeconds = Math.max(ttlSeconds, MIN_TTL);
   const hit = cache.get(path);
   if (hit && (Date.now() - hit.fetchedAt) / 1000 < ttlSeconds) {
     return { data: hit.body, stale: false };
