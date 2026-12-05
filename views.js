@@ -59,7 +59,7 @@ const scEl = (m, side) => `<b class="sc" data-side="${side}">${scNum(m, side)}</
 const pstEl = (m, k) => {
   if (!k) return "";
   const ps = pickState(m, k);
-  return `<span class="pst ${ps || "pend"}">${ps ? PICK_TXT[ps] : resOf(m).state === "wait" ? (resOf(m).label === "LIVE" ? "In play" : "Score updating") : "Pending"}</span>`;
+  return `<span class="pst ${ps || "pend"}">${ps ? PICK_TXT[ps] : resOf(m).state === "wait" ? (resOf(m).label === "LIVE" ? "In play" : (m.ts && Date.now() - m.ts > 3 * 36e5 ? "Result pending" : "Score updating")) : "Pending"}</span>`;
 };
 function whenEl(m, k, withChip = true) {
   const r = resOf(m);
@@ -979,9 +979,9 @@ export function leaguesPage(ctx, { leagues, counts }) {
 
 function standingsTable(st) {
   if (!st || !st.groups.length) return "";
-  return st.groups.map((g) => `<div class="tablewrap" style="overflow-x:auto">${g.name ? `<div class="tblcap">${esc(g.name)}</div>` : ""}<table class="stand"><thead><tr><th>#</th><th class="l">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="hide-s">GF</th><th class="hide-s">GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>${g.rows.map((r) => {
+  return st.groups.map((g) => `<div class="tablewrap">${g.name ? `<div class="tblcap">${esc(g.name)}</div>` : ""}<table class="stand"><thead><tr><th>#</th><th class="l">Team</th><th>P</th><th>W</th><th>D</th><th>GD</th><th class="pts">Pts</th></tr></thead><tbody>${g.rows.map((r) => {
     const fb = esc(initials(r.team));
-    return `<tr><td>${r.pos ?? "–"}</td><td class="l"><span class="team">${r.crest ? `<span class="crest"><img src="${esc(r.crest)}" alt="" loading="lazy" width="20" height="20" data-fb="${fb}"></span>` : `<span class="crest">${fb}</span>`}<span class="nm">${esc(r.team)}</span></span></td><td>${r.p ?? "–"}</td><td>${r.w ?? "–"}</td><td>${r.d ?? "–"}</td><td>${r.l ?? "–"}</td><td class="hide-s">${r.gf ?? "–"}</td><td class="hide-s">${r.ga ?? "–"}</td><td>${r.gd ?? "–"}</td><td class="pts">${r.pts ?? "–"}</td></tr>`;
+    return `<tr><td>${r.pos ?? "–"}</td><td class="l"><span class="team">${r.crest ? `<span class="crest"><img src="${esc(r.crest)}" alt="" loading="lazy" width="20" height="20" data-fb="${fb}"></span>` : `<span class="crest">${fb}</span>`}<span class="nm">${esc(r.team)}</span></span></td><td>${r.p ?? "–"}</td><td>${r.w ?? "–"}</td><td>${r.d ?? "–"}</td><td>${r.gd ?? "–"}</td><td class="pts">${r.pts ?? "–"}</td></tr>`;
   }).join("")}</tbody></table></div>`).join("");
 }
 
@@ -1085,14 +1085,24 @@ function leagueFeed(matches, recent = []) {
 // the prediction pages that suit it. Thin leagues still get a useful page: the links and method notes carry it.
 function leagueAbout(league, matches, rows) {
   const parts = [];
-  parts.push(`<p>${esc(league.name)} has ${matches.length ? plural(matches.length, "match") + " to play on our list today and the coming days" : "no matches on our list right now, so the fixtures below will fill in as the feed adds them"}.${rows.length ? ` The table covers ${plural(rows.length, "team")}.` : ""}</p>`);
+  const sorted = [...matches].sort((x, y) => x.ts - y.ts);
+  const played = rows.filter((r) => r.p);
+  const maxP = Math.max(0, ...played.map((r) => Number(r.p) || 0));
+  const totGF = rows.reduce((n, r) => n + (Number(r.gf) || 0), 0);
+  const totP = rows.reduce((n, r) => n + (Number(r.p) || 0), 0);
+  parts.push(sorted.length
+    ? `<p>${esc(league.name)} has ${plural(sorted.length, "match")} on our list, from ${esc(shortDate(sorted[0].ts))} to ${esc(shortDate(sorted[sorted.length - 1].ts))}.${rows.length ? ` The table covers ${plural(rows.length, "team")}${maxP ? ` after ${plural(maxP, "round")} of matches` : ""}.` : ""}</p>`
+    : `<p>${esc(league.name)} has no matches on our list yet. The fixtures below fill in as they are added.${rows.length ? ` The table covers ${plural(rows.length, "team")}.` : ""}</p>`);
   const leader = rows.find((r) => r.pts !== null && r.p);
   const last = [...rows].reverse().find((r) => r.pts !== null && r.p);
-  if (leader && last && leader !== last) parts.push(`<p>${esc(leader.team)} sit at the top on ${leader.pts} points from ${leader.p} games, while ${esc(last.team)} are at the bottom on ${last.pts}. Form and points move quickly this early in a season, so the table is worth checking against the picks.</p>`);
+  if (leader && last && leader !== last) parts.push(`<p>${esc(leader.team)} lead on ${leader.pts} points from ${leader.p} games. ${esc(last.team)} are bottom on ${last.pts}, a gap of ${leader.pts - last.pts} points.</p>`);
+  const top3 = rows.filter((r) => r.pts !== null && r.p).slice(0, 3);
+  if (top3.length === 3) parts.push(`<p>The top three are ${esc(top3[0].team)} (${top3[0].pts}), ${esc(top3[1].team)} (${top3[1].pts}) and ${esc(top3[2].team)} (${top3[2].pts}).${totGF && totP ? ` The league averages ${(totGF / (totP / 2)).toFixed(2)} goals a match so far this season.` : ""}</p>`);
   const best = matches.map((m) => ({ m, tp: topPick(m) })).filter((x) => x.tp).sort((a, b) => b.tp.pct - a.tp.pct)[0];
   if (best) parts.push(`<p>The strongest model read in ${esc(league.name)} right now is ${esc(best.tp.label)} in ${esc(best.m.home.name)} vs ${esc(best.m.away.name)}, at ${Math.round(best.tp.pct)}%. Model chances are estimates, so treat them as a guide, not a guarantee.</p>`);
   const clubNames = rows.length ? rows.map((r) => r.team) : [...new Set(matches.flatMap((m) => [m.home.name, m.away.name]))];
-  const clubLinks = clubNames.length ? `<h2>Clubs in ${esc(league.name)}</h2><div class="catgrid small">${clubNames.map((name) => { const t = TEAMS.find((x) => isClub(name, x)); return t ? `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Upcoming matches and results</span></a>` : `<div class="catcard"><b>${esc(name)}</b><span>Table position on this page</span></div>`; }).join("")}</div>` : "";
+  const linked = clubNames.map((name) => ({ name, t: TEAMS.find((x) => isClub(name, x)) })).filter((x) => x.t);
+  const clubLinks = linked.length >= 3 ? `<h2>Clubs in ${esc(league.name)}</h2><div class="catgrid small">${linked.map(({ t }) => `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Upcoming matches and results</span></a>`).join("")}</div>` : "";
   return `<section class="prose lgb-about"><h2>About ${esc(league.name)} predictions</h2>${parts.join("")}
     <p>Every pick on this page comes from bookmaker odds with the margin taken out, and a model read of each match. See <a href="/how-we-predict">how we predict</a> for what the model can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>
     ${clubLinks}
@@ -1129,7 +1139,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   const nextKo = matches.filter((x) => x.ts > Date.now()).sort((a, b) => a.ts - b.ts)[0];
   const lgPicks = matches.map((m) => ({ m, tp: topPick(m) })).filter((x) => x.tp).sort((x, y) => y.tp.pct - x.tp.pct);
   const faq = [
-    [`What are today's ${league.name} predictions?`, matches.length ? `${plural(matches.length, "upcoming match")} in the ${league.name} carry odds and model chances on this page, and ${lgPicks.length} of them have a clear pick.` : `There are no upcoming ${league.name} matches on our list right now. This page fills in when the next fixtures are added.`],
+    [`What are the upcoming ${league.name} predictions?`, matches.length ? `${plural(matches.length, "upcoming match")} in the ${league.name} carry odds and model chances on this page, and ${lgPicks.length} of them have a clear pick.` : `There are no upcoming ${league.name} matches on our list right now. This page fills in when the next fixtures are added.`],
     ...(lgPicks[0] ? [[`Which ${league.name} match has the strongest pick?`, `${lgPicks[0].m.home.name} vs ${lgPicks[0].m.away.name}: "${lgPicks[0].tp.label}" at ${Math.round(lgPicks[0].tp.pct)}%${lgPicks[0].tp.odd ? ` and odds of ${fmtOdd(lgPicks[0].tp.odd)}` : ""}. It is an estimate, not a guarantee.`]] : []),
     ...(nextKo ? [[`When is the next ${league.name} match?`, `${nextKo.home.name} vs ${nextKo.away.name} on ${longDate(nextKo.ts)} at ${clock(nextKo.ts)} (${TZ_LABEL} time). Your device shows the time in your own zone.`]] : []),
     [`Are ${league.name} predictions on GoalDossier free?`, "Yes. Every prediction, odds table and the league table are free to read. The site does not take bets."]
