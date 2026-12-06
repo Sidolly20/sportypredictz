@@ -26,6 +26,7 @@ import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
 import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores } from "./fixtures.js";
+import { knowHowIndexPage, knowHowGuidePage, loadGuides } from "./knowHow.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -349,6 +350,9 @@ app.get("/results", route(async ({ ctx }) => V.resultsPage(ctx, { results: (awai
 app.get("/advertise", route(({ ctx }) => V.advertisePage(ctx), { maxAge: 3600 }));
 app.get("/favourites", route(({ ctx }) => V.favouritesPage(ctx), { maxAge: 300 }));
 for (const slug of Object.keys(PAGES)) app.get(`/${slug}`, route(({ ctx }) => V.staticPage(ctx, slug), { maxAge: 3600 }));
+// The Know-How guides: listing page and one page per guide (files live in ./knowhow).
+app.get("/the-know-how", route(({ ctx }) => knowHowIndexPage(ctx), { maxAge: 3600 }));
+app.get("/the-know-how/:slug", route(({ req, ctx }) => knowHowGuidePage(ctx, req.params.slug) || null, { maxAge: 3600 }));
 
 // ---------- small JSON endpoints for the browser ----------
 app.get("/api/live", async (req, res) => {
@@ -698,6 +702,7 @@ app.get("/sitemap.xml", async (req, res) => {
     ...shownLeagues().map((l) => [leaguePath(l), 0.6]),
     ["/teams", 0.6], ["/african-football-predictions", 0.7],
     ...TEAMS.filter((t) => V.teamMatches(board.matches, t).length >= 2 || hasTeamInfo(getTeamInfo(t.slug))).map((t) => [`/team/${t.slug}`, 0.6]),
+      ["/the-know-how", 0.8], ...loadGuides().map((g) => [`/the-know-how/${g.slug}`, 0.7]),
     ...board.matches.filter((m) => m.prediction && m.odds?.home_win && m.res?.state !== "live").slice(0, 400).map((m) => [matchPath(m), 0.5, dayKey(m.ts)])
   ];
   const day = today;

@@ -79,9 +79,19 @@ async function refreshAll() {
 }
 
 // Fetch once on startup, then every 6 hours.
+// Fixtures and final scores every 30 minutes, so a finished game gets its score soon after full time.
+// Standings every 6 hours. The 65-second gap keeps us inside football-data.org's 10-calls-a-minute limit.
 function startJobs() {
-  refreshAll();
-  setInterval(refreshAll, 6 * 60 * 60 * 1000); // 6 hours
+  const fixturesRun = async () => {
+    try { await fetchAndStoreFixtures(); } catch (err) { console.error('Fixtures fetch failed:', err.message); }
+  };
+  const standingsRun = async () => {
+    try { await fetchAndStoreStandings(); } catch (err) { console.error('Standings fetch failed:', err.message); }
+  };
+  fixturesRun();
+  setTimeout(standingsRun, 65 * 1000);
+  setInterval(fixturesRun, 30 * 60 * 1000);      // 30 minutes
+  setInterval(standingsRun, 6 * 60 * 60 * 1000); // 6 hours
 }
 
 // Run on its own (node server.js), or inside the website, which imports it.
