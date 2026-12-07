@@ -17,9 +17,9 @@ import { groupLeagues, canonLeagueKey, countryOf } from "./league-country.js";
 import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
-import { accaStatus, loadAccas, setAccaContext, resolveAcca, settleHistory, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
+import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { publicCard } from "./telegram.js";
-import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchIds } from "./telegram.js";
+import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchStubs } from "./telegram.js";
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
@@ -146,8 +146,9 @@ async function finalScoresFor(matches, liveList, resultList) {
   const now = Date.now();
   if (upstreamBackoff()) return []; // odds-api is capped or failing: do not pile more calls on it
   const stuck = annotate(matches, liveList, resultList)
-    .filter((m) => m.res.state === "wait" && m.ts && now - m.ts > 100 * 60e3 && now - m.ts < 24 * 3600e3 && now - (lookedUp.get(m.id) || 0) > 10 * 60e3)
-    .slice(0, 4);
+    .filter((m) => m.res.state === "wait" && m.ts && now - m.ts > 100 * 60e3 && now - m.ts < 72 * 3600e3 && now - (lookedUp.get(m.id) || 0) > 5 * 60e3)
+    .sort((a, b) => a.ts - b.ts)
+    .slice(0, 12);
   for (const m of stuck) lookedUp.set(m.id, now);
   if (!stuck.length) return [];
   const got = await Promise.all(stuck.map((m) => withTimeout(getMatch(m.id).catch(() => null), 3000, null)));
@@ -397,14 +398,25 @@ const adminForm = express.urlencoded({ extended: false, limit: "20kb" });
 const ACCA_CATS = CATEGORIES.filter((c) => c.kind === "acca");
 const ADMIN_CATS = [["1", "Home win"], ["X", "Draw"], ["2", "Away win"], ["1X", "Home or draw"], ["X2", "Draw or away"], ["12", "Home or away"], ["O1.5", "Over 1.5 goals"], ["O2.5", "Over 2.5 goals"], ["U2.5", "Under 2.5 goals"], ["O3.5", "Over 3.5 goals"], ["U3.5", "Under 3.5 goals"], ["GG", "Both teams to score"], ["NG", "Both teams to score: No"]];
 
+// Games waiting for a final score. Games that have already left the board (yesterday's slips, for example) are added from the
+// Telegram record, so their score is still looked up and the result card can be finished.
+async function watchLookup(boardMatches) {
+  const stubs = await tgWatchStubs().catch(() => []);
+  const ids = new Set(stubs.map((s) => s.id));
+  const onBoard = new Set(boardMatches.map((m) => m.id));
+  const extra = stubs.filter((s) => !onBoard.has(s.id) && s.ts > 0 && s.ts <= Date.now());
+  return { lookup: [...boardMatches.filter((m) => ids.has(m.id)), ...extra], extra };
+}
 async function adminData() {
   const [board0, live, done0] = await Promise.all([getBoard(), withTimeout(getLive(), 4000, { matches: [] }), withTimeout(getResults(), 4000, { results: [] })]);
-  const watch0 = await tgWatchIds().catch(() => new Set());
-  const results0 = [...(done0.results || []), ...(watch0.size ? await finalScoresFor(board0.matches.filter((m) => watch0.has(m.id)), live.matches, done0.results) : [])];
+  const { lookup, extra } = await watchLookup(board0.matches);
+  const results0 = [...(done0.results || []), ...(lookup.length ? await finalScoresFor(lookup, live.matches, done0.results) : [])];
   const board = { ...board0, matches: annotate(board0.matches, live.matches, results0) };
   const scoresFor = (m) => annotate([m], live.matches, results0)[0];
   setAccaContext({ matches: board.matches, scoresFor });
-  return { board, live, scoresFor, upcoming: board.matches.filter((m) => !m.res || m.res.state === "pre") };
+  // tgMatches: the board plus the finished watched games, used only for the Telegram posts (never for the site or the slips)
+  const tgMatches = [...board.matches, ...annotate(extra, live.matches, results0)];
+  return { board, live, scoresFor, tgMatches, upcoming: board.matches.filter((m) => !m.res || m.res.state === "pre") };
 }
 const sendAdminPage = (res, html, status = 200) => res.status(status).set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" }).type("html").send(html);
 const adminWhen = (m) => new Date(m.ts).toLocaleString("en-GB", { timeZone: process.env.SITE_TZ || "Africa/Lagos", weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -521,7 +533,7 @@ app.get("/admin/telegram", async (req, res) => {
     adminPage(res, telegramPage({ flash: req.query.r ? String(req.query.r).slice(0, 200) : "",
       tg: { enabled: tgEnabled, chat: tgStatus.chat, storage: tgStatus.storage, lastError: tgStatus.lastError, morningDay: st.morningDay, resultsDay: st.resultsDay, owner: !!(process.env.TELEGRAM_OWNER_CHAT_ID || st.ownerChat) },
       xMorning: has ? xIntent(xMorningText(st), SITE_URL_OR(req) + "/predictions/banker-picks") : null,
-      xResults: has ? xIntent(xResultsText(st, d.board.matches), SITE_URL_OR(req) + "/track-record") : null }), slips);
+      xResults: has ? xIntent(xResultsText(st, d.tgMatches), SITE_URL_OR(req) + "/track-record") : null }), slips);
   } catch (e) { console.error("Admin telegram:", e.message); res.status(500).send("Admin page error"); }
 });
 const SITE_URL_OR = (req) => SITE_URL || `${req.protocol}://${req.get("host")}`;
@@ -533,11 +545,11 @@ app.post("/admin/telegram/:action", adminForm, async (req, res) => {
     else if (req.params.action === "connect") { const o = await connectOwner(); r = o.ok ? `Connected${o.name ? " as " + o.name : ""}. Check your private chat with the bot.` : "No message found. Open the bot in Telegram, press Start, then press this button again."; }
     else if (req.params.action === "morning") {
       const d = await adminData();
-      const o = await postMorning(d.board.matches, d.upcoming, tgBuild, { force: true });
+      const o = await postMorning(d.tgMatches, d.upcoming, tgBuild, { force: true });
       r = o.posted ? "Picks posted." : `Nothing posted: ${o.skipped}.`;
     } else if (req.params.action === "results") {
       const d = await adminData();
-      const o = await postResults(d.board.matches, { force: true });
+      const o = await postResults(d.tgMatches, { force: true });
       r = o.posted ? "Results posted." : `Nothing posted: ${o.skipped}.`;
     } else return res.status(404).send("Unknown action.");
   } catch (e) { console.error("Admin telegram action:", e.message); r = `Failed: ${e.message}`; }
@@ -559,7 +571,7 @@ app.post("/admin/ai-card/build", adminForm, async (req, res) => {
     const d = await adminData(), today = todayKey(), tomorrow = addDays(today, 1);
     const target = [2, 3, 5, 10].includes(Number(req.body.target)) ? Number(req.body.target) : 3, risk = Math.min(100, Math.max(0, Number(req.body.risk) || 50));
     const day = ["today", "tomorrow", "both"].includes(req.body.day) ? req.body.day : "both";
-    const out = buildCase(slipMatchesOf(d.board), { target, risk, day, today, tomorrow, noise: req.body.shuffle ? 0.4 : 0, rng: Math.random });
+    const out = buildCase(slipMatchesOf(d.board), { target, risk, day, today, tomorrow, noise: req.body.shuffle ? 0.4 : 0, rng: Math.random, spread: true });
     if (!out || !out.legs.length) r = "The AI could not build that from the games available. Try another day or a lower number.";
     else {
       const t = totalsOf(out.legs);
@@ -586,7 +598,7 @@ app.post("/admin/ai-card/post", adminForm, async (req, res) => {
 app.post("/admin/ai-card/results", adminForm, async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   let r;
-  try { const d = await adminData(); const o = await postCardResults(d.board.matches, { force: true }); r = o.posted ? `${o.posted} result card${o.posted === 1 ? "" : "s"} posted.` : "Nothing waiting for results."; }
+  try { const d = await adminData(); const o = await postCardResults(d.tgMatches, { force: true }); r = o.posted ? `${o.posted} result card${o.posted === 1 ? "" : "s"} posted.` : "Nothing waiting for results."; }
   catch (e) { console.error("Admin ai-card results:", e.message); r = `Failed: ${e.message}`; }
   res.redirect(303, `/admin/ai-card?r=${encodeURIComponent(r)}`);
 });
@@ -855,17 +867,17 @@ app.listen(PORT, () => {
       const [b0, live, done] = await Promise.all([getBoard(), getLive(), getResults()]);
       // The results list only holds the latest 100 finished games. For a game that kicked off 100+ minutes ago and is still
       // without a score, ask odds-api for it directly (the website pages already do this; the Telegram posts must too).
-      const watch = await tgWatchIds().catch(() => new Set());
-      const results = [...(done.results || []), ...(watch.size ? await finalScoresFor(b0.matches.filter((m) => watch.has(m.id)), live.matches, done.results) : [])];
+      const { lookup, extra } = await watchLookup(b0.matches);
+      const results = [...(done.results || []), ...(lookup.length ? await finalScoresFor(lookup, live.matches, done.results) : [])];
       const matches = annotate(b0.matches, live.matches, results);
+      const tgMatches = [...matches, ...annotate(extra, live.matches, results)];
       rememberFinished(matches);
       setAccaContext({ matches, scoresFor: (m) => annotate([m], live.matches, results)[0] });
       const upcoming = matches.filter((m) => !m.res || m.res.state === "pre");
       for (const c of CATEGORIES) if (c.kind === "acca") resolveAcca(c, upcoming);
-      settleHistory();
       await logPicks(matches);
       await settleFinished(matches);
-      await tgTick(matches, upcoming, tgBuild);
+      await tgTick(tgMatches, upcoming, tgBuild);
     } catch (e) { console.error("Background tick:", e.message); }
   };
   setTimeout(tick, 15 * 1000);

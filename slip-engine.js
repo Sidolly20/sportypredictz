@@ -95,34 +95,41 @@ export function poolFor(matches, { day, today, tomorrow, thr, markets = null, le
 
 // Beam search over matches. Keeps the most likely combined chance while the total odds
 // stay inside the target band and the leg count stays inside the style's range.
-export function solve(pool, { mode, target, keep = [], exclude = new Set(), noise = 0, rng = Math.random, beam = 700, band: opts_band = null, range: opts_range = null, pref: opts_pref = null }) {
+export function solve(pool, { mode, target, keep = [], exclude = new Set(), noise = 0, rng = Math.random, beam = 700, band: opts_band = null, range: opts_range = null, pref: opts_pref = null, spread = false }) {
   const T = opts_band || TARGETS[target], R = opts_range || LEGS[mode][target], pref = opts_pref ?? LEGS[mode].pref[target];
   const lnLo = Math.log(T.lo), lnHi = Math.log(T.hi), lnMid = (lnLo + lnHi) / 2;
   const maxN = R[1], minN = R[0];
-  const maxPerMarket = Math.max(2, Math.ceil(maxN * 0.6));
+  // Normal slips may put up to 60% of their games in one market. A spread slip (the AI card) caps it at 40% and also caps
+  // any one selection (e.g. "Home win" or "Over 1.5") at 25%, so the card mixes results, double chance, goals and both teams to score.
+  const maxPerMarket = spread ? Math.max(1, Math.floor(maxN * 0.4)) : Math.max(2, Math.ceil(maxN * 0.6));
+  const maxPerOpt = spread ? Math.max(1, Math.floor(maxN * 0.25)) : Infinity;
+  const mixOf = (s) => Object.keys(s.mk).length;
   const cands = pool.filter((x) => !exclude.has(x.id)).slice(0, 60);
 
   const lpOf = (l) => Math.log(l.pct / 100);
   const loOf = (l) => Math.log(l.odd);
   const stateFrom = (legs) => {
-    const s = { legs: [], ids: new Set(), lo: 0, lp: 0, lg: {}, mk: {} };
+    const s = { legs: [], ids: new Set(), lo: 0, lp: 0, lg: {}, mk: {}, kk: {} };
     for (const l of legs) {
       const c = pool.find((x) => x.id === l.id);
       s.legs.push(l); s.ids.add(l.id);
       s.lo += loOf(l); s.lp += lpOf(l);
       const lg = c ? c.lg : (l.lg || ""); s.lg[lg] = (s.lg[lg] || 0) + 1;
       s.mk[l.mk] = (s.mk[l.mk] || 0) + 1;
+      s.kk[l.k] = (s.kk[l.k] || 0) + 1;
     }
     return s;
   };
   const extend = (s, c, leg) => {
-    const ns = { legs: [...s.legs, leg], ids: new Set(s.ids), lo: s.lo + loOf(leg), lp: s.lp + lpOf(leg), lg: { ...s.lg }, mk: { ...s.mk } };
-    ns.ids.add(c.id); ns.lg[c.lg] = (ns.lg[c.lg] || 0) + 1; ns.mk[leg.mk] = (ns.mk[leg.mk] || 0) + 1;
+    const ns = { legs: [...s.legs, leg], ids: new Set(s.ids), lo: s.lo + loOf(leg), lp: s.lp + lpOf(leg), lg: { ...s.lg }, mk: { ...s.mk }, kk: { ...s.kk } };
+    ns.ids.add(c.id); ns.lg[c.lg] = (ns.lg[c.lg] || 0) + 1; ns.mk[leg.mk] = (ns.mk[leg.mk] || 0) + 1; ns.kk[leg.k] = (ns.kk[leg.k] || 0) + 1;
     return ns;
   };
   const minLp = (s) => Math.min(...s.legs.map(lpOf));
-  const beamScore = (s) => s.lp - 1.2 * Math.abs(s.lo - lnMid) - 0.3 * Math.abs(s.legs.length - pref) + noise * rng();
-  const finalScore = (s) => s.lp + 0.25 * minLp(s) - 0.3 * Math.abs(s.legs.length - pref) - 0.4 * Math.abs(s.lo - lnMid) + noise * rng();
+  // In spread mode every extra market a slip covers is worth a little, so a slip of mixed markets beats one of near-identical picks.
+  const mixBonus = (s) => (spread ? 0.12 * mixOf(s) : 0);
+  const beamScore = (s) => s.lp - 1.2 * Math.abs(s.lo - lnMid) - 0.3 * Math.abs(s.legs.length - pref) + mixBonus(s) + noise * rng();
+  const finalScore = (s) => s.lp + 0.25 * minLp(s) - 0.3 * Math.abs(s.legs.length - pref) - 0.4 * Math.abs(s.lo - lnMid) + mixBonus(s) + noise * rng();
   const inBand = (s) => s.lo >= lnLo && s.lo <= lnHi && s.legs.length >= minN && s.legs.length <= maxN;
 
   const start = stateFrom(keep);
@@ -146,6 +153,7 @@ export function solve(pool, { mode, target, keep = [], exclude = new Set(), nois
         for (const leg of c.legs) {
           if (s.lo + loOf(leg) > lnHi) continue;
           if ((s.mk[leg.mk] || 0) >= maxPerMarket) continue;
+          if ((s.kk[leg.k] || 0) >= maxPerOpt) continue;
           const ns = extend(s, c, leg);
           const key = [...ns.ids].sort().join("|") + "#" + ns.legs.map((l) => l.k).join(",");
           if (seen.has(key)) continue;
@@ -245,12 +253,16 @@ export function buildCase(matches, o) {
   const sh = shapeFor(o.target, o.risk);
   const base = { day: o.day || "both", today: o.today, tomorrow: o.tomorrow, markets: o.markets, leagues: o.leagues };
   const keep = (o.keep || []).map((l) => ({ ...stripMatch(l), match: l.match }));
-  for (let i = 0; i < sh.thresholds.length; i++) {
-    const thr = sh.thresholds[i];
-    const pool = poolFor(matches, { ...base, thr });
-    // Locked picks must stay selectable even if a filter or threshold would drop them.
-    const r = solve(pool, { mode: "more", target: sh.target, keep, exclude: o.exclude || new Set(), noise: o.noise || 0, rng: o.rng || Math.random, beam: 320, band: sh.band, range: sh.range, pref: sh.pref });
-    if (r) return { ...r, mode: "case", target: sh.target, risk: sh.risk, thr, fallback: i > 0, day: base.day };
+  // Spread (mixed markets and selections) is used only when asked for, by the admin AI card. The public Case Room keeps its own rules.
+  // With spread: first pass spread, second pass (only if that finds nothing) the plain solver.
+  for (const spread of (o.spread ? [true, false] : [false])) {
+    for (let i = 0; i < sh.thresholds.length; i++) {
+      const thr = sh.thresholds[i];
+      const pool = poolFor(matches, { ...base, thr });
+      // Locked picks must stay selectable even if a filter or threshold would drop them.
+      const r = solve(pool, { mode: "more", target: sh.target, keep, exclude: o.exclude || new Set(), noise: o.noise || 0, rng: o.rng || Math.random, beam: 320, band: sh.band, range: sh.range, pref: sh.pref, spread });
+      if (r) return { ...r, mode: "case", target: sh.target, risk: sh.risk, thr, fallback: i > 0 || !spread, spread, day: base.day };
+    }
   }
   return null;
 }

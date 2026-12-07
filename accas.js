@@ -23,7 +23,7 @@ let cacheAt = 0, cacheTimer = null;
 function writeCache() {
   cacheTimer = null; cacheAt = Date.now();
   try {
-    const t = todayKey(), keep = new Set([-3, -2, -1, 0, 1, 2].map((n) => addDays(t, n)));
+    const t = todayKey(), keep = new Set([0, 1, 2].map((n) => addDays(t, n)));
     fs.writeFileSync(CACHE_FILE, JSON.stringify([...state.values()].filter((r) => keep.has(r.day))));
   } catch { /* read-only disk: nothing to do */ }
 }
@@ -34,9 +34,10 @@ function saveCache() {
 }
 function readCache() {
   try {
+    const t = todayKey();
     for (const r of JSON.parse(fs.readFileSync(CACHE_FILE, "utf8"))) {
       const key = `${r.day}|${r.slug}`;
-      if (r && r.day && r.slug && Array.isArray(r.legs) && !state.has(key)) state.set(key, { day: r.day, slug: r.slug, mode: r.mode, frozen: !!r.frozen, tier: r.tier || 0, legs: r.legs });
+      if (r && r.day && r.day >= t && r.slug && Array.isArray(r.legs) && !state.has(key)) state.set(key, { day: r.day, slug: r.slug, mode: r.mode, frozen: !!r.frozen, tier: r.tier || 0, legs: r.legs });
     }
   } catch { /* first run */ }
 }
@@ -60,7 +61,7 @@ async function sb(url, opt = {}) {
 // Until the saved slips have been read from the database once, the site must not write anything: an automatic slip saved
 // too early would replace a hand-made one that is still waiting in the database.
 let ready = !ON;
-let loading = false, loadFails = 0;
+let loading = false, loadFails = 0, purgedOnce = false;
 const touched = new Map(); // key -> time of the last change made here, so a database re-read cannot undo a fresh change
 export const accaReady = () => ready;
 const fresh = (key) => Date.now() - (touched.get(key) || 0) < 60e3;
@@ -70,7 +71,12 @@ export async function loadAccas() {
   loading = true;
   try {
     const t = todayKey();
-    const rows = await sb(`${TABLE}?day=in.(${addDays(t, -3)},${addDays(t, -2)},${addDays(t, -1)},${t},${addDays(t, 1)},${addDays(t, 2)})&select=*`);
+    // Only today onwards: past days are no longer kept or shown (the 3-day history was removed).
+    const rows = await sb(`${TABLE}?day=in.(${t},${addDays(t, 1)},${addDays(t, 2)})&select=*`);
+    if (!purgedOnce) {
+      await sb(`${TABLE}?day=lt.${t}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      purgedOnce = true;
+    }
     let n = 0;
     for (const r of rows || []) {
       const key = `${r.day}|${r.slug}`, local = state.get(key);
@@ -198,28 +204,6 @@ export function resolveAcca(cat, upcoming, day = todayKey()) {
 }
 
 export const recordFor = (slug, day = todayKey()) => state.get(keyOf(slug, day)) || null;
-
-// The last few days' slips for one bet size, newest first, for the track record under the slip on its page.
-// A day with no stored slip comes back with acca = null.
-export function historyAcca(cat, n = 3) {
-  const out = [];
-  for (let i = 1; i <= n; i++) {
-    const day = addDays(todayKey(), -i), rec = state.get(keyOf(cat.slug, day));
-    out.push({ day, acca: rec ? pack(rec) : null });
-  }
-  return out;
-}
-
-// Called by the 3-minute background job. Past days' slips are only looked at when a visitor opens a page, and the feed forgets a
-// finished game after a while, so without this a late game would never get its final score recorded.
-export function settleHistory(n = 3) {
-  const t = todayKey();
-  for (const r of [...state.values()]) {
-    if (r.day >= t || r.day < addDays(t, -n)) continue;
-    pack(r);   // records the final score of every finished leg and saves it (pack does that itself)
-    if (!r.frozen && r.mode === "auto") { r.frozen = true; persist(r); }
-  }
-}
 
 // A later day (tomorrow, the day after): the hand-made slip if there is one, otherwise what the automatic builder would make
 // from that day's games. Nothing is saved until a game is added by hand. On the day itself resolveAcca takes over.

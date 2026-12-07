@@ -190,7 +190,10 @@ const captionResults = (now = Date.now()) => `<b>🌙 GoalDossier results · ${e
 // result can be posted on the same card, each game ticked or crossed, with a WON or LOST seal.
 // A game normally ends about 2 hours after kick-off. After 4 hours with no score we stop saying "waiting" and say the score was not found.
 const GRACE_MS = 4 * 3600e3;
-const legTs = (l) => Number(l.t ?? l.ts) || 0;
+// A leg keeps its kick-off as an ISO text (from the AI builder) or as a number (from the morning picks). Both must read as a time,
+// otherwise a game never looks "overdue" and the result card waits forever.
+const tsOf = (v) => { if (typeof v === "number") return v; const n = Date.parse(v); return Number.isFinite(n) ? n : 0; };
+const legTs = (l) => tsOf(l.t ?? l.ts);
 const overdue = (l, now) => legTs(l) > 0 && legTs(l) + GRACE_MS <= now;
 // The final score comes from the live match list, or from the copy saved on the pick the first time the game was seen finished
 // (so a game that has dropped off the lists is still marked correctly).
@@ -212,7 +215,8 @@ export function aiCardPng(card, { matches = null, now = Date.now(), result = fal
     else if (st.every((x) => x === "won")) { seal = { text: "WON", color: "#1f7a4d" }; sub = "Result · the slip won"; }
     else { const nLate = marks.filter((x) => x.overdue).length; sub = nLate ? `Result · score not found for ${nLate} game${nLate === 1 ? "" : "s"}` : "Result · waiting for the last games"; }
   }
-  return renderCard({ no: card.no, date: shortDate(card.day ? Date.parse(`${card.day}T12:00:00Z`) : now), sub, legs, total: card.total, chance: card.chance, ...(seal ? { seal } : {}) });
+  const dayTs = /^\d{4}-\d{2}-\d{2}$/.test(String(card.day || "")) ? Date.parse(`${card.day}T12:00:00Z`) : now;
+  return renderCard({ no: card.no, date: shortDate(dayTs), sub, legs, total: card.total, chance: card.chance, ...(seal ? { seal } : {}) });
 }
 const xLine = (card, extra = "") => `GoalDossier slip: ${card.legs.length} game${card.legs.length === 1 ? "" : "s"}, ${Number(card.total).toFixed(2)} odds${extra}\n18+. Info only, no guarantees.`;
 // X cannot attach a picture to a share link, but it shows a big picture under the tweet when the shared page has "card" tags.
@@ -298,12 +302,18 @@ const allDue = (st, matches, now) => {
 };
 // The games the bot is still waiting on (posted picks and slips without a final score yet). The server only asks odds-api
 // for the score of these, so the extra lookups stay few.
-export async function tgWatchIds() {
+// The games still waiting for a final score, as match-like stubs (id, kick-off, teams). They are kept here, not on the board,
+// because the board only lists today's games: a game from yesterday or earlier is no longer on it, and its score was never looked up.
+export async function tgWatchStubs() {
   await loadState();
-  const ids = new Set();
-  for (const c of state.cards || []) if (!c.resultsPosted) for (const l of c.legs || []) if (!l.fin) ids.add(l.id);
-  if (state.morningDay && state.resultsDay !== state.morningDay) for (const p of [...(state.banker || []), ...(state.acca ? state.acca.legs || [] : [])]) if (!p.fin) ids.add(p.id);
-  return ids;
+  const out = new Map();
+  const stub = (p) => ({ id: Number(p.id), ts: tsOf(p.t ?? p.ts), home: { name: p.h ?? p.home }, away: { name: p.a ?? p.away } });
+  for (const c of state.cards || []) if (!c.resultsPosted) for (const l of c.legs || []) if (!l.fin && !out.has(Number(l.id))) out.set(Number(l.id), stub(l));
+  if (state.morningDay && state.resultsDay !== state.morningDay) for (const p of [...(state.banker || []), ...(state.acca ? state.acca.legs || [] : [])]) if (!p.fin && !out.has(Number(p.id))) out.set(Number(p.id), stub(p));
+  return [...out.values()];
+}
+export async function tgWatchIds() {
+  return new Set((await tgWatchStubs()).map((s) => s.id));
 }
 // Keeps a copy of each posted pick's final score the first time the game is seen finished.
 async function rememberScores(matches) {
