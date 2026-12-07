@@ -133,12 +133,40 @@ export async function connectOwner() {
   await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: state.ownerChat, text: "✅ Connected. After every post to the channel you will get a link here to share it on X." }), signal: AbortSignal.timeout(10000) }).catch(() => {});
   return { ok: true, name: [msg.chat.first_name, msg.chat.last_name].filter(Boolean).join(" ") };
 }
-async function dmOwner(xLink, label = "Tap to post this on X") {
+// Share drafts: a card built in the admin but not posted yet gets a share id, so its X link and picture work too.
+const drafts = new Map();
+export function rememberDraft(draft) {
+  const id = `c${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+  drafts.set(id, { ...draft, id });
+  if (drafts.size > 30) drafts.delete(drafts.keys().next().value);
+  return id;
+}
+// A private message to the owner with a real "Share on X" button. A press opens X with the text filled in; the owner
+// attaches the card picture that comes with it. Failures are recorded so the admin page can show them.
+async function dmOwner(xLink, label = "🐦 Share on X", text = "") {
   const id = ownerChatId();
   if (!TOKEN || !id || !xLink) return;
   try {
-    await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: id, text: `📝 <a href="${esc(xLink)}">${esc(label)}</a>`, parse_mode: "HTML", disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) });
-  } catch { /* the channel post already went out; the private link is a bonus */ }
+    const body = { chat_id: id, text: text ? `📝 ${esc(text)}` : "📝 Share this on X", parse_mode: "HTML", disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: label, url: xLink }]] } };
+    const r = await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.description || `status ${r.status}`);
+  } catch (e) { tgStatus.lastError = `X share message not sent: ${e.message}`; }
+}
+// The same, with the card picture attached above the button.
+async function dmOwnerCard(png, { text, url, label = "🐦 Share on X" }) {
+  const id = ownerChatId();
+  if (!TOKEN || !id || !url) return;
+  try {
+    const fd = new FormData();
+    fd.append("chat_id", id); fd.append("parse_mode", "HTML");
+    fd.append("caption", `📝 <b>Post this on X</b>, then attach the picture above.\n${esc(text)}`.slice(0, 1000));
+    fd.append("reply_markup", JSON.stringify({ inline_keyboard: [[{ text: label, url: xIntent(text, url) }]] }));
+    fd.append("photo", new Blob([png], { type: "image/png" }), "goaldossier-card.png");
+    const r = await fetch(`${API}/bot${TOKEN}/sendPhoto`, { method: "POST", body: fd, signal: AbortSignal.timeout(20000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.description || `status ${r.status}`);
+  } catch (e) { tgStatus.lastError = `X share picture not sent: ${e.message}`; await dmOwner(xIntent(text, url), label, text); }
 }
 
 const FOOT = "18+ · Information only, not betting advice. Predictions are estimates, never guarantees. Bet only what you can afford to lose.";
@@ -188,8 +216,8 @@ const captionResults = (now = Date.now()) => `<b>🌙 GoalDossier results · ${e
 // ---------- AI cards: slips built in the admin and posted by hand ----------
 // A card = { id, no, day, target, risk, total, chance, legs:[{id,k,h,a,lg,t,pick,odd,pct}] }. It is remembered so the night
 // result can be posted on the same card, each game ticked or crossed, with a WON or LOST seal.
-// A game normally ends about 2 hours after kick-off. After 4 hours with no score we stop saying "waiting" and say the score was not found.
-const GRACE_MS = 4 * 3600e3;
+// A game normally ends about 2 hours after kick-off. After 6 hours with no score (the lookups run from 3 hours on) we stop saying "waiting" and say the score was not found.
+const GRACE_MS = 6 * 3600e3;
 // A leg keeps its kick-off as an ISO text (from the AI builder) or as a number (from the morning picks). Both must read as a time,
 // otherwise a game never looks "overdue" and the result card waits forever.
 const tsOf = (v) => { if (typeof v === "number") return v; const n = Date.parse(v); return Number.isFinite(n) ? n : 0; };
@@ -238,7 +266,7 @@ export async function postAiCard(card) {
   state.cardNo = no;
   state.cards = [...(state.cards || []), saved].filter((c) => c.day >= addDaysKey(todayKey(), -30)).slice(-200);
   await saveState();
-  await dmOwner(aiCardX(saved));
+  await dmOwnerCard(aiCardPng(saved), { text: xLine(saved), url: cardShareUrl(saved.id) });
   return saved;
 }
 const addDaysKey = (key, n) => new Date(Date.parse(`${key}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -258,7 +286,7 @@ export async function postCardResults(matches, { force = false, now = Date.now()
     await sendPhoto(png, aiCaption(c, "result", outcome), `${xLine(c, outcome ? ` · ${outcome}` : "")}\n${SITE}/track-record`);
     c.resultsPosted = true; n++;
     await saveState();
-    await dmOwner(aiCardX(c, outcome ? ` · ${outcome}` : "", true), "Tap to post the result on X");
+    await dmOwnerCard(png, { text: xLine(c, outcome ? ` · ${outcome}` : ""), url: cardShareUrl(c.id, true), label: "🐦 Share the result on X" });
   }
   return { posted: n };
 }
@@ -348,7 +376,7 @@ export async function postMorning(matches, upcoming, build, { force = false } = 
     else if (first) await sendText(txt);
     first = false;
   }
-  if (picks.banker.length) { state.potdHist[today] = { banker: picks.banker, bankerNo: state.bankerNo, final: null }; await dmOwner(xIntent(xMorningText(state), cardShareUrl(potdId(today)))); }
+  if (picks.banker.length) { state.potdHist[today] = { banker: picks.banker, bankerNo: state.bankerNo, final: null }; await dmOwner(xIntent(xMorningText(state), cardShareUrl(potdId(today))), "🐦 Share today's picks on X", xMorningText(state)); }
   await saveState();
   return { posted: true, banker: picks.banker.length, acca: !!picks.acca };
 }
@@ -367,7 +395,7 @@ export async function postResults(matches, { force = false } = {}) {
   state.resultsDay = state.morningDay;
   if (state.banker.length && state.potdHist && state.potdHist[state.morningDay]) { const v = marks(state.banker[0]); state.potdHist[state.morningDay].final = { state: v.state, score: v.score }; }
   await saveState();
-  await dmOwner(xIntent(xResultsText(state, matches), state.banker.length ? cardShareUrl(potdId(state.morningDay), true) : SITE + "/track-record"), "Tap to post the result on X");
+  await dmOwner(xIntent(xResultsText(state, matches), state.banker.length ? cardShareUrl(potdId(state.morningDay), true) : SITE + "/track-record"), "🐦 Share the results on X", xResultsText(state, matches));
   return { posted: true };
 }
 export async function sendTest() {
@@ -436,7 +464,7 @@ export async function publicCard(id, matches = []) {
   await loadState();
   const result = !!m[2];
   if (m[1][0] === "c") {
-    const c = (state.cards || []).find((x) => x.id === m[1]);
+    const c = (state.cards || []).find((x) => x.id === m[1]) || drafts.get(m[1]);
     if (!c) return null;
     const png = aiCardPng(c, { matches: result && !c.marks ? matches : null, result });
     const head = `${c.legs.length} game${c.legs.length === 1 ? "" : "s"} · ${Number(c.total).toFixed(2)} odds`;

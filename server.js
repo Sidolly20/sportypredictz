@@ -19,7 +19,7 @@ import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { publicCard } from "./telegram.js";
-import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchStubs } from "./telegram.js";
+import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchStubs, rememberDraft } from "./telegram.js";
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
@@ -139,16 +139,18 @@ function liveItems(matches, liveList) {
   return dedupeFixtures((liveList || []).map((l) => byId.get(l.id) || annotate([l], [l], [])[0]));
 }
 
-// Games that kicked off over 100 minutes ago but still have no final score in the live or results lists:
-// ask odds-api for that match directly (at most 8 a page, cached by the odds-api client).
+// Games that kicked off 3+ hours ago but still have no final score in the live or results lists:
+// ask odds-api for that match directly (hourly per game, at most 4 per check).
 const lookedUp = new Map(); // match id -> when we last asked odds-api for its final score
 async function finalScoresFor(matches, liveList, resultList) {
   const now = Date.now();
   if (upstreamBackoff()) return []; // odds-api is capped or failing: do not pile more calls on it
+  // Gentle on the API: a game is only asked about 3 hours after kick-off (about an hour after the final whistle), then at most
+  // once an hour, and at most 4 games per check. Results that already reached the list cost nothing extra.
   const stuck = annotate(matches, liveList, resultList)
-    .filter((m) => m.res.state === "wait" && m.ts && now - m.ts > 100 * 60e3 && now - m.ts < 72 * 3600e3 && now - (lookedUp.get(m.id) || 0) > 5 * 60e3)
+    .filter((m) => m.res.state === "wait" && m.ts && now - m.ts >= 3 * 3600e3 && now - m.ts < 72 * 3600e3 && now - (lookedUp.get(m.id) || 0) >= 60 * 60e3)
     .sort((a, b) => a.ts - b.ts)
-    .slice(0, 12);
+    .slice(0, 4);
   for (const m of stuck) lookedUp.set(m.id, now);
   if (!stuck.length) return [];
   const got = await Promise.all(stuck.map((m) => withTimeout(getMatch(m.id).catch(() => null), 3000, null)));
@@ -576,6 +578,7 @@ app.post("/admin/ai-card/build", adminForm, async (req, res) => {
     else {
       const t = totalsOf(out.legs);
       const draft = { target, risk, day, total: t.total, chance: t.chance, sub: `Target ${target} odds · ${riskName(risk)}`, legs: out.legs.map((l) => ({ id: l.id, k: l.k, h: l.match.h, a: l.match.a, lg: l.match.lg || l.lg || "", t: l.match.t, pick: l.pick, odd: l.odd, pct: l.pct })) };
+      draft.id = rememberDraft(draft);
       draft.x = aiCardX(draft);
       aiDraft = draft; aiVersion++;
     }
@@ -585,6 +588,11 @@ app.post("/admin/ai-card/build", adminForm, async (req, res) => {
 app.get("/admin/ai-card/preview.png", (req, res) => {
   if (!isAdmin(req) || !aiDraft) return res.status(404).end();
   try { res.set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }).type("png").send(aiCardPng({ ...aiDraft, no: 0, sub: aiDraft.sub })); } catch (e) { res.status(500).send("Card error"); }
+});
+// The card as a picture file, to save and attach to an X post by hand.
+app.get("/admin/ai-card/download.png", (req, res) => {
+  if (!isAdmin(req) || !aiDraft) return res.status(404).end();
+  try { res.set({ "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="goaldossier-slip-${aiDraft.id}.png"` }).type("png").send(aiCardPng({ ...aiDraft, no: 0 })); } catch (e) { res.status(500).send("Card error"); }
 });
 app.post("/admin/ai-card/post", adminForm, async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
