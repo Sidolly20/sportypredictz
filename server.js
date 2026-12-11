@@ -48,13 +48,19 @@ app.use(compression());
 // Security headers. The Content-Security-Policy only allows what this site actually loads:
 // its own scripts and styles, Google Fonts, and images from anywhere over https (team and league crests).
 // Set CSP_MODE=report in Render to test a change without blocking anything (violations are only logged by the browser).
+// Google AdSense (optional). Set ADSENSE_CLIENT in Render, e.g. ca-pub-1234567890123456. Off when empty, so nothing changes until you do.
+const ADSENSE = /^ca-pub-\d{10,20}$/.test(process.env.ADSENSE_CLIENT || "") ? process.env.ADSENSE_CLIENT : "";
+const AD_SCRIPT = ADSENSE ? " https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.adtrafficquality.google https://partner.googleadservices.com https://*.googleadservices.com" : "";
+const AD_FRAME = ADSENSE ? " https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google" : "";
+const AD_CONNECT = ADSENSE ? " https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.googleadservices.com https://*.g.doubleclick.net" : "";
 const CSP = [
   "default-src 'self'",
-  process.env.GOATCOUNTER_CODE ? "script-src 'self' https://gc.zgo.at" : "script-src 'self'",
+  (process.env.GOATCOUNTER_CODE ? "script-src 'self' https://gc.zgo.at" : "script-src 'self'") + AD_SCRIPT,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: https:",
-  process.env.GOATCOUNTER_CODE ? `connect-src 'self' https://${process.env.GOATCOUNTER_CODE}.goatcounter.com` : "connect-src 'self'",
+  (process.env.GOATCOUNTER_CODE ? `connect-src 'self' https://${process.env.GOATCOUNTER_CODE}.goatcounter.com` : "connect-src 'self'") + AD_CONNECT,
+  ADSENSE ? "frame-src 'self'" + AD_FRAME : "frame-src 'self'",
   "manifest-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
@@ -707,6 +713,12 @@ app.get("/robots.txt", (req, res) => {
   res.type("text/plain").send(DEMO
     ? "User-agent: *\nDisallow: /\n"
     : `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /odds-api/\nDisallow: /admin\nDisallow: /favourites\n\nSitemap: ${origin}/sitemap.xml\n`);
+});
+
+// ads.txt: tells ad buyers which publisher account may sell this site's ad space. Only served once ADSENSE_CLIENT is set.
+app.get("/ads.txt", (req, res) => {
+  if (!ADSENSE) return res.status(404).type("text/plain").send("Not found");
+  res.set("Cache-Control", "public, max-age=3600").type("text/plain").send(`google.com, ${ADSENSE.replace("ca-", "")}, DIRECT, f08c47fec0942fa0\n`);
 });
 
 app.get("/sitemap.xml", async (req, res) => {

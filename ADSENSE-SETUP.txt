@@ -1,0 +1,18 @@
+GoalDossier AdSense update - 3 files changed: server.js, views.js, content.js
+Upload them to the repo root (replace the old ones), commit, let Render redeploy.
+
+WHAT CHANGED
+- content.js : Privacy page rewritten (advertising, cookies, opt-out links, EEA/UK consent, children). "We do not show advertising" removed.
+- server.js  : new /ads.txt route, and the security policy (CSP) now allows Google ad domains. Both only switch on when ADSENSE_CLIENT is set.
+- views.js   : adds the AdSense script to every page <head> when ADSENSE_CLIENT is set (this is also what Google uses to verify your site).
+
+STEPS
+1. Deploy these files.
+2. In AdSense: Sites > Add site > goaldossier.com. It shows your publisher ID (ca-pub-XXXXXXXXXXXXXXXX).
+3. Render > Environment: add ADSENSE_CLIENT = ca-pub-XXXXXXXXXXXXXXXX  and save (redeploys).
+4. Check https://goaldossier.com/ads.txt shows one line, and View Source on the home page shows the adsbygoogle.js line.
+5. In AdSense click "Verify", then request review.
+6. In AdSense: Privacy & messaging > create the EEA/UK/Switzerland consent message and publish it (free, Google-certified, loads through the same script). A homemade banner would NOT count as a certified CMP.
+7. Until approved, keep betting affiliate/sponsor links off the site (sponsors.js stays empty).
+
+If a browser console shows blocked Google resources after ads start, set CSP_MODE=report in Render, tell me what it logs, and switch it back.

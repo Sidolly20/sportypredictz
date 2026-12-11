@@ -755,7 +755,7 @@ export const PAGES = {
   },
   privacy: {
     title: "Privacy Policy | GoalDossier",
-    desc: "What GoalDossier stores on your device and what it does not collect.",
+    desc: "What GoalDossier stores on your device, how advertising and cookies work, and the choices you have.",
     h1: "Privacy policy",
     body: [
       "<p>GoalDossier does not ask you to create an account and does not ask for your name, email or phone number.</p>",
@@ -765,8 +765,17 @@ export const PAGES = {
       "<p>Like any website, our hosting provider may keep basic technical logs such as IP address, browser type and the pages requested, for security and to keep the site running.</p>",
       "<h2>Fonts</h2>",
       "<p>The site loads fonts from Google Fonts, which may receive your IP address when it serves them.</p>",
+      "<h2>Analytics</h2>",
+      "<p>We may use GoatCounter to count page visits. It does not use cookies or build personal profiles, and it only runs when the site owner has turned it on.</p>",
+      "<h2>Advertising and cookies</h2>",
+      "<p>We use, or may start using, Google AdSense to show adverts on this site. Google and its advertising partners are third-party vendors. They use cookies and similar technologies, and may use your IP address and device information, to show ads based on your visits to this and other websites and to measure how ads perform.</p>",
+      "<p>Google's use of advertising cookies lets it and its partners serve ads to you based on your visit to GoalDossier and other sites on the internet. You can opt out of personalised advertising at <a href=\"https://adssettings.google.com\" rel=\"noopener nofollow\" target=\"_blank\">Google Ads Settings</a> or at <a href=\"https://www.aboutads.info\" rel=\"noopener nofollow\" target=\"_blank\">aboutads.info</a>. You can read how Google uses data from sites that use its services at <a href=\"https://policies.google.com/technologies/partner-sites\" rel=\"noopener nofollow\" target=\"_blank\">policies.google.com/technologies/partner-sites</a>.</p>",
+      "<p>If you are in the European Economic Area, the United Kingdom or Switzerland, we ask for your consent through a consent message before personalised ads are used, and you can change your choice at any time. You can also block or delete cookies in your browser settings; the site will still work, but ads may be less relevant.</p>",
+      "<p>Some ads may be for gambling or betting services, shown only where they are legal. GoalDossier is for adults aged 18 and over. Adverts are clearly separate from our predictions, and advertisers never change a pick.</p>",
+      "<h2>Children</h2>",
+      "<p>GoalDossier is not directed at anyone under 18 and we do not knowingly collect information from children.</p>",
       "<h2>Changes</h2>",
-      "<p>We may use GoatCounter to count page visits. It does not use cookies or build personal profiles, and it only runs when the site owner has turned it on. We do not show advertising.</p>"
+      "<p>We may update this policy as the site changes. The latest version is always on this page. Questions can be sent through our <a href=\"/contact\">contact page</a>.</p>"
     ].join("")
   }
 };
