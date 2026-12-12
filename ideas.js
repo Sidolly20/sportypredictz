@@ -57,7 +57,7 @@ export function buildIdeas({ upcoming = [], record = null, feedItems = [], guide
         why: `${rows.length} of our tracked picks finished in the last 3 days. Owning the misses is what makes readers trust the wins.`,
         evidence: [{ h: "Scorecard from your own tracked picks", lines: lines.map((t) => ({ t })) }, ...(lost.length ? [{ h: "Questions about the misses", lines: lost.slice(0, 5).map((x) => ({ t: `${x.m.home.name} vs ${x.m.away.name}: what did the numbers miss? (injury, red card, tactics, luck)` })) }] : [])],
         sources: "", matchPath: "", matchLabel: "",
-        outline: ["## The scorecard", `- ${won} of ${rows.length} picks landed over the last three days.`, ...lines.map((l) => `- ${l}`), "", "## What went right", "TODO: pick the best call and explain, in your own words, why the numbers saw it.", "", "## What went wrong", "TODO: take the clearest miss and say honestly what happened and what we missed.", "", "## What we are watching next", "TODO: one or two matches or trends to follow over the next few days."].join("\n")
+        outline: []
       });
     }
   } catch { /* no record yet */ }
@@ -81,7 +81,7 @@ export function buildIdeas({ upcoming = [], record = null, feedItems = [], guide
         ...(rel.length ? [{ h: "In the news (read, close, then write in your own words)", lines: rel.map((i) => ({ t: `${i.source}: ${i.title}`, url: i.link })) }] : [])
       ],
       sources: rel.map((i) => `${i.source}: ${i.title} - ${i.link}`).join("\n"), matchPath: mp, matchLabel: `${m.home.name} vs ${m.away.name} prediction`,
-      outline: ["## Introduction", "TODO (about 60 words): open with both teams, the competition and the kickoff, then your view in one or two sentences.", "", "## Where things stand", "TODO (about 60 words): what the bookmaker prices and our model say, and what the price means once the margin is taken out. Link [value betting in football](/the-know-how/value-betting-in-football) here.", "", "## Your call on the favourite", "TODO (about 100 words): your answer to the title's question, and what would make your answer wrong.", "", "## What to watch", "TODO (about 120 words): team news you found, named players, dates, and why they matter for this match.", "", "## How the numbers see it", "TODO (about 100 words): our model against the price, and the goals markets if they help your view.", "", "## Our read", "TODO (about 60 words): your conclusion, how confident you are, and the risk you accept. Predictions are estimates, not promises."].join("\n")
+      outline: []
     });
   }
 
@@ -103,7 +103,7 @@ export function buildIdeas({ upcoming = [], record = null, feedItems = [], guide
       why: `A story about ${team}, who play ${kickLabel(m.ts)} in ${m.league.name}.`,
       evidence: [{ h: "The story (read it, close it, write your own take)", lines: [{ t: `${i.source}: ${i.title}`, url: i.link }, ...(i.snippet ? [{ t: i.snippet }] : [])] }, { h: "Facts from your site for the next game", lines: factSheet(m).map((t) => ({ t })) }],
       sources: `${i.source}: ${i.title} - ${i.link}`, matchPath: matchPath(m), matchLabel: `${m.home.name} vs ${m.away.name} prediction`,
-      outline: ["## What has happened", "TODO: say in one or two sentences, in your own words, what the story is.", "", "## Why it matters for the next game", "TODO: explain what this changes for the match, using the numbers above.", "", "## Our read", "TODO: your own conclusion. Predictions are estimates, not promises."].join("\n")
+      outline: []
     });
   }
 

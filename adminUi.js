@@ -316,7 +316,7 @@ export function blogIdeasPage({ ideas, flash, warn, feedErrors = [], tg }) {
     group("news", "News to react to", "Stories about teams playing soon. Read, close, and write your own take."),
     group("improve", "Improve what you have", "Small fixes that make existing articles stronger.")
   ].join("");
-  return { title: "Today's ideas", active: "blogi", flash, body: `<div class="top"><div><h1>Today's ideas</h1><p class="sub">What is worth writing about now, with the evidence gathered. Press <b>Start this article</b> and the editor opens with an outline, your site's facts, the sources and private research notes.</p></div>
+  return { title: "Today's ideas", active: "blogi", flash, body: `<div class="top"><div><h1>Today's ideas</h1><p class="sub">What is worth writing about now, with the evidence gathered. Press <b>Start this article</b> and the editor opens empty, with your site's facts in the private research notes.</p></div>
       <div class="row"><a class="btn" href="/admin/blog/ideas?refresh=1">Refresh news</a><form class="inl" method="post" action="/admin/blog/ideas/telegram"><button class="btn" type="submit" ${tg && tg.ready ? "" : "disabled"}>Send to my Telegram</button></form></div></div>
     ${warn ? `<div class="note"><b>Check this:</b> ${esc(warn)}</div>` : ""}
     ${feedErrors.length ? `<div class="note">Some news feeds did not answer: ${feedErrors.map((e) => esc(e.source)).join(", ")}. Match ideas still work from your own data.</div>` : ""}

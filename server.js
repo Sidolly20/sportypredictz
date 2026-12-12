@@ -788,7 +788,7 @@ app.get("/admin/blog/edit", async (req, res) => {
     const m = mid ? d.board.matches.find((x) => String(x.id) === mid) : null;
     if (m) {
       post.title = `${m.home.name} vs ${m.away.name}: match preview`;
-      post.body = matchOutline(m);
+      post.body = "";
       post.matchPath = matchPath(m);
       post.matchLabel = `${m.home.name} vs ${m.away.name}`;
     } else if (/^https:\/\//.test(String(req.query.src || ""))) {
