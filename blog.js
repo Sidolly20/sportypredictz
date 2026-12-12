@@ -274,13 +274,15 @@ export function bigMatches(upcoming, limit = 14) {
 
 // A starting outline for a match article. The TODO lines stop Publish until you have written them yourself.
 export function matchOutline(m) {
-  const sheet = factSheet(m).slice(2);
   return [
     "## Where things stand",
-    ...sheet.map((l) => `- ${l}`),
+    "TODO: say in your own words what the bookmakers and our model make of this match.",
+    "",
+    "## Your call on the favourite",
+    "TODO: say who you think wins and why, in your own words.",
     "",
     "## What to watch",
-    "TODO: write your own view. Key players, tactics, injuries or suspensions you have read about, and why they matter here.",
+    "TODO: key players, tactics, injuries or suspensions you have read about, and why they matter here.",
     "",
     "## How the numbers see it",
     "TODO: explain in your own words what our model and the prices say, and where you agree or disagree.",

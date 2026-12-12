@@ -81,7 +81,7 @@ export function buildIdeas({ upcoming = [], record = null, feedItems = [], guide
         ...(rel.length ? [{ h: "In the news (read, close, then write in your own words)", lines: rel.map((i) => ({ t: `${i.source}: ${i.title}`, url: i.link })) }] : [])
       ],
       sources: rel.map((i) => `${i.source}: ${i.title} - ${i.link}`).join("\n"), matchPath: mp, matchLabel: `${m.home.name} vs ${m.away.name} prediction`,
-      outline: ["## Where things stand", ...lines.slice(2).map((l) => `- ${l}`), "", `## ${ang[0].q.split(/[.?]/)[0]}?`, "TODO: answer this in your own words, with reasons.", "", "## What to watch", "TODO: key players, tactics, injuries or suspensions you have read about, and why they matter here.", "", "## How the numbers see it", "TODO: explain what our model and the prices say, and where you agree or disagree.", "", "## Our read", "TODO: finish with your own conclusion. Predictions are estimates, not promises."].join("\n")
+      outline: ["## Where things stand", "TODO: say in your own words what the bookmakers and our model make of this match.", "", "## Your call on the favourite", "TODO: say who you think wins and why, in your own words.", "", "## What to watch", "TODO: key players, tactics, injuries or suspensions you have read about, and why they matter here.", "", "## How the numbers see it", "TODO: explain in your own words what our model and the prices say, and where you agree or disagree.", "", "## Our read", "TODO: finish with your own conclusion. Predictions are estimates, not promises."].join("\n")
     });
   }
 
