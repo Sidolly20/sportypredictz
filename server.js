@@ -368,15 +368,15 @@ for (const slug of Object.keys(PAGES)) app.get(`/${slug}`, route(({ ctx }) => V.
 app.get("/the-know-how", route(({ ctx }) => knowHowIndexPage(ctx), { maxAge: 3600 }));
 app.get("/the-know-how/:slug", route(({ req, ctx }) => knowHowGuidePage(ctx, req.params.slug) || null, { maxAge: 3600 }));
 // GoalDossier News: articles written and published from /admin/blog.
-app.get("/news", route(({ req, ctx }) => newsIndexPage(ctx, req.query.page), { maxAge: 300 }));
+app.get("/disabled-news", route(({ req, ctx }) => newsIndexPage(ctx, req.query.page), { maxAge: 300 }));
 // The branded banner picture of each published article (also its share picture on social sites).
-app.get("/news/:slug/banner.png", (req, res) => {
+app.get("/disabled-news/:slug/banner.png", (req, res) => {
   const p = getPost(req.params.slug);
   if (!p || p.status !== "published") return res.status(404).send("Not found");
   try { res.set("Cache-Control", "public, max-age=86400").type("png").send(bannerPng(p, req.query.w)); }
   catch (e) { console.error("Banner:", e.message); res.status(500).send("Banner error"); }
 });
-app.get("/news/:slug", route(({ req, ctx }) => newsPostPage(ctx, req.params.slug) || null, { maxAge: 300 }));
+app.get("/disabled-news/:slug", route(({ req, ctx }) => newsPostPage(ctx, req.params.slug) || null, { maxAge: 300 }));
 
 // ---------- small JSON endpoints for the browser ----------
 app.get("/api/live", async (req, res) => {
@@ -716,7 +716,7 @@ async function gatherIdeas(upcoming, { refresh = false } = {}) {
   const [feeds, record] = await Promise.all([getFeeds(refresh).catch(() => ({ items: [], errors: [] })), withTimeout(getRecord(), 5000, null).catch(() => null)]);
   return { ideas: buildIdeas({ upcoming, record, feedItems: feeds.items, guides: loadGuides() }), errors: feeds.errors || [] };
 }
-app.get("/admin/blog/ideas", async (req, res) => {
+app.get("/disabled-admin/blog/ideas", async (req, res) => {
   try {
     const d = await adminGate(req, res); if (!d) return;
     if (!blogStatus.loaded) await loadPosts();
@@ -724,7 +724,7 @@ app.get("/admin/blog/ideas", async (req, res) => {
     adminPage(res, blogIdeasPage({ ideas: g.ideas, feedErrors: g.errors, flash: flashOf(req), warn: blogWarn(), tg: { ready: tgEnabled && !!ownerChatId() } }), slipSummaries(d.upcoming));
   } catch (e) { console.error("Admin blog ideas:", e.message); res.status(500).send("Admin page error"); }
 });
-app.post("/admin/blog/ideas/telegram", blogForm, async (req, res) => {
+app.post("/disabled-admin/blog/ideas/telegram", blogForm, async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   let r;
   try {
@@ -735,7 +735,7 @@ app.post("/admin/blog/ideas/telegram", blogForm, async (req, res) => {
   res.redirect(303, `/admin/blog/ideas?r=${encodeURIComponent(r)}`);
 });
 
-app.get("/admin/blog", async (req, res) => {
+app.get("/disabled-admin/blog", async (req, res) => {
   try {
     const d = await adminGate(req, res); if (!d) return;
     if (!blogStatus.loaded) await loadPosts();
@@ -747,14 +747,14 @@ app.get("/admin/blog", async (req, res) => {
   } catch (e) { console.error("Admin blog:", e.message); res.status(500).send("Admin page error"); }
 });
 
-app.get("/admin/blog/banner.png", (req, res) => {
+app.get("/disabled-admin/blog/banner.png", (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   try {
     const title = String(req.query.title || "Your article title").slice(0, 120), post = { slug: String(req.query.slug || "preview"), title, matchPath: req.query.tag === "MATCH PREVIEW" ? "/match/0/x" : "" };
     res.set("Cache-Control", "no-store").type("png").send(renderBanner({ title, tag: String(req.query.tag || bannerTag(post)), slug: post.slug, width: 600 }));
   } catch (e) { res.status(500).send("Banner error"); }
 });
-app.get("/admin/blog/feeds", async (req, res) => {
+app.get("/disabled-admin/blog/feeds", async (req, res) => {
   try {
     const d = await adminGate(req, res); if (!d) return;
     const feeds = await getFeeds(req.query.refresh === "1");
@@ -766,7 +766,7 @@ app.get("/admin/blog/feeds", async (req, res) => {
   } catch (e) { console.error("Admin blog feeds:", e.message); res.status(500).send("Admin page error"); }
 });
 
-app.get("/admin/blog/edit", async (req, res) => {
+app.get("/disabled-admin/blog/edit", async (req, res) => {
   try {
     const d = await adminGate(req, res); if (!d) return;
     if (!blogStatus.loaded) await loadPosts();
@@ -800,7 +800,7 @@ app.get("/admin/blog/edit", async (req, res) => {
   } catch (e) { console.error("Admin blog edit:", e.message); res.status(500).send("Admin page error"); }
 });
 
-app.post("/admin/blog/save", blogForm, async (req, res) => {
+app.post("/disabled-admin/blog/save", blogForm, async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   try {
     const d = await adminData();
@@ -818,12 +818,12 @@ app.post("/admin/blog/save", blogForm, async (req, res) => {
   } catch (e) { res.redirect(303, "/admin/blog?r=" + encodeURIComponent(`Not saved: ${e.message}`)); }
 });
 
-app.post("/admin/blog/unpublish", blogForm, async (req, res) => {
+app.post("/disabled-admin/blog/unpublish", blogForm, async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   const ok = await unpublishPost(String(req.body.slug || ""));
   res.redirect(303, `/admin/blog?r=${encodeURIComponent(ok ? "Taken offline. It is a draft again." : "Article not found.")}`);
 });
-app.post("/admin/blog/delete", blogForm, async (req, res) => {
+app.post("/disabled-admin/blog/delete", blogForm, async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   if (req.body.sure !== "1") return res.redirect(303, `/admin/blog/edit?slug=${encodeURIComponent(String(req.body.slug || ""))}&r=${encodeURIComponent("Tick the box first if you really want to delete it.")}`);
   const ok = await deletePost(String(req.body.slug || ""));
@@ -880,7 +880,6 @@ app.get("/sitemap.xml", async (req, res) => {
     ["/teams", 0.6], ["/african-football-predictions", 0.7],
     ...TEAMS.filter((t) => V.teamMatches(board.matches, t).length >= 2 || hasTeamInfo(getTeamInfo(t.slug))).map((t) => [`/team/${t.slug}`, 0.6]),
       ["/the-know-how", 0.8], ...loadGuides().map((g) => [`/the-know-how/${g.slug}`, 0.7]),
-      ...(publishedPosts().length ? [["/news", 0.8, String(publishedPosts()[0].updatedAt).slice(0, 10)], ...publishedPosts().map((x) => [`/news/${x.slug}`, 0.7, String(x.updatedAt).slice(0, 10)])] : []),
     ...board.matches.filter((m) => m.prediction && m.odds?.home_win && m.res?.state !== "live").slice(0, 400).map((m) => [matchPath(m), 0.5, dayKey(m.ts)])
   ];
   const day = today;

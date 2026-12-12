@@ -182,10 +182,9 @@ export function shell({ title, active, body, flash, slips = [] }) {
   const link = (href, label, key, extra = "") => `<a href="${href}" class="${active === key ? "on" : ""}">${label}${extra}</a>`;
   const nav = `<div class="nav-h">Overview</div>${link("/admin", "Dashboard", "dash")}
     <div class="nav-h">Accumulators</div>${slips.map((s) => link(`/admin/slips/${esc(s.slug)}`, esc(s.name), s.slug, s.manual ? "<em>manual</em>" : "<em>auto</em>")).join("")}
-    <div class="nav-h">Blog</div>${link("/admin/blog/ideas", "Today's ideas", "blogi")}${link("/admin/blog", "Posts", "blog")}${link("/admin/blog/edit", "Write new article", "blogw")}${link("/admin/blog/feeds", "Raw news feeds", "blogf")}
     <div class="nav-h">Site content</div>${link("/admin/potd", "Pick of the day", "potd")}${link("/admin/notice", "Notice bar", "notice")}
     <div class="nav-h">Channels</div>${link("/admin/ai-card", "AI card", "aic")}${link("/admin/telegram", "Telegram and X", "tg")}
-    <div class="nav-h">Site</div><a href="/" target="_blank" rel="noopener">View website ↗</a><a href="/track-record" target="_blank" rel="noopener">Track record ↗</a><a href="/news" target="_blank" rel="noopener">News ↗</a>
+    <div class="nav-h">Site</div><a href="/" target="_blank" rel="noopener">View website ↗</a><a href="/track-record" target="_blank" rel="noopener">Track record ↗</a>
     <form method="post" action="/admin/logout" style="margin-top:14px"><button type="submit">Log out</button></form>`;
   return doc(title, `<div class="app"><aside class="side"><div class="brand"><i></i><div><b>GoalDossier</b><small>Admin</small></div></div><nav class="nav">${nav}</nav></aside>
     <main class="main">${flash ? `<div class="flash">${esc(flash)}</div>` : ""}${body}</main></div>`);
