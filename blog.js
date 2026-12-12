@@ -275,20 +275,23 @@ export function bigMatches(upcoming, limit = 14) {
 // A starting outline for a match article. The TODO lines stop Publish until you have written them yourself.
 export function matchOutline(m) {
   return [
+    "## Introduction",
+    "TODO (about 60 words): open with both teams, the competition and the kickoff, then your view in one or two sentences.",
+    "",
     "## Where things stand",
-    "TODO: say in your own words what the bookmakers and our model make of this match.",
+    "TODO (about 60 words): what the bookmaker prices and our model say, and what the price means once the margin is taken out. Link [value betting in football](/the-know-how/value-betting-in-football) here.",
     "",
     "## Your call on the favourite",
-    "TODO: say who you think wins and why, in your own words.",
+    "TODO (about 100 words): your answer to the title's question, and what would make your answer wrong.",
     "",
     "## What to watch",
-    "TODO: key players, tactics, injuries or suspensions you have read about, and why they matter here.",
+    "TODO (about 120 words): team news you found, named players, dates, and why they matter for this match.",
     "",
     "## How the numbers see it",
-    "TODO: explain in your own words what our model and the prices say, and where you agree or disagree.",
+    "TODO (about 100 words): our model against the price, and the goals markets if they help your view.",
     "",
     "## Our read",
-    "TODO: finish with your own conclusion in a few sentences. Predictions are estimates, not promises."
+    "TODO (about 60 words): your conclusion, how confident you are, and the risk you accept. Predictions are estimates, not promises."
   ].join("\n");
 }
 
