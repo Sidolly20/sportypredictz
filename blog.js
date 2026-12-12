@@ -1,0 +1,332 @@
+// blog.js - GoalDossier News: articles you write yourself in /admin and publish at /news.
+// Three jobs live here:
+//   1. Storage of posts (Supabase table blog_posts, see supabase-setup.sql; a temporary file if Supabase is not set up).
+//   2. The raw news screen: headlines and links from free RSS feeds. Only the headline, a short snippet and the link are kept,
+//      never the full article, so what you publish is always your own writing.
+//   3. The public pages /news and /news/<slug>.
+// Nothing is published unless you press Publish, and Publish refuses thin or unfinished articles.
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { esc, slugify, num, fmtOdd, leagueRank, matchPath, kickLabel, marketsOf, topPick } from "./logic.js";
+
+const SB = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const SB_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
+const FILE = process.env.BLOG_FILE || path.join(os.tmpdir(), "goaldossier-blog.json");
+const TABLE = `${SB}/rest/v1/blog_posts`;
+export const AUTHOR = process.env.BLOG_AUTHOR || "A. S. Jaye";
+export const AUTHOR_ROLE = process.env.BLOG_AUTHOR_ROLE || "Founder and editor";
+export const MIN_WORDS = 250;
+export const blogStatus = { storage: SB && SB_KEY ? "supabase" : "file", loaded: false, lastError: null };
+
+// ---------- storage ----------
+let posts = new Map(); // slug -> post
+const now = () => new Date().toISOString();
+
+async function sb(url, opt = {}) {
+  const r = await fetch(url, {
+    ...opt,
+    headers: { apikey: SB_KEY, ...(SB_KEY.startsWith("sb_") ? {} : { authorization: `Bearer ${SB_KEY}` }), "content-type": "application/json", ...(opt.headers || {}) },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!r.ok) throw new Error(`supabase answered ${r.status}`);
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+
+const fromRow = (r) => ({
+  slug: r.slug, title: r.title || "", summary: r.summary || "", body: r.body || "", sources: r.sources || "", notes: r.notes || "",
+  status: r.status === "published" ? "published" : "draft", author: r.author || AUTHOR,
+  matchPath: r.match_path || "", matchLabel: r.match_label || "",
+  createdAt: r.created_at || now(), updatedAt: r.updated_at || now(), publishedAt: r.published_at || null
+});
+const toRow = (p) => ({
+  slug: p.slug, title: p.title, summary: p.summary, body: p.body, sources: p.sources, notes: p.notes || "", status: p.status, author: p.author,
+  match_path: p.matchPath || null, match_label: p.matchLabel || null,
+  created_at: p.createdAt, updated_at: p.updatedAt, published_at: p.publishedAt || null
+});
+
+function writeFile() {
+  try { fs.writeFileSync(FILE, JSON.stringify([...posts.values()])); } catch (e) { blogStatus.lastError = `file: ${e.message}`; }
+}
+function readFile() {
+  try { if (fs.existsSync(FILE)) for (const p of JSON.parse(fs.readFileSync(FILE, "utf8"))) posts.set(p.slug, p); } catch { /* start fresh */ }
+}
+
+export async function loadPosts() {
+  if (SB && SB_KEY) {
+    try {
+      const rows = await sb(`${TABLE}?select=*&order=created_at.desc&limit=2000`);
+      posts = new Map((rows || []).map((r) => [r.slug, fromRow(r)]));
+      blogStatus.loaded = true; blogStatus.lastError = null;
+      return;
+    } catch (e) {
+      blogStatus.lastError = `Could not read the blog_posts table (${e.message}). Run supabase-setup.sql in Supabase once.`;
+      readFile(); blogStatus.loaded = true;
+      return;
+    }
+  }
+  readFile(); blogStatus.loaded = true;
+}
+
+async function persist(p) {
+  if (SB && SB_KEY) {
+    try {
+      await sb(`${TABLE}?on_conflict=slug`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify([toRow(p)]) });
+      blogStatus.lastError = null; return;
+    } catch (e) { blogStatus.lastError = `The last save to Supabase failed (${e.message}). The post is kept on this server for now.`; }
+  }
+  writeFile();
+}
+async function unpersist(slug) {
+  if (SB && SB_KEY) {
+    try { await sb(`${TABLE}?slug=eq.${encodeURIComponent(slug)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }); blogStatus.lastError = null; return; }
+    catch (e) { blogStatus.lastError = `The last delete in Supabase failed (${e.message}).`; }
+  }
+  writeFile();
+}
+
+export const allPosts = () => [...posts.values()].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+export const publishedPosts = () => [...posts.values()].filter((p) => p.status === "published").sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
+export const getPost = (slug) => posts.get(slug) || null;
+
+export const wordCount = (md) => String(md || "").replace(/[#*>\[\]()_`|-]/g, " ").split(/\s+/).filter(Boolean).length;
+const clean = (s, n) => String(s ?? "").replace(/\r/g, "").trim().slice(0, n);
+
+function firstParagraph(md) {
+  for (const raw of String(md || "").split(/\n\s*\n/)) {
+    const t = raw.trim();
+    if (t && !/^(#|-|\d+\.|>|\|)/.test(t)) return t.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").replace(/\s+/g, " ");
+  }
+  return "";
+}
+const cut = (s, n) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…");
+
+// Problems that stop an article being published. Empty list = fine to publish.
+export function publishProblems(p) {
+  const out = [];
+  if (p.title.length < 12) out.push("The title is too short. Make it say what the article is about (at least 12 characters).");
+  const w = wordCount(p.body);
+  if (w < MIN_WORDS) out.push(`The article has ${w} words. Publish needs at least ${MIN_WORDS}. Thin articles are the main reason AdSense says no.`);
+  if (/\bTODO:/i.test(p.body)) out.push("The article still has a line starting with TODO:. Write that part in your own words, or delete the line.");
+  if (/bet now|sign up bonus|claim (your )?bonus|promo code/i.test(p.body)) out.push("The article has betting-promotion wording (bet now, bonus, promo code). Remove it while AdSense is reviewing the site.");
+  return out;
+}
+
+// Creates or updates a post. act: "draft" or "publish". Returns { post, problems }.
+export async function savePost(f, act) {
+  const existing = f.slug ? posts.get(String(f.slug)) : null;
+  const title = clean(f.title, 120).replace(/\s+/g, " ");
+  if (!title) throw new Error("Write a title first.");
+  const body = clean(f.body, 60000);
+  const sources = clean(f.sources, 1500);
+  const notes = f.notes === undefined ? (existing ? existing.notes || "" : "") : clean(f.notes, 12000);
+  let summary = clean(f.summary, 200).replace(/\s+/g, " ");
+  if (!summary) summary = cut(firstParagraph(body), 155);
+  let slug = existing ? existing.slug : slugify(title).slice(0, 70);
+  if (!existing) { let n = 2; const base = slug; while (posts.has(slug)) slug = `${base.slice(0, 66)}-${n++}`; }
+  const post = {
+    slug, title, summary, body, sources, notes, author: existing ? existing.author : AUTHOR,
+    matchPath: existing ? existing.matchPath : "", matchLabel: existing ? existing.matchLabel : "",
+    status: existing ? existing.status : "draft", createdAt: existing ? existing.createdAt : now(), updatedAt: now(), publishedAt: existing ? existing.publishedAt : null
+  };
+  if (f.matchPath && /^\/match\/\d+\//.test(f.matchPath)) { post.matchPath = f.matchPath.slice(0, 200); post.matchLabel = clean(f.matchLabel, 120); }
+  if (f.matchPath === "") { post.matchPath = ""; post.matchLabel = ""; }
+  let problems = [];
+  if (act === "publish") {
+    problems = publishProblems(post);
+    if (!problems.length) { post.status = "published"; if (!post.publishedAt) post.publishedAt = now(); }
+  }
+  posts.set(slug, post);
+  await persist(post);
+  return { post, problems };
+}
+
+export async function unpublishPost(slug) {
+  const p = posts.get(slug); if (!p) return false;
+  p.status = "draft"; p.updatedAt = now(); await persist(p); return true;
+}
+export async function deletePost(slug) {
+  if (!posts.has(slug)) return false;
+  posts.delete(slug); await unpersist(slug); return true;
+}
+
+// ---------- Markdown (your own writing: headings, paragraphs, lists, quotes, links) ----------
+function inline(text) {
+  let s = esc(text);
+  s = s.replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, (_, t, href) => `<a href="${href}">${t}</a>`);
+  s = s.replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (_, t, href) => `<a href="${href}" rel="nofollow noopener noreferrer" target="_blank">${t}</a>`);
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  return s;
+}
+export function renderMarkdown(md) {
+  const out = []; let para = [], list = null;
+  const flushPara = () => { if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; } };
+  const flushList = () => { if (list) { out.push(`<${list.t}>${list.items.map((li) => `<li>${inline(li)}</li>`).join("")}</${list.t}>`); list = null; } };
+  for (const raw of String(md || "").replace(/\r/g, "").split("\n")) {
+    const line = raw.trim();
+    if (!line) { flushPara(); flushList(); continue; }
+    let m;
+    if (line.startsWith("### ")) { flushPara(); flushList(); out.push(`<h3>${inline(line.slice(4))}</h3>`); continue; }
+    if (line.startsWith("## ")) { flushPara(); flushList(); out.push(`<h2>${inline(line.slice(3))}</h2>`); continue; }
+    if (line.startsWith("# ")) { flushPara(); flushList(); out.push(`<h2>${inline(line.slice(2))}</h2>`); continue; }
+    if (line.startsWith("> ")) { flushPara(); flushList(); out.push(`<blockquote><p>${inline(line.slice(2))}</p></blockquote>`); continue; }
+    if ((m = /^[-*] (.*)$/.exec(line))) { flushPara(); if (!list || list.t !== "ul") { flushList(); list = { t: "ul", items: [] }; } list.items.push(m[1]); continue; }
+    if ((m = /^\d+[.)] (.*)$/.exec(line))) { flushPara(); if (!list || list.t !== "ol") { flushList(); list = { t: "ol", items: [] }; } list.items.push(m[1]); continue; }
+    flushList(); para.push(line);
+  }
+  flushPara(); flushList();
+  return out.join("\n");
+}
+
+// "Name - https://link" lines, one per line.
+export function parseSources(text) {
+  return String(text || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const m = /^(.*?)[\s:–-]*\s(https:\/\/\S+)$/.exec(l) || /^()(https:\/\/\S+)$/.exec(l);
+    return m ? { name: (m[1] || "").trim() || new URL(m[2]).hostname.replace(/^www\./, ""), url: m[2] } : { name: l, url: "" };
+  });
+}
+
+// ---------- raw news feeds (free RSS; headline + short snippet + link only) ----------
+const DEFAULT_FEEDS = [
+  ["BBC Sport", "https://feeds.bbci.co.uk/sport/football/rss.xml"],
+  ["ESPN FC", "https://www.espn.com/espn/rss/soccer/news"],
+  ["Sky Sports", "https://www.skysports.com/rss/12040"],
+  ["The Guardian", "https://www.theguardian.com/football/rss"]
+];
+// Add or replace feeds with NEWS_FEEDS on your host, written as Name|https://address;Name|https://address
+export const feedList = () => {
+  const env = String(process.env.NEWS_FEEDS || "").split(";").map((x) => x.trim()).filter(Boolean)
+    .map((x) => { const i = x.indexOf("|"); return i > 0 ? [x.slice(0, i).trim(), x.slice(i + 1).trim()] : null; })
+    .filter((x) => x && /^https:\/\//.test(x[1]));
+  return env.length ? env : DEFAULT_FEEDS;
+};
+
+const decode = (s) => String(s || "")
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+const tagText = (xml, tag) => { const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i").exec(xml); return m ? decode(m[1]).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : ""; };
+
+export function parseFeed(xml, source) {
+  const items = [];
+  const blocks = String(xml || "").match(/<(item|entry)[\s>][\s\S]*?<\/\1>/gi) || [];
+  for (const b of blocks.slice(0, 30)) {
+    const title = tagText(b, "title");
+    let link = tagText(b, "link");
+    if (!link) { const m = /<link[^>]*href=["']([^"']+)["']/i.exec(b); link = m ? decode(m[1]) : ""; }
+    if (!title || !/^https:\/\//.test(link)) continue;
+    const snippet = cut(tagText(b, "description") || tagText(b, "summary") || "", 220);
+    const when = Date.parse(tagText(b, "pubDate") || tagText(b, "published") || tagText(b, "updated") || "");
+    items.push({ source, title: cut(title, 200), link, snippet, ts: Number.isFinite(when) ? when : 0 });
+  }
+  return items;
+}
+
+let feedCache = { at: 0, items: [], errors: [] };
+export async function getFeeds(force = false) {
+  if (!force && Date.now() - feedCache.at < 15 * 60 * 1000 && feedCache.items.length) return feedCache;
+  const errors = [];
+  const results = await Promise.all(feedList().map(async ([name, url]) => {
+    try {
+      const r = await fetch(url, { headers: { "user-agent": "GoalDossierNewsReader/1.0", accept: "application/rss+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(`answered ${r.status}`);
+      const xml = (await r.text()).slice(0, 1500000);
+      const got = parseFeed(xml, name);
+      if (!got.length) throw new Error("no headlines found");
+      return got;
+    } catch (e) { errors.push({ source: name, msg: e.message }); return []; }
+  }));
+  const items = results.flat().sort((a, b) => b.ts - a.ts);
+  // Keep the last good list if every feed failed this time.
+  feedCache = items.length ? { at: Date.now(), items, errors } : { at: Date.now(), items: feedCache.items, errors };
+  return feedCache;
+}
+
+// ---------- fact sheets built from your own match data ----------
+const pct = (v) => (num(v) === null ? "–" : `${Math.round(num(v))}%`);
+export function factSheet(m) {
+  const p = m.prediction || {}, o = m.odds || {};
+  const lines = [`${m.home.name} vs ${m.away.name}`, `${m.league.name} · ${kickLabel(m.ts)}`];
+  if (o.home_win) lines.push(`Bookmaker prices (home / draw / away): ${fmtOdd(o.home_win)} / ${fmtOdd(o.draw)} / ${fmtOdd(o.away_win)}`);
+  if (num(p.home_win_pct) !== null) lines.push(`Our model (home / draw / away): ${pct(p.home_win_pct)} / ${pct(p.draw_pct)} / ${pct(p.away_win_pct)}`);
+  try {
+    const mk = marketsOf(m);
+    const g = mk.goals.find((x) => x.k === "O2.5"), b = mk.btts.find((x) => x.k === "GG");
+    if (g && num(g.pct) !== null) lines.push(`Over 2.5 goals: ${pct(g.pct)}${num(g.odd) ? ` (price ${fmtOdd(g.odd)})` : ""}`);
+    if (b && num(b.pct) !== null) lines.push(`Both teams to score: ${pct(b.pct)}${num(b.odd) ? ` (price ${fmtOdd(b.odd)})` : ""}`);
+  } catch { /* the sheet is still useful without these */ }
+  try { const t = topPick(m); if (t) lines.push(`Our strongest read: ${t.label} (${pct(t.pct)}${t.odd ? `, price ${fmtOdd(t.odd)}` : ""})`); } catch { /* no pick */ }
+  return lines;
+}
+
+// The matches most worth writing about: big leagues first, then the soonest kick-off.
+export function bigMatches(upcoming, limit = 14) {
+  const horizon = Date.now() + 3 * 864e5;
+  return (upcoming || [])
+    .filter((m) => m && m.home && m.away && m.league && m.ts && m.ts <= horizon && m.prediction)
+    .sort((a, b) => leagueRank(a.league.name) - leagueRank(b.league.name) || a.ts - b.ts)
+    .slice(0, limit);
+}
+
+// A starting outline for a match article. The TODO lines stop Publish until you have written them yourself.
+export function matchOutline(m) {
+  const sheet = factSheet(m).slice(2);
+  return [
+    "## Where things stand",
+    ...sheet.map((l) => `- ${l}`),
+    "",
+    "## What to watch",
+    "TODO: write your own view. Key players, tactics, injuries or suspensions you have read about, and why they matter here.",
+    "",
+    "## How the numbers see it",
+    "TODO: explain in your own words what our model and the prices say, and where you agree or disagree.",
+    "",
+    "## Our read",
+    "TODO: finish with your own conclusion in a few sentences. Predictions are estimates, not promises."
+  ].join("\n");
+}
+
+// ---------- public pages ----------
+const crumbHtml = (items) => `<nav class="crumbs" aria-label="Breadcrumb">${items.map(([t, h], i) => i === items.length - 1 ? `<span>${esc(t)}</span>` : `<a href="${h}">${esc(t)}</a>`).join(" / ")}</nav>`;
+const dateLong = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: process.env.SITE_TZ || "Africa/Lagos" });
+const readMins = (md) => Math.max(1, Math.round(wordCount(md) / 200));
+const PER_PAGE = 12;
+
+export function newsIndexPage(ctx, pageNo = 1) {
+  const all = publishedPosts();
+  const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+  const page = Math.min(Math.max(1, Number(pageNo) || 1), pages);
+  const list = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const cards = list.length
+    ? `<ul class="news-list">${list.map((p) => `<li><a href="/news/${p.slug}"><img src="/news/${p.slug}/banner.png?w=600" width="600" height="315" loading="lazy" alt="${esc(p.title)}"><strong>${esc(p.title)}</strong></a><span>${esc(p.summary)}</span><span><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></span></li>`).join("")}</ul>`
+    : `<p>No articles yet. Check back soon.</p>`;
+  const pager = pages > 1 ? `<p class="pager">${page > 1 ? `<a href="/news${page > 2 ? `?page=${page - 1}` : ""}">&larr; Newer</a> ` : ""}Page ${page} of ${pages}${page < pages ? ` <a href="/news?page=${page + 1}">Older &rarr;</a>` : ""}</p>` : "";
+  const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers, written by ${esc(AUTHOR)}. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${cards}${pager}</article>`;
+  return { title: page > 1 ? `Football News and Match Previews, page ${page}` : "Football News and Match Previews", desc: "Match previews, team talk and football explainers from GoalDossier, written with the numbers behind each game.", path: "/news", body, noindex: page > 1, ld: [] };
+}
+
+export function newsPostPage(ctx, slug) {
+  const p = posts.get(slug);
+  if (!p || p.status !== "published") return null;
+  const url = `${ctx.origin}/news/${p.slug}`;
+  const src = parseSources(p.sources);
+  const srcHtml = src.length ? `<h2>Sources</h2><ul>${src.map((s) => `<li>${s.url ? `<a href="${esc(s.url)}" rel="nofollow noopener noreferrer" target="_blank">${esc(s.name)}</a>` : esc(s.name)}</li>`).join("")}</ul>` : "";
+  const matchHtml = p.matchPath ? `<p><strong>Related:</strong> <a href="${esc(p.matchPath)}">${esc(p.matchLabel || "Match prediction and odds")}</a></p>` : "";
+  const more = publishedPosts().filter((x) => x.slug !== p.slug).slice(0, 3);
+  const moreHtml = more.length ? `<h2>More from GoalDossier News</h2><ul>${more.map((x) => `<li><a href="/news/${x.slug}">${esc(x.title)}</a></li>`).join("")}</ul>` : "";
+  const body = `${crumbHtml([["Home", "/"], ["News", "/news"], [p.title, `/news/${p.slug}`]])}<article class="prose page news-post"><img class="news-banner" src="/news/${p.slug}/banner.png" width="1200" height="630" alt="${esc(p.title)} - GoalDossier News"><h1>${esc(p.title)}</h1>
+<p class="byline"><small>By ${esc(p.author)}, ${esc(AUTHOR_ROLE)} · ${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></p>
+${renderMarkdown(p.body)}${matchHtml}${srcHtml}
+<p><small>Predictions are estimates, not promises. GoalDossier is for adults aged 18 and over. Please read our <a href="/responsible-gambling">responsible gambling</a> page.</small></p>${moreHtml}</article>`;
+  const ld = [{ "@context": "https://schema.org", "@type": "Article", headline: p.title, description: p.summary, datePublished: p.publishedAt, dateModified: p.updatedAt, mainEntityOfPage: url, image: [`${ctx.origin}/news/${p.slug}/banner.png`],
+    author: { "@type": "Person", name: p.author, jobTitle: AUTHOR_ROLE }, publisher: { "@type": "Organization", name: "GoalDossier", logo: { "@type": "ImageObject", url: `${ctx.origin}/assets/icon-512.png` } } }];
+  return { title: `${p.title} | GoalDossier News`, desc: p.summary, path: `/news/${p.slug}`, body, noindex: false, ld, image: `${ctx.origin}/news/${p.slug}/banner.png`, imageAlt: `${p.title} - GoalDossier News`, ogType: "article" };
+}
+
+// ---------- helpers for the admin screens ----------
+export const adminSheets = (upcoming) => bigMatches(upcoming, 14).map((m) => ({ id: m.id, title: `${m.home.name} vs ${m.away.name}`, sub: `${m.league.name} · ${kickLabel(m.ts)}`, text: factSheet(m).join("\n") }));
+export const adminMatchOptions = (upcoming) => bigMatches(upcoming, 40).map((m) => ({ path: matchPath(m), label: `${m.home.name} vs ${m.away.name} (${m.league.name})` }));

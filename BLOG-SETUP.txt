@@ -1,0 +1,41 @@
+GoalDossier Blog update - 9 files
+New: blog.js, banner.js, ideas.js
+Changed: server.js, adminUi.js, views.js, telegram.js, styles.css, supabase-setup.sql
+These files already include your AdSense changes, so upload them all and replace the old ones.
+
+WHAT YOU GET (all in goaldossier.com/admin, new "Blog" section on the left)
+1. TODAY'S IDEAS - the desk that tells you what to write and gathers the evidence:
+   - Round-up of our picks: built from the picks your site tracked in the last 3 days, including the misses.
+   - Match previews to write: big games with no article yet, with the facts from your site, the questions worth answering,
+     and your own Know-How guides to link to.
+   - News to react to: headlines about teams that play in the next 5 days.
+   - Improve what you have: published articles that are thin, have no links or no sources, and old drafts.
+   Press "Start this article": the editor opens with an outline, your site's facts, the sources and private research notes.
+2. RAW NEWS FEEDS - headlines from BBC Sport, ESPN FC, Sky Sports and The Guardian (headline, short snippet and link only).
+3. WRITE NEW ARTICLE - editor with Preview, Save draft and Publish. Research notes are private and never shown on the site.
+4. AUTOMATIC BANNER on every article: same GoalDossier look (navy, gold pitch lines, ball mark, tag, title, byline). No player or team photos.
+   It is also the picture shown when the article is shared on WhatsApp, Telegram, X and Facebook.
+5. Published articles appear at goaldossier.com/news (sitemap, top menu and footer too).
+6. Publish refuses articles under 250 words, lines that still start with TODO:, and betting-promotion wording.
+7. DAILY TELEGRAM MESSAGE (private, only to you): every morning around 08:00 you get the day's writing ideas on your phone.
+   It needs your private Telegram connected (admin > Telegram and X > Connect my Telegram). Admin > Today's ideas also has a
+   "Send to my Telegram" button to get it now.
+
+STEPS (in this order)
+1. Supabase: SQL Editor > New query. Paste the WHOLE supabase-setup.sql from this zip and press Run. Safe to run again.
+   (Adds the blog_posts table. Without it your articles are only kept in a temporary file and a restart can wipe them.)
+2. Upload the 9 files to the repo root on GitHub (replace the old ones) and commit. Northflank redeploys.
+3. Open goaldossier.com/admin > Blog > Today's ideas.
+4. Pick an idea, press Start this article, replace every TODO with your own writing, Preview, then Publish.
+
+OPTIONAL SETTINGS (Northflank > Environment)
+- BLOG_AUTHOR = the name under each article and on the banner (default: A. S. Jaye)
+- BLOG_AUTHOR_ROLE = the role shown (default: Founder and editor)
+- NEWS_FEEDS = your own feed list, written as Name|https://address;Name|https://address (replaces the 4 built-in feeds)
+- TELEGRAM_IDEAS_TIME = when the daily ideas message is sent, like 08:00 (default 08:00 site time)
+
+NOTES
+- Your Know-How already covers xG, form tables, over/under and more, so write news and match articles on the blog. Do not repeat the guides.
+- The round-up needs your tracked picks (Supabase pick log), which you already have. Without it that idea does not appear.
+- Goal.com has no feed we can rely on, so it is not included. Add one with NEWS_FEEDS if you find a working RSS address.
+- If a news feed does not answer, the page says which one. Match ideas still work from your own data.

@@ -71,6 +71,19 @@ label.f{display:block;font-weight:600;margin:0 0 14px}label.f small{display:bloc
 .savechip{position:fixed;right:18px;bottom:18px;padding:9px 16px;border-radius:99px;background:#0b1220;color:#fff;font-weight:600;box-shadow:0 6px 20px rgba(15,23,42,.25);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:50}
 .savechip.show{opacity:1;transform:none}.savechip.ok{background:#15803d}.savechip.bad{background:#b91c1c}
 @media(max-width:700px){.day{grid-template-columns:1fr}}
+.ed-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:980px){.ed-grid{grid-template-columns:1fr}}
+.f textarea.big{min-height:420px;font:15px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.f textarea.mid{min-height:96px}
+.pv{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 22px 14px;margin-top:16px}
+.pv h2{font-size:18px;margin:22px 0 8px}.pv p,.pv li{font-size:15px;line-height:1.65;margin:0 0 12px}.pv blockquote{border-left:3px solid var(--gold);margin:12px 0;padding-left:14px;color:var(--mute)}
+.fs{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fff}
+.fs summary{cursor:pointer;font-weight:600}.fs summary small{display:block;color:var(--mute);font-weight:400}
+.fs pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f8fafc;border-radius:8px;padding:10px;margin:10px 0}
+.news-i{padding:12px 0;border-bottom:1px solid #eef1f6}.news-i:last-child{border-bottom:0}.news-i b a{color:var(--ink)}
+.news-i p{margin:4px 0 8px;color:var(--mute)}
+.f textarea.notes{min-height:170px}
+.chk-l{margin:0;padding-left:18px;color:var(--mute)}.chk-l li{margin-bottom:6px}
 
 `;
 
@@ -169,9 +182,10 @@ export function shell({ title, active, body, flash, slips = [] }) {
   const link = (href, label, key, extra = "") => `<a href="${href}" class="${active === key ? "on" : ""}">${label}${extra}</a>`;
   const nav = `<div class="nav-h">Overview</div>${link("/admin", "Dashboard", "dash")}
     <div class="nav-h">Accumulators</div>${slips.map((s) => link(`/admin/slips/${esc(s.slug)}`, esc(s.name), s.slug, s.manual ? "<em>manual</em>" : "<em>auto</em>")).join("")}
+    <div class="nav-h">Blog</div>${link("/admin/blog/ideas", "Today's ideas", "blogi")}${link("/admin/blog", "Posts", "blog")}${link("/admin/blog/edit", "Write new article", "blogw")}${link("/admin/blog/feeds", "Raw news feeds", "blogf")}
     <div class="nav-h">Site content</div>${link("/admin/potd", "Pick of the day", "potd")}${link("/admin/notice", "Notice bar", "notice")}
     <div class="nav-h">Channels</div>${link("/admin/ai-card", "AI card", "aic")}${link("/admin/telegram", "Telegram and X", "tg")}
-    <div class="nav-h">Site</div><a href="/" target="_blank" rel="noopener">View website ↗</a><a href="/track-record" target="_blank" rel="noopener">Track record ↗</a>
+    <div class="nav-h">Site</div><a href="/" target="_blank" rel="noopener">View website ↗</a><a href="/track-record" target="_blank" rel="noopener">Track record ↗</a><a href="/news" target="_blank" rel="noopener">News ↗</a>
     <form method="post" action="/admin/logout" style="margin-top:14px"><button type="submit">Log out</button></form>`;
   return doc(title, `<div class="app"><aside class="side"><div class="brand"><i></i><div><b>GoalDossier</b><small>Admin</small></div></div><nav class="nav">${nav}</nav></aside>
     <main class="main">${flash ? `<div class="flash">${esc(flash)}</div>` : ""}${body}</main></div>`);
@@ -283,6 +297,85 @@ export function noticePage({ n, live, flash }) {
 }
 
 export const render = (p) => shell(p);
+
+
+
+// ---------- blog: today's ideas ----------
+export function blogIdeasPage({ ideas, flash, warn, feedErrors = [], tg }) {
+  const group = (kind, head, sub) => {
+    const list = ideas.filter((i) => i.kind === kind);
+    if (!list.length) return "";
+    const card = (i) => `<div class="card" style="margin-bottom:14px"><div class="card-h"><h2>${esc(i.title)}</h2>${i.kind === "improve" ? `<a class="btn sm gold" href="/admin/blog/edit?slug=${encodeURIComponent(i.slug)}">Open it</a>` : `<a class="btn sm gold" href="/admin/blog/edit?idea=${encodeURIComponent(i.id)}">Start this article</a>`}</div>
+      <p class="sub" style="margin:0 0 8px">${esc(i.why)}</p>
+      ${(i.evidence || []).length ? `<details class="fs"><summary>Evidence gathered<small>${i.evidence.map((s) => esc(s.h)).join(" · ")}</small></summary>${i.evidence.map((s) => `<p style="margin:10px 0 4px"><b>${esc(s.h)}</b></p><ul class="chk-l">${s.lines.map((l) => `<li>${l.url ? `<a target="_blank" rel="noopener noreferrer" href="${esc(l.url)}">${esc(l.t)}</a>` : esc(l.t)}</li>`).join("")}</ul>`).join("")}</details>` : ""}</div>`;
+    return `<div class="card-h" style="margin:22px 0 10px"><div><h2>${esc(head)}</h2><p class="sub" style="margin:2px 0 0">${esc(sub)}</p></div></div>${list.map(card).join("")}`;
+  };
+  const body = [
+    group("roundup", "Round-up of our picks", "Built from the picks your site tracked. Honest reviews build trust."),
+    group("preview", "Match previews to write", "Big games with no article yet, with the facts and the questions worth answering."),
+    group("news", "News to react to", "Stories about teams playing soon. Read, close, and write your own take."),
+    group("improve", "Improve what you have", "Small fixes that make existing articles stronger.")
+  ].join("");
+  return { title: "Today's ideas", active: "blogi", flash, body: `<div class="top"><div><h1>Today's ideas</h1><p class="sub">What is worth writing about now, with the evidence gathered. Press <b>Start this article</b> and the editor opens with an outline, your site's facts, the sources and private research notes.</p></div>
+      <div class="row"><a class="btn" href="/admin/blog/ideas?refresh=1">Refresh news</a><form class="inl" method="post" action="/admin/blog/ideas/telegram"><button class="btn" type="submit" ${tg && tg.ready ? "" : "disabled"}>Send to my Telegram</button></form></div></div>
+    ${warn ? `<div class="note"><b>Check this:</b> ${esc(warn)}</div>` : ""}
+    ${feedErrors.length ? `<div class="note">Some news feeds did not answer: ${feedErrors.map((e) => esc(e.source)).join(", ")}. Match ideas still work from your own data.</div>` : ""}
+    ${tg && !tg.ready ? `<p class="sub">Tip: connect your private Telegram (Telegram and X page) and this list also arrives on your phone every morning.</p>` : ""}
+    ${body || `<div class="card"><div class="empty">No ideas right now. They appear when there are upcoming matches or news about teams that play soon.</div></div>`}` };
+}
+
+// ---------- blog: list of posts ----------
+const ago = (iso) => { const d = Math.max(0, Date.now() - new Date(iso).getTime()), m = Math.round(d / 6e4); return m < 60 ? `${m || 1} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+export function blogListPage({ posts, filter, flash, warn, counts }) {
+  const tabs = [["all", "All"], ["draft", "Drafts"], ["published", "Published"]].map(([k, l]) => `<a class="tab ${filter === k ? "on" : ""}" href="/admin/blog${k === "all" ? "" : `?s=${k}`}">${l}<small>${counts[k]}</small></a>`).join("");
+  const rows = posts.map((p) => `<tr><td class="mt"><b>${esc(p.title)}</b><small>/news/${esc(p.slug)}</small></td><td>${p.status === "published" ? `<span class="badge b-ok">Published</span>` : `<span class="badge b-warn">Draft</span>`}</td><td class="n">${p.words}</td><td class="n">${esc(ago(p.updatedAt))}</td>
+    <td class="n"><a class="btn sm" href="/admin/blog/edit?slug=${encodeURIComponent(p.slug)}">Edit</a>${p.status === "published" ? ` <a class="btn sm" target="_blank" rel="noopener" href="/news/${encodeURIComponent(p.slug)}">View</a>` : ""}</td></tr>`).join("");
+  return { title: "Blog posts", active: "blog", flash, body: `<div class="top"><div><h1>Blog posts</h1><p class="sub">Write, edit and publish articles. Published articles appear at <b>/news</b> and in the sitemap.</p></div><div class="row"><a class="btn gold" href="/admin/blog/edit">Write new article</a><a class="btn" href="/admin/blog/ideas">Today's ideas</a><a class="btn" href="/admin/blog/feeds">Raw news feeds</a></div></div>
+    ${warn ? `<div class="note"><b>Check this:</b> ${esc(warn)}</div>` : ""}
+    <div class="tabs">${tabs}</div>
+    <div class="card">${posts.length ? `<div class="scroll"><table><thead><tr><th>Article</th><th>Status</th><th class="n">Words</th><th class="n">Changed</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">Nothing here yet. Press <b>Write new article</b>, or open <b>Raw news feeds</b> to pick a story to write about.</div>`}</div>` };
+}
+
+// ---------- blog: the editor ----------
+export function blogEditPage({ post, isNew, flash, warn, problems = [], preview = "", sheets = [], words = 0, matchOptions = [], selMatch = "" }) {
+  const p = post;
+  const mo = [`<option value="">No related match</option>`].concat(matchOptions.map((m) => `<option value="${esc(m.path)}|${esc(m.label)}" ${selMatch === m.path ? "selected" : ""}>${esc(m.label)}</option>`)).join("");
+  const sheetHtml = sheets.length ? sheets.map((s) => `<details class="fs"><summary>${esc(s.title)}<small>${esc(s.sub)}</small></summary><pre>${esc(s.text)}</pre><a class="btn sm" href="/admin/blog/edit?match=${esc(s.id)}">Start an article on this match</a></details>`).join("")
+    : `<div class="empty">No matches with numbers yet. They appear when the board has upcoming games.</div>`;
+  const pub = p.status === "published";
+  return { title: isNew ? "Write article" : "Edit article", active: isNew ? "blogw" : "blog", flash, body: `<div class="top"><div><h1>${isNew ? "Write an article" : "Edit article"}</h1><p class="sub">${pub ? `<span class="badge b-ok">Published</span> It is live at <a target="_blank" rel="noopener" href="/news/${esc(p.slug)}">/news/${esc(p.slug)}</a>` : `<span class="badge b-warn">Draft</span> Only you can see it until you press Publish.`}</p></div><div class="row"><a class="btn" href="/admin/blog">Back to posts</a></div></div>
+    ${warn ? `<div class="note"><b>Check this:</b> ${esc(warn)}</div>` : ""}
+    ${problems.length ? `<div class="note"><b>Not published yet:</b><ul style="margin:6px 0 0;padding-left:18px">${problems.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    <div class="ed-grid"><div>${p.title ? `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Banner</h2><small class="sub">Made automatically from the title. Same brand look on every article.</small></div><img alt="Banner preview" style="width:100%;max-width:600px;border-radius:12px;display:block" src="/admin/blog/banner.png?title=${encodeURIComponent(p.title)}&slug=${encodeURIComponent(p.slug || "")}&tag=${encodeURIComponent(p.matchPath ? "MATCH PREVIEW" : "")}"></div>` : ""}<div class="card">
+      <form method="post" action="/admin/blog/save" class="f">
+        <input type="hidden" name="slug" value="${esc(p.slug || "")}">
+        <label class="f">Title<small>Say what the article is about. 12 to 110 characters.</small><input type="text" name="title" maxlength="120" value="${esc(p.title)}" required></label>
+        <label class="f">Short summary<small>One or two sentences shown on the news page and in Google. Leave empty to use your first paragraph.</small><textarea class="mid" name="summary" maxlength="200">${esc(p.summary)}</textarea></label>
+        <label class="f">Article<small>Your own writing. Use ## for a heading, - for a bullet, **bold**, and [link text](/the-know-how) for links. <b>${words}</b> words so far, at least 250 needed.</small><textarea class="big" name="body" required>${esc(p.body)}</textarea></label>
+        <label class="f">Related match (optional)<small>Adds a link to the match prediction page under the article.</small><select name="match">${mo}</select></label>
+        <label class="f">Research notes (private)<small>Facts, links and questions to help you write. Never shown on the site.</small><textarea class="mid notes" name="notes">${esc(p.notes || "")}</textarea></label>
+        <label class="f">Sources<small>One per line, like: BBC Sport - https://www.bbc.co.uk/sport/football/... Only links to where you read the facts, never copied text.</small><textarea class="mid" name="sources">${esc(p.sources)}</textarea></label>
+        <div class="row"><button class="btn" type="submit" name="act" value="draft">Save draft</button><button class="btn" type="submit" name="act" value="preview">Preview</button><button class="btn gold" type="submit" name="act" value="publish">${pub ? "Update live article" : "Publish"}</button></div>
+      </form>
+      ${!isNew ? `<div class="row" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${pub ? `<form class="inl" method="post" action="/admin/blog/unpublish"><input type="hidden" name="slug" value="${esc(p.slug)}"><button class="btn sm" type="submit">Take it offline (back to draft)</button></form>` : ""}
+        <form class="inl row" method="post" action="/admin/blog/delete"><input type="hidden" name="slug" value="${esc(p.slug)}"><label class="chk" style="margin:0"><input type="checkbox" name="sure" value="1"> Yes, delete this article</label><button class="btn dng sm" type="submit">Delete</button></form></div>` : ""}
+      </div>
+      ${preview ? `<div class="pv"><p class="sub" style="margin-top:14px">Preview, as readers will see the article text:</p>${preview}</div>` : ""}</div>
+    <div><div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Before you publish</h2></div><ul class="chk-l"><li>400 or more words is best. 250 is the minimum.</li><li>Your own words and your own view. Do not paste or lightly reword a news story.</li><li>Use the facts, name where you read them under Sources.</li><li>No "bet now" or bonus wording while AdSense is reviewing the site.</li><li>Replace every line that starts with TODO:.</li></ul></div>
+      <div class="card"><div class="card-h"><h2>Match fact sheets</h2><a class="btn sm" href="/admin/blog/feeds">News feeds</a></div><p class="sub" style="margin-top:0">Numbers from your own site for the big games coming up. Tap one to read it, or start an article from it.</p>${sheetHtml}</div></div></div>` };
+}
+
+// ---------- blog: raw news feeds ----------
+export function blogFeedsPage({ items, errors, sources, source, q, flash, at }) {
+  const pills = [`<a class="pill ${source ? "" : "on"}" href="/admin/blog/feeds${q ? `?q=${encodeURIComponent(q)}` : ""}">All</a>`].concat(sources.map((s) => `<a class="pill ${source === s ? "on" : ""}" href="/admin/blog/feeds?src=${encodeURIComponent(s)}${q ? `&q=${encodeURIComponent(q)}` : ""}">${esc(s)}</a>`)).join("");
+  const rows = items.map((i) => `<div class="news-i"><b><a target="_blank" rel="noopener noreferrer" href="${esc(i.link)}">${esc(i.title)}</a></b><p>${i.snippet ? esc(i.snippet) + " " : ""}<small>${esc(i.source)}${i.ts ? " · " + esc(ago(new Date(i.ts).toISOString())) : ""}</small></p>
+    <a class="btn sm gold" href="/admin/blog/edit?src=${encodeURIComponent(i.link)}&amp;name=${encodeURIComponent(i.source)}&amp;h=${encodeURIComponent(i.title)}">Write about this</a> <a class="btn sm" target="_blank" rel="noopener noreferrer" href="${esc(i.link)}">Read original</a></div>`).join("");
+  return { title: "Raw news feeds", active: "blogf", flash, body: `<div class="top"><div><h1>Raw news feeds</h1><p class="sub">Headlines from free public football feeds. Read the story, close it, then write your own article from the facts. Only the headline, a short snippet and the link are kept here.</p></div><div class="row"><a class="btn" href="/admin/blog/feeds?refresh=1">Refresh now</a></div></div>
+    ${errors.length ? `<div class="note">Some feeds did not answer: ${errors.map((e) => `${esc(e.source)} (${esc(e.msg)})`).join(", ")}. The others still work.</div>` : ""}
+    <form method="get" action="/admin/blog/feeds" class="row" style="margin-bottom:14px"><input type="text" name="q" value="${esc(q)}" placeholder="Search headlines, for example Arsenal or injury" style="flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;font:inherit">${source ? `<input type="hidden" name="src" value="${esc(source)}">` : ""}<button class="btn pri" type="submit">Search</button></form>
+    <div class="pills" style="margin-bottom:14px">${pills}</div>
+    <div class="card">${items.length ? rows : `<div class="empty">No headlines to show. ${errors.length ? "The feeds did not answer. Try Refresh now in a minute." : "Try another search."}</div>`}<p class="sub" style="margin:12px 0 0">Last updated ${at ? esc(ago(new Date(at).toISOString())) : "never"}. Feeds refresh every 15 minutes. You can add more with the NEWS_FEEDS setting.</p></div>` };
+}
 
 // ---------- AI card: build a slip with the AI, look at the card, post it to the channel ----------
 export function aiCardPage({ draft, today = [], tg, flash, v = 0 }) {

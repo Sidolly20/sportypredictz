@@ -1,0 +1,101 @@
+// banner.js - draws the GoalDossier News banner for every article: one recognisable brand look, no player or team photos.
+// Navy background, gold pitch lines, the ball mark and wordmark, a tag chip, the article title and the byline.
+// Drawn on the server as a PNG (1200 x 630, the size social sites use), so it also works as the share picture.
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
+const AUTHOR = process.env.BLOG_AUTHOR || "A. S. Jaye";
+
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "fonts");
+const reg = (f, name) => { try { GlobalFonts.registerFromPath(path.join(dir, f), name); } catch { /* falls back to a system font */ } };
+reg("Inter-Regular.otf", "GDSans"); reg("Inter-SemiBold.otf", "GDSans"); reg("Inter-Bold.otf", "GDSans");
+const SANS = '"GDSans", Arial, sans-serif';
+
+const NAVY = "#0a1020", NAVY2 = "#121c32", GOLD = "#d8b467", IVORY = "#eeeae0", MUTE = "#98a2b8";
+
+// The small label above the title.
+export function bannerTag(post) {
+  if (post.matchPath) return "MATCH PREVIEW";
+  if (/\b(guide|explained|explainer|how to|what is|what are|why)\b/i.test(post.title || "")) return "EXPLAINER";
+  return "FOOTBALL NEWS";
+}
+
+const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+
+function ball(x, cx, cy, size) {
+  const k = size / 64;
+  x.save(); x.translate(cx - size / 2, cy - size / 2); x.scale(k, k);
+  x.fillStyle = NAVY; x.beginPath(); x.roundRect(0, 0, 64, 64, 16); x.fill();
+  x.fillStyle = "#f4efe4"; x.strokeStyle = GOLD; x.lineWidth = 2; x.beginPath(); x.arc(32, 32, 18, 0, Math.PI * 2); x.fill(); x.stroke();
+  x.strokeStyle = NAVY; x.lineWidth = 2.2; x.lineCap = "round";
+  for (const [a, b, c, d] of [[32, 25, 32, 14], [38.66, 29.84, 49.12, 26.44], [36.12, 37.66, 42.58, 46.56], [27.88, 37.66, 21.42, 46.56], [25.34, 29.84, 14.88, 26.44]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); }
+  x.fillStyle = NAVY; x.beginPath(); x.moveTo(32, 25); x.lineTo(38.66, 29.84); x.lineTo(36.12, 37.66); x.lineTo(27.88, 37.66); x.lineTo(25.34, 29.84); x.closePath(); x.fill();
+  x.restore();
+}
+
+// Breaks the title into at most `max` lines that fit `width`. Returns null if it does not fit.
+function wrap(x, text, width, max) {
+  const words = String(text).split(/\s+/).filter(Boolean), lines = []; let cur = "";
+  for (const w of words) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (x.measureText(t).width <= width) cur = t;
+    else { if (!cur) return null; lines.push(cur); cur = w; if (x.measureText(cur).width > width) return null; }
+  }
+  if (cur) lines.push(cur);
+  return lines.length <= max ? lines : null;
+}
+
+export function renderBanner({ title, tag, slug, byline = AUTHOR, width = 1200 }) {
+  const W = 1200, H = 630, out = Math.min(1200, Math.max(300, Math.round(Number(width) || 1200)));
+  const cv = createCanvas(out, Math.round(out * H / W)), x = cv.getContext("2d");
+  x.scale(out / W, out / W);
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, NAVY2); g.addColorStop(1, NAVY); x.fillStyle = g; x.fillRect(0, 0, W, H);
+
+  // pitch lines, in a place that depends on the article so the banners are alike but not identical
+  const v = hash(slug || title) % 3, cx = [1020, 960, 1070][v], cy = [300, 360, 250][v];
+  x.strokeStyle = "rgba(216,180,103,0.13)"; x.lineWidth = 4;
+  x.beginPath(); x.arc(cx, cy, 190, 0, Math.PI * 2); x.stroke();
+  x.beginPath(); x.arc(cx, cy, 8, 0, Math.PI * 2); x.fillStyle = "rgba(216,180,103,0.18)"; x.fill();
+  x.beginPath(); x.moveTo(cx, 0); x.lineTo(cx, H); x.stroke();
+  x.strokeRect(cx + 250, cy - 170, 240, 340);
+  // gold edge on the left
+  x.fillStyle = GOLD; x.fillRect(0, 0, 14, H);
+
+  // brand row
+  ball(x, 104, 82, 64);
+  x.textBaseline = "alphabetic"; x.font = `bold 38px ${SANS}`;
+  x.fillStyle = IVORY; x.fillText("Goal", 150, 96);
+  const gw = x.measureText("Goal").width; x.fillStyle = GOLD; x.fillText("Dossier", 150 + gw, 96);
+
+  // tag chip
+  const label = String(tag || "FOOTBALL NEWS").toUpperCase();
+  x.font = `bold 22px ${SANS}`;
+  const tw = x.measureText(label).width + 40;
+  x.fillStyle = GOLD; x.beginPath(); x.roundRect(72, 170, tw, 44, 22); x.fill();
+  x.fillStyle = NAVY; x.fillText(label, 92, 201);
+
+  // title: biggest size that fits in at most 3 lines (4 at the smallest size)
+  let lines = null, size = 66;
+  for (const [s, max] of [[66, 3], [58, 3], [50, 3], [44, 4], [38, 4]]) { x.font = `bold ${s}px ${SANS}`; lines = wrap(x, title, 880, max); size = s; if (lines) break; }
+  if (!lines) { x.font = `bold 38px ${SANS}`; lines = wrap(x, String(title).slice(0, 110) + "…", 880, 4) || [String(title).slice(0, 40)]; size = 38; }
+  x.fillStyle = IVORY; x.font = `bold ${size}px ${SANS}`;
+  lines.forEach((l, i) => x.fillText(l, 72, 292 + i * Math.round(size * 1.2)));
+
+  // footer
+  x.fillStyle = "rgba(216,180,103,0.55)"; x.fillRect(72, 548, 1056, 2);
+  x.fillStyle = MUTE; x.font = `600 26px ${SANS}`; x.fillText(`By ${byline}`, 72, 596);
+  x.textAlign = "right"; x.fillStyle = GOLD; x.fillText("goaldossier.com", 1128, 596); x.textAlign = "left";
+  return cv.toBuffer("image/png");
+}
+
+// Small in-memory cache: the same article banner is only drawn once per size.
+const cache = new Map();
+export function bannerPng(post, width = 1200) {
+  const w = Number(width) >= 900 ? 1200 : 600;
+  const key = `${post.slug}|${post.title}|${bannerTag(post)}|${w}`;
+  if (!cache.has(key)) {
+    if (cache.size > 300) cache.delete(cache.keys().next().value);
+    cache.set(key, renderBanner({ title: post.title, tag: bannerTag(post), slug: post.slug, byline: post.author || AUTHOR, width: w }));
+  }
+  return cache.get(key);
+}

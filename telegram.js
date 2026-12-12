@@ -436,6 +436,27 @@ export const xIntent = (text, url) => `https://x.com/intent/post?text=${encodeUR
 
 export async function tgSnapshot() { await loadState(); return { ...state }; }
 
+// ---------- daily "what to write today" message (private, to the owner only) ----------
+const IDEAS_AT = hm(process.env.TELEGRAM_IDEAS_TIME, 8 * 60);
+export async function ideasDue(now = Date.now()) {
+  if (!TOKEN || !ownerChatId()) return false;
+  await loadState();
+  const mins = minutesNow(now);
+  return state.ideasDay !== todayKey() && mins >= IDEAS_AT && mins < IDEAS_AT + 180;
+}
+export async function dmIdeas(text) {
+  const id = ownerChatId();
+  if (!TOKEN) return { sent: false, why: "The Telegram bot token is not set." };
+  if (!id) return { sent: false, why: "Your private Telegram is not connected yet. Use Connect my Telegram on the Telegram and X page." };
+  try {
+    const r = await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: id, text: String(text).slice(0, 3800), parse_mode: "HTML", disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.description || `status ${r.status}`);
+    await loadState(); state.ideasDay = todayKey(); await saveState();
+    return { sent: true };
+  } catch (e) { tgStatus.lastError = `ideas message not sent: ${e.message}`; return { sent: false, why: e.message }; }
+}
+
 // Called every few minutes by the server. Posts the morning message once, and the results once.
 let busy = false;
 export async function tgTick(matches, upcoming, build, now = Date.now()) {

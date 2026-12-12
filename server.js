@@ -18,10 +18,13 @@ import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
-import { publicCard } from "./telegram.js";
+import { publicCard, ideasDue, dmIdeas, ownerChatId } from "./telegram.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchStubs, rememberDraft } from "./telegram.js";
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
-import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, ADMIN_JS } from "./adminUi.js";
+import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, blogListPage, blogEditPage, blogFeedsPage, blogIdeasPage, ADMIN_JS } from "./adminUi.js";
+import { loadPosts, allPosts, publishedPosts, getPost, savePost, unpublishPost, deletePost, wordCount, renderMarkdown, getFeeds, matchOutline, adminSheets, adminMatchOptions, newsIndexPage, newsPostPage, blogStatus } from "./blog.js";
+import { bannerPng, bannerTag, renderBanner } from "./banner.js";
+import { buildIdeas, notesText, ideasDigest } from "./ideas.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
@@ -125,6 +128,7 @@ warmLeagues();
 setInterval(warmLeagues, 60 * 60 * 1000).unref();
 
 loadSettings().catch((e) => console.error("Settings load:", e.message));
+loadPosts().catch((e) => console.error("Blog load:", e.message));
 const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise((r) => setTimeout(() => r(fallback), ms))]);
 
 function makeCtx(req, board, live) {
@@ -363,6 +367,16 @@ for (const slug of Object.keys(PAGES)) app.get(`/${slug}`, route(({ ctx }) => V.
 // The Know-How guides: listing page and one page per guide (files live in ./knowhow).
 app.get("/the-know-how", route(({ ctx }) => knowHowIndexPage(ctx), { maxAge: 3600 }));
 app.get("/the-know-how/:slug", route(({ req, ctx }) => knowHowGuidePage(ctx, req.params.slug) || null, { maxAge: 3600 }));
+// GoalDossier News: articles written and published from /admin/blog.
+app.get("/news", route(({ req, ctx }) => newsIndexPage(ctx, req.query.page), { maxAge: 300 }));
+// The branded banner picture of each published article (also its share picture on social sites).
+app.get("/news/:slug/banner.png", (req, res) => {
+  const p = getPost(req.params.slug);
+  if (!p || p.status !== "published") return res.status(404).send("Not found");
+  try { res.set("Cache-Control", "public, max-age=86400").type("png").send(bannerPng(p, req.query.w)); }
+  catch (e) { console.error("Banner:", e.message); res.status(500).send("Banner error"); }
+});
+app.get("/news/:slug", route(({ req, ctx }) => newsPostPage(ctx, req.params.slug) || null, { maxAge: 300 }));
 
 // ---------- small JSON endpoints for the browser ----------
 app.get("/api/live", async (req, res) => {
@@ -686,6 +700,136 @@ app.post("/admin/notice/save", adminForm, async (req, res) => {
   res.redirect(303, `/admin/notice?r=${encodeURIComponent(r)}`);
 });
 
+// ---------- admin: blog (raw feeds, editor, publish) ----------
+const blogForm = express.urlencoded({ extended: false, limit: "300kb" });
+const flashOf = (req) => (req.query.r ? String(req.query.r).slice(0, 220) : "");
+const blogWarn = () => blogStatus.lastError || (blogStatus.storage === "file" ? "Articles are being kept in a temporary file on this server, so a restart can wipe them. Add SUPABASE_URL and SUPABASE_SERVICE_KEY on your host and run supabase-setup.sql once in Supabase." : "");
+const newPost = () => ({ slug: "", title: "", summary: "", body: "", sources: "", status: "draft", matchPath: "" });
+const splitMatch = (v) => { const i = String(v || "").indexOf("|"); return i > 0 ? { path: String(v).slice(0, i), label: String(v).slice(i + 1) } : { path: "", label: "" }; };
+const editPageOf = async (res, d, { post, isNew, flash = "", problems = [], preview = "" }) => {
+  const opts = adminMatchOptions(d.upcoming);
+  if (post.matchPath && !opts.some((o) => o.path === post.matchPath)) opts.unshift({ path: post.matchPath, label: post.matchLabel || "Related match (kept)" });
+  return adminPage(res, blogEditPage({ post, isNew, flash, warn: blogWarn(), problems, preview, words: wordCount(post.body), sheets: adminSheets(d.upcoming), matchOptions: opts, selMatch: post.matchPath || "" }), slipSummaries(d.upcoming));
+};
+// Today's ideas: the matches, news, results and old articles worth writing about, each with its evidence.
+async function gatherIdeas(upcoming, { refresh = false } = {}) {
+  const [feeds, record] = await Promise.all([getFeeds(refresh).catch(() => ({ items: [], errors: [] })), withTimeout(getRecord(), 5000, null).catch(() => null)]);
+  return { ideas: buildIdeas({ upcoming, record, feedItems: feeds.items, guides: loadGuides() }), errors: feeds.errors || [] };
+}
+app.get("/admin/blog/ideas", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    if (!blogStatus.loaded) await loadPosts();
+    const g = await gatherIdeas(d.upcoming, { refresh: req.query.refresh === "1" });
+    adminPage(res, blogIdeasPage({ ideas: g.ideas, feedErrors: g.errors, flash: flashOf(req), warn: blogWarn(), tg: { ready: tgEnabled && !!ownerChatId() } }), slipSummaries(d.upcoming));
+  } catch (e) { console.error("Admin blog ideas:", e.message); res.status(500).send("Admin page error"); }
+});
+app.post("/admin/blog/ideas/telegram", blogForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  let r;
+  try {
+    const d = await adminData(), g = await gatherIdeas(d.upcoming);
+    const out = await dmIdeas(ideasDigest(g.ideas, SITE_URL || `${req.protocol}://${req.get("host")}`));
+    r = out.sent ? "Sent to your private Telegram." : `Not sent: ${out.why}`;
+  } catch (e) { r = `Not sent: ${e.message}`; }
+  res.redirect(303, `/admin/blog/ideas?r=${encodeURIComponent(r)}`);
+});
+
+app.get("/admin/blog", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    if (!blogStatus.loaded) await loadPosts();
+    const all = allPosts().map((p) => ({ ...p, words: wordCount(p.body) }));
+    const filter = ["draft", "published"].includes(req.query.s) ? req.query.s : "all";
+    const counts = { all: all.length, draft: all.filter((p) => p.status !== "published").length, published: all.filter((p) => p.status === "published").length };
+    const posts = filter === "all" ? all : all.filter((p) => (filter === "published") === (p.status === "published"));
+    adminPage(res, blogListPage({ posts, filter, counts, flash: flashOf(req), warn: blogWarn() }), slipSummaries(d.upcoming));
+  } catch (e) { console.error("Admin blog:", e.message); res.status(500).send("Admin page error"); }
+});
+
+app.get("/admin/blog/banner.png", (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  try {
+    const title = String(req.query.title || "Your article title").slice(0, 120), post = { slug: String(req.query.slug || "preview"), title, matchPath: req.query.tag === "MATCH PREVIEW" ? "/match/0/x" : "" };
+    res.set("Cache-Control", "no-store").type("png").send(renderBanner({ title, tag: String(req.query.tag || bannerTag(post)), slug: post.slug, width: 600 }));
+  } catch (e) { res.status(500).send("Banner error"); }
+});
+app.get("/admin/blog/feeds", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    const feeds = await getFeeds(req.query.refresh === "1");
+    const q = String(req.query.q || "").trim().slice(0, 60), source = String(req.query.src || "");
+    const sources = [...new Set(feeds.items.map((i) => i.source))];
+    let items = feeds.items.filter((i) => !source || i.source === source);
+    if (q) { const k = q.toLowerCase(); items = items.filter((i) => (i.title + " " + i.snippet).toLowerCase().includes(k)); }
+    adminPage(res, blogFeedsPage({ items: items.slice(0, 60), errors: feeds.errors, sources, source, q, at: feeds.at, flash: flashOf(req) }), slipSummaries(d.upcoming));
+  } catch (e) { console.error("Admin blog feeds:", e.message); res.status(500).send("Admin page error"); }
+});
+
+app.get("/admin/blog/edit", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    if (!blogStatus.loaded) await loadPosts();
+    if (req.query.slug) {
+      const post = getPost(String(req.query.slug));
+      if (!post) return res.redirect(303, "/admin/blog?r=" + encodeURIComponent("That article was not found."));
+      return editPageOf(res, d, { post, isNew: false, flash: flashOf(req) });
+    }
+    const post = newPost();
+    const ideaId = String(req.query.idea || "");
+    if (ideaId) {
+      const g = await gatherIdeas(d.upcoming), idea = g.ideas.find((x) => x.id === ideaId);
+      if (!idea) return res.redirect(303, "/admin/blog/ideas?r=" + encodeURIComponent("That idea has changed. Pick one from the list."));
+      if (idea.kind === "improve") return res.redirect(303, `/admin/blog/edit?slug=${encodeURIComponent(idea.slug)}`);
+      Object.assign(post, { title: idea.title, body: idea.outline, sources: idea.sources, notes: notesText(idea), matchPath: idea.matchPath, matchLabel: idea.matchLabel });
+      return editPageOf(res, d, { post, isNew: true, flash: "Outline, sources and research notes are filled in. Replace every TODO with your own writing." });
+    }
+    const mid = String(req.query.match || "");
+    const m = mid ? d.board.matches.find((x) => String(x.id) === mid) : null;
+    if (m) {
+      post.title = `${m.home.name} vs ${m.away.name}: match preview`;
+      post.body = matchOutline(m);
+      post.matchPath = matchPath(m);
+      post.matchLabel = `${m.home.name} vs ${m.away.name}`;
+    } else if (/^https:\/\//.test(String(req.query.src || ""))) {
+      const name = String(req.query.name || "").slice(0, 60), h = String(req.query.h || "").slice(0, 160);
+      post.sources = `${name ? name + ": " : ""}${h ? h + " " : ""}- ${String(req.query.src).slice(0, 400)}`.replace(/\s+/g, " ");
+      post.body = "TODO: write what you think about this news in your own words. Say why it matters for the team and for the next match, and add what our numbers say.";
+    }
+    editPageOf(res, d, { post, isNew: true, flash: flashOf(req) || (req.query.h ? `Writing about: ${String(req.query.h).slice(0, 140)}` : "") });
+  } catch (e) { console.error("Admin blog edit:", e.message); res.status(500).send("Admin page error"); }
+});
+
+app.post("/admin/blog/save", blogForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  try {
+    const d = await adminData();
+    const act = ["draft", "preview", "publish"].includes(req.body.act) ? req.body.act : "draft";
+    const mt = splitMatch(req.body.match);
+    const form = { slug: String(req.body.slug || ""), title: req.body.title, summary: req.body.summary, body: req.body.body, sources: req.body.sources, notes: req.body.notes, matchPath: mt.path, matchLabel: mt.label };
+    if (act === "preview") {
+      const cur = form.slug ? getPost(form.slug) : null;
+      const post = { ...(cur || newPost()), title: String(form.title || ""), summary: String(form.summary || ""), body: String(form.body || ""), sources: String(form.sources || ""), notes: String(form.notes || ""), matchPath: mt.path };
+      return editPageOf(res, d, { post, isNew: !cur, flash: "Preview only. Nothing is saved yet. Press Save draft or Publish to keep it.", preview: renderMarkdown(post.body) });
+    }
+    const { post, problems } = await savePost(form, act);
+    if (problems.length) return editPageOf(res, d, { post, isNew: false, problems, flash: "Saved as a draft. It was not published." });
+    res.redirect(303, `/admin/blog/edit?slug=${encodeURIComponent(post.slug)}&r=${encodeURIComponent(act === "publish" ? "Published. It is live at /news/" + post.slug : "Draft saved.")}`);
+  } catch (e) { res.redirect(303, "/admin/blog?r=" + encodeURIComponent(`Not saved: ${e.message}`)); }
+});
+
+app.post("/admin/blog/unpublish", blogForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  const ok = await unpublishPost(String(req.body.slug || ""));
+  res.redirect(303, `/admin/blog?r=${encodeURIComponent(ok ? "Taken offline. It is a draft again." : "Article not found.")}`);
+});
+app.post("/admin/blog/delete", blogForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  if (req.body.sure !== "1") return res.redirect(303, `/admin/blog/edit?slug=${encodeURIComponent(String(req.body.slug || ""))}&r=${encodeURIComponent("Tick the box first if you really want to delete it.")}`);
+  const ok = await deletePost(String(req.body.slug || ""));
+  res.redirect(303, `/admin/blog?r=${encodeURIComponent(ok ? "Article deleted." : "Article not found.")}`);
+});
+
 app.get("/healthz", (req, res) => res.send("ok"));
 
 // ---------- search-engine files ----------
@@ -736,6 +880,7 @@ app.get("/sitemap.xml", async (req, res) => {
     ["/teams", 0.6], ["/african-football-predictions", 0.7],
     ...TEAMS.filter((t) => V.teamMatches(board.matches, t).length >= 2 || hasTeamInfo(getTeamInfo(t.slug))).map((t) => [`/team/${t.slug}`, 0.6]),
       ["/the-know-how", 0.8], ...loadGuides().map((g) => [`/the-know-how/${g.slug}`, 0.7]),
+      ...(publishedPosts().length ? [["/news", 0.8, String(publishedPosts()[0].updatedAt).slice(0, 10)], ...publishedPosts().map((x) => [`/news/${x.slug}`, 0.7, String(x.updatedAt).slice(0, 10)])] : []),
     ...board.matches.filter((m) => m.prediction && m.odds?.home_win && m.res?.state !== "live").slice(0, 400).map((m) => [matchPath(m), 0.5, dayKey(m.ts)])
   ];
   const day = today;
@@ -899,6 +1044,7 @@ app.listen(PORT, () => {
       await logPicks(matches);
       await settleFinished(matches);
       await tgTick(tgMatches, upcoming, tgBuild);
+      try { if (await ideasDue()) { const g = await gatherIdeas(upcoming); await dmIdeas(ideasDigest(g.ideas, SITE_URL || "https://goaldossier.com")); } } catch (e) { console.error("Ideas message:", e.message); }
     } catch (e) { console.error("Background tick:", e.message); }
   };
   setTimeout(tick, 15 * 1000);

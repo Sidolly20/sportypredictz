@@ -79,3 +79,23 @@ create table if not exists site_settings (
   updated_at timestamptz default now()
 );
 alter table site_settings enable row level security;   -- locked: only the server's service key can read/write
+
+-- Blog (GoalDossier News): articles written and published from /admin/blog.
+create table if not exists blog_posts (
+  slug         text primary key,
+  title        text not null,
+  summary      text,
+  body         text,
+  sources      text,
+  notes        text,                            -- your private research notes, never shown on the site
+  status       text not null default 'draft',   -- draft or published
+  author       text,
+  match_path   text,
+  match_label  text,
+  created_at   timestamptz default now(),
+  updated_at   timestamptz default now(),
+  published_at timestamptz
+);
+alter table blog_posts add column if not exists notes text;
+create index if not exists blog_posts_status on blog_posts (status, published_at);
+alter table blog_posts enable row level security;   -- locked: only the server's service key can read/write
