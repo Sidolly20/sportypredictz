@@ -97,5 +97,6 @@ create table if not exists blog_posts (
   published_at timestamptz
 );
 alter table blog_posts add column if not exists notes text;
+alter table blog_posts add column if not exists pending jsonb;
 create index if not exists blog_posts_status on blog_posts (status, published_at);
 alter table blog_posts enable row level security;   -- locked: only the server's service key can read/write

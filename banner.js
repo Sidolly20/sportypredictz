@@ -16,6 +16,7 @@ const NAVY = "#0a1020", NAVY2 = "#121c32", GOLD = "#d8b467", IVORY = "#eeeae0", 
 // The small label above the title.
 export function bannerTag(post) {
   if (post.matchPath) return "MATCH PREVIEW";
+  if (/\breview\b/i.test(post.title || "")) return "REVIEW";
   if (/\b(guide|explained|explainer|how to|what is|what are|why)\b/i.test(post.title || "")) return "EXPLAINER";
   return "FOOTBALL NEWS";
 }
@@ -45,7 +46,7 @@ function wrap(x, text, width, max) {
   return lines.length <= max ? lines : null;
 }
 
-export function renderBanner({ title, tag, slug, byline = AUTHOR, width = 1200 }) {
+export function renderBanner({ title, tag, slug, byline = "", width = 1200 }) {
   const W = 1200, H = 630, out = Math.min(1200, Math.max(300, Math.round(Number(width) || 1200)));
   const cv = createCanvas(out, Math.round(out * H / W)), x = cv.getContext("2d");
   x.scale(out / W, out / W);
@@ -83,7 +84,7 @@ export function renderBanner({ title, tag, slug, byline = AUTHOR, width = 1200 }
 
   // footer
   x.fillStyle = "rgba(216,180,103,0.55)"; x.fillRect(72, 548, 1056, 2);
-  x.fillStyle = MUTE; x.font = `600 26px ${SANS}`; x.fillText(`By ${byline}`, 72, 596);
+  x.fillStyle = MUTE; x.font = `600 26px ${SANS}`; if (byline) x.fillText(`By ${byline}`, 72, 596);
   x.textAlign = "right"; x.fillStyle = GOLD; x.fillText("goaldossier.com", 1128, 596); x.textAlign = "left";
   return cv.toBuffer("image/png");
 }
@@ -95,7 +96,7 @@ export function bannerPng(post, width = 1200) {
   const key = `${post.slug}|${post.title}|${bannerTag(post)}|${w}`;
   if (!cache.has(key)) {
     if (cache.size > 300) cache.delete(cache.keys().next().value);
-    cache.set(key, renderBanner({ title: post.title, tag: bannerTag(post), slug: post.slug, byline: post.author || AUTHOR, width: w }));
+    cache.set(key, renderBanner({ title: post.title, tag: bannerTag(post), slug: post.slug, byline: "", width: w }));
   }
   return cache.get(key);
 }

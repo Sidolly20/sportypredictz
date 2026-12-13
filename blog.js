@@ -16,6 +16,19 @@ const SB_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "
 const FILE = process.env.BLOG_FILE || path.join(os.tmpdir(), "goaldossier-blog.json");
 const TABLE = `${SB}/rest/v1/blog_posts`;
 export const AUTHOR = process.env.BLOG_AUTHOR || "A. S. Jaye";
+const RELATED_READS = [
+  ["Value betting in football", "/the-know-how/value-betting-in-football"],
+  ["How to read a football form table", "/the-know-how/football-form-tables"],
+  ["Today's predictions", "/football-predictions-today"],
+];
+export function relatedReadsHtml(ctx, p) {
+  const others = ((ctx && ctx.articles) || []).filter((x) => x.slug !== (p && p.slug)).slice(0, 3);
+  const next = others.length
+    ? `<p><strong>Read next</strong></p><ul>${others.map((x) => `<li><a href="/news/${esc(x.slug)}">${esc(x.title)}</a></li>`).join("")}</ul>`
+    : "";
+  const guides = `<p><strong>Guides</strong></p><ul>${RELATED_READS.map(([label, href]) => `<li><a href="${href}">${label}</a></li>`).join("")}</ul>`;
+  return `<aside class="related-reads">${next}${guides}</aside>`;
+}
 export const AUTHOR_ROLE = process.env.BLOG_AUTHOR_ROLE || "Founder and editor";
 export const MIN_WORDS = 250;
 export const blogStatus = { storage: SB && SB_KEY ? "supabase" : "file", loaded: false, lastError: null };
@@ -38,12 +51,12 @@ async function sb(url, opt = {}) {
 const fromRow = (r) => ({
   slug: r.slug, title: r.title || "", summary: r.summary || "", body: r.body || "", sources: r.sources || "", notes: r.notes || "",
   status: r.status === "published" ? "published" : "draft", author: r.author || AUTHOR,
-  matchPath: r.match_path || "", matchLabel: r.match_label || "",
+  matchPath: r.match_path || "", matchLabel: r.match_label || "", pending: r.pending || null,
   createdAt: r.created_at || now(), updatedAt: r.updated_at || now(), publishedAt: r.published_at || null
 });
 const toRow = (p) => ({
   slug: p.slug, title: p.title, summary: p.summary, body: p.body, sources: p.sources, notes: p.notes || "", status: p.status, author: p.author,
-  match_path: p.matchPath || null, match_label: p.matchLabel || null,
+  match_path: p.matchPath || null, match_label: p.matchLabel || null, pending: p.pending || null,
   created_at: p.createdAt, updated_at: p.updatedAt, published_at: p.publishedAt || null
 });
 
@@ -134,7 +147,17 @@ export async function savePost(f, act) {
   if (f.matchPath && /^\/match\/\d+\//.test(f.matchPath)) { post.matchPath = f.matchPath.slice(0, 200); post.matchLabel = clean(f.matchLabel, 120); }
   if (f.matchPath === "") { post.matchPath = ""; post.matchLabel = ""; }
   let problems = [];
-  if (act === "publish") {
+  if (existing && existing.status === "published") {
+    // A live article: edits wait in a pending version until Publish is pressed with no problems.
+    if (act === "publish") problems = publishProblems(post);
+    if (act !== "publish" || problems.length) {
+      existing.pending = { title: post.title, summary: post.summary, body: post.body, sources: post.sources, notes: post.notes, matchPath: post.matchPath, matchLabel: post.matchLabel, updatedAt: now() };
+      posts.set(existing.slug, existing);
+      await persist(existing);
+      return { post: existing, problems, pending: true };
+    }
+    post.pending = null; post.status = "published"; post.publishedAt = existing.publishedAt || now();
+  } else if (act === "publish") {
     problems = publishProblems(post);
     if (!problems.length) { post.status = "published"; if (!post.publishedAt) post.publishedAt = now(); }
   }
@@ -310,7 +333,7 @@ export function newsIndexPage(ctx, pageNo = 1) {
     ? `<ul class="news-list">${list.map((p) => `<li><a href="/news/${p.slug}"><img src="/news/${p.slug}/banner.png?w=600" width="600" height="315" loading="lazy" alt="${esc(p.title)}"><strong>${esc(p.title)}</strong></a><span>${esc(p.summary)}</span><span><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></span></li>`).join("")}</ul>`
     : `<p>No articles yet. Check back soon.</p>`;
   const pager = pages > 1 ? `<p class="pager">${page > 1 ? `<a href="/news${page > 2 ? `?page=${page - 1}` : ""}">&larr; Newer</a> ` : ""}Page ${page} of ${pages}${page < pages ? ` <a href="/news?page=${page + 1}">Older &rarr;</a>` : ""}</p>` : "";
-  const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers, written by ${esc(AUTHOR)}. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${cards}${pager}</article>`;
+  const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${cards}${pager}</article>`;
   return { title: page > 1 ? `Football News and Match Previews, page ${page}` : "Football News and Match Previews", desc: "Match previews, team talk and football explainers from GoalDossier, written with the numbers behind each game.", path: "/news", body, noindex: page > 1, ld: [] };
 }
 
@@ -324,14 +347,16 @@ export function newsPostPage(ctx, slug) {
   const more = publishedPosts().filter((x) => x.slug !== p.slug).slice(0, 3);
   const moreHtml = more.length ? `<h2>More from GoalDossier News</h2><ul>${more.map((x) => `<li><a href="/news/${x.slug}">${esc(x.title)}</a></li>`).join("")}</ul>` : "";
   const body = `${crumbHtml([["Home", "/"], ["News", "/news"], [p.title, `/news/${p.slug}`]])}<article class="prose page news-post"><img class="news-banner" src="/news/${p.slug}/banner.png" width="1200" height="630" alt="${esc(p.title)} - GoalDossier News"><h1>${esc(p.title)}</h1>
-<p class="byline"><small>By ${esc(p.author)}, ${esc(AUTHOR_ROLE)} · ${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></p>
-${renderMarkdown(p.body)}${matchHtml}${srcHtml}
+<p class="byline"><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></p>
+${renderMarkdown(p.body)}${matchHtml}${srcHtml}${relatedReadsHtml(ctx, p)}
 <p><small>Predictions are estimates, not promises. GoalDossier is for adults aged 18 and over. Please read our <a href="/responsible-gambling">responsible gambling</a> page.</small></p>${moreHtml}</article>`;
   const ld = [{ "@context": "https://schema.org", "@type": "Article", headline: p.title, description: p.summary, datePublished: p.publishedAt, dateModified: p.updatedAt, mainEntityOfPage: url, image: [`${ctx.origin}/news/${p.slug}/banner.png`],
-    author: { "@type": "Person", name: p.author, jobTitle: AUTHOR_ROLE }, publisher: { "@type": "Organization", name: "GoalDossier", logo: { "@type": "ImageObject", url: `${ctx.origin}/assets/icon-512.png` } } }];
+    author: { "@type": "Organization", name: "GoalDossier" }, publisher: { "@type": "Organization", name: "GoalDossier", logo: { "@type": "ImageObject", url: `${ctx.origin}/assets/icon-512.png` } } }];
   return { title: `${p.title} | GoalDossier News`, desc: p.summary, path: `/news/${p.slug}`, body, noindex: false, ld, image: `${ctx.origin}/news/${p.slug}/banner.png`, imageAlt: `${p.title} - GoalDossier News`, ogType: "article" };
 }
 
 // ---------- helpers for the admin screens ----------
 export const adminSheets = (upcoming) => bigMatches(upcoming, 14).map((m) => ({ id: m.id, title: `${m.home.name} vs ${m.away.name}`, sub: `${m.league.name} · ${kickLabel(m.ts)}`, text: factSheet(m).join("\n") }));
-export const adminMatchOptions = (upcoming) => bigMatches(upcoming, 40).map((m) => ({ path: matchPath(m), label: `${m.home.name} vs ${m.away.name} (${m.league.name})` }));
+export const adminMatchOptions = (upcoming) => [...(upcoming || [])]
+  .sort((a, b) => (a.ts || 0) - (b.ts || 0))
+  .map((m) => ({ path: matchPath(m), label: `${m.home.name} vs ${m.away.name} (${m.league.name})` }));

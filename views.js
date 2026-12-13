@@ -93,6 +93,11 @@ function oddBtn(m, d, extra = "") {
   return `<button type="button" class="odd${extra}" data-mid="${m.id}" data-k="${esc(d.k)}" data-odd="${ok ? odd.toFixed(2) : ""}" data-pick="${esc(d.pick)}" data-teams="${esc(m.home.name)} v ${esc(m.away.name)}"${d.calc ? ' data-calc="1"' : ""}${ok ? "" : " disabled"} aria-label="${esc(d.pick)} ${ok ? odd.toFixed(2) : "no price"}"><small>${esc(d.label)}</small><b>${d.calc && ok ? "~" : ""}${fmtOdd(odd)}</b></button>`;
 }
 
+function articleLinkFor(m, ctx) {
+  const mp = matchPath(m);
+  const a = ((ctx && ctx.articles) || []).find((p) => p.matchPath === mp);
+  return a ? `<aside class="match-article"><p><strong>Read the preview</strong></p><a href="/news/${esc(a.slug)}">${esc(a.title)}</a></aside>` : "";
+}
 const starBtn = (m) => `<button type="button" class="star" data-fav data-mid="${m.id}" data-home="${esc(m.home.name)}" data-away="${esc(m.away.name)}" data-league="${esc(m.league.name)}" data-ts="${m.ts}" data-path="${esc(matchPath(m))}" aria-label="Save ${esc(m.home.name)} v ${esc(m.away.name)}" aria-pressed="false">☆</button>`;
 
 // The model's split between home, draw and away as one segmented bar (the shares add up to 100).
@@ -1852,6 +1857,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null })
   ${matchStageHtml(m, standings, nextFor)}
   ${matchLayoutHtml(m, standings)}
   <section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${analysis(m).map((t) => `<p>${esc(t)}</p>`).join("")}<p class="an5-u">Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
+  ${articleLinkFor(m, ctx)}
   ${faq.length ? faqHtml(faq, `${m.home.name} vs ${m.away.name}: questions and answers`) : ""}
   ${joinBlock()}
   ${related.length ? `<section class="block"><div class="block-head"><h2>More ${esc(m.league.name)} matches</h2><a href="${lgHref}">League page</a></div><div class="fxg-list">${related.map((x) => matchRow(x)).join("")}</div></section>` : ""}

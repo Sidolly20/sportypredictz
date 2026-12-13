@@ -197,7 +197,7 @@ function route(build, { maxAge = 60, needsBoard = false, needsRecord = false } =
       const board = { ...board0, matches: annotate(board0.matches, live.matches, done.results) };
       rememberFinished(board.matches);
       const ctx = makeCtx(req, board, live);
-      ctx.matches = board.matches; ctx.updatedAt = board.updatedAt; ctx.dayCounts = dayCountsFor(board.matches);
+      ctx.matches = board.matches; ctx.updatedAt = board.updatedAt; ctx.dayCounts = dayCountsFor(board.matches); ctx.articles = publishedPosts();
       ctx.liveItems = liveItems(board.matches, live.matches);
       if (needsRecord) ctx.record = await getRecord();
       logPicks(board.matches); settleFinished(board.matches);
@@ -793,7 +793,7 @@ app.get("/admin/blog/edit", async (req, res) => {
     if (req.query.slug) {
       const post = getPost(String(req.query.slug));
       if (!post) return res.redirect(303, "/admin/blog?r=" + encodeURIComponent("That article was not found."));
-      return editPageOf(res, d, { post, isNew: false, flash: flashOf(req) });
+      return editPageOf(res, d, { post: post.pending ? { ...post, ...post.pending } : post, isNew: false, flash: flashOf(req) });
     }
     const post = newPost();
     const ideaId = String(req.query.idea || "");
@@ -832,9 +832,9 @@ app.post("/admin/blog/save", blogForm, async (req, res) => {
       const post = { ...(cur || newPost()), title: String(form.title || ""), summary: String(form.summary || ""), body: String(form.body || ""), sources: String(form.sources || ""), notes: String(form.notes || ""), matchPath: mt.path };
       return editPageOf(res, d, { post, isNew: !cur, flash: "Preview only. Nothing is saved yet. Press Save draft or Publish to keep it.", preview: renderMarkdown(post.body) });
     }
-    const { post, problems } = await savePost(form, act);
-    if (problems.length) return editPageOf(res, d, { post, isNew: false, problems, flash: "Saved as a draft. It was not published." });
-    res.redirect(303, `/admin/blog/edit?slug=${encodeURIComponent(post.slug)}&r=${encodeURIComponent(act === "publish" ? "Published. It is live at /news/" + post.slug : "Draft saved.")}`);
+    const { post, problems, pending } = await savePost(form, act);
+    if (problems.length) return editPageOf(res, d, { post: pending ? { ...post, ...post.pending } : post, isNew: false, problems, flash: pending ? "Not published. Your edits are saved, and the live article is unchanged." : "Saved as a draft. It was not published." });
+    res.redirect(303, `/admin/blog/edit?slug=${encodeURIComponent(post.slug)}&r=${encodeURIComponent(pending ? "Saved. The live article is unchanged until you press Publish." : act === "publish" ? "Published. It is live at /news/" + post.slug : "Draft saved.")}`);
   } catch (e) { res.redirect(303, "/admin/blog?r=" + encodeURIComponent(`Not saved: ${e.message}`)); }
 });
 

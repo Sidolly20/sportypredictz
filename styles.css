@@ -2096,3 +2096,12 @@ h3 { font-family: var(--display); }
 .bt-item { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); text-decoration: none; font-size: .78rem; }
 .bt-ring { width: 56px; height: 56px; border-radius: 999px; border: 1px solid var(--line2); display: flex; align-items: center; justify-content: center; color: var(--brass); }
 .bt-item small { color: var(--mute); font-size: .7rem; }
+
+.related-reads { margin-top: 28px; padding: 16px 18px; border: 1px solid var(--line2); border-radius: 12px; background: var(--ink2); }
+.related-reads p { margin: 0 0 8px; color: var(--brass); }
+.related-reads ul { margin: 0; padding-left: 18px; }
+.related-reads li { margin: 4px 0; }
+
+.match-article { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 12px; background: var(--ink2); }
+.match-article p { margin: 0 0 6px; color: var(--brass); }
+.match-article a { color: var(--text); }
