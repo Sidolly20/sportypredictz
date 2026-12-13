@@ -332,14 +332,28 @@ const dateLong = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "nume
 const readMins = (md) => Math.max(1, Math.round(wordCount(md) / 200));
 const PER_PAGE = 12;
 
+const tagOf = (p) => {
+  if (p.matchPath) return { label: "MATCH PREVIEW", cls: "tag-match" };
+  if (/\breview\b/i.test(p.title || "")) return { label: "REVIEW", cls: "tag-review" };
+  return { label: "NEWS", cls: "tag-news" };
+};
+
 export function newsIndexPage(ctx, pageNo = 1) {
   const all = publishedPosts();
   const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
   const page = Math.min(Math.max(1, Number(pageNo) || 1), pages);
   const list = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-  const cards = list.length
-    ? `<ul class="news-list">${list.map((p) => `<li><a href="/news/${p.slug}"><img src="/news/${p.slug}/banner.png?w=600&v=3" width="600" height="315" loading="lazy" alt="${esc(p.title)}"><strong>${esc(p.title)}</strong></a><span>${esc(p.summary)}</span><span><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></span></li>`).join("")}</ul>`
-    : `<p>No articles yet. Check back soon.</p>`;
+  const feature = list[0];
+  const rest = list.slice(1);
+  const featured = feature ? (() => {
+    const tg = tagOf(feature);
+    return `<a class="nf" href="/news/${feature.slug}"><img class="nf-img" src="/news/${feature.slug}/banner.png?w=800&v=3" width="800" height="420" loading="eager" alt="${esc(feature.title)}"><span class="tag ${tg.cls}">${tg.label}</span><h2>${esc(feature.title)}</h2><p>${esc(feature.summary)}</p><small>${esc(dateLong(feature.publishedAt))} · ${readMins(feature.body)} min read</small></a>`;
+  })() : "";
+  const rows = rest.length ? `<ul class="nl">${rest.map((p) => {
+    const tg = tagOf(p);
+    return `<li><a href="/news/${p.slug}"><img class="nl-thumb" src="/news/${p.slug}/banner.png?w=300&v=3" width="120" height="66" loading="lazy" alt=""><span><span class="tag ${tg.cls}">${tg.label}</span><strong>${esc(p.title)}</strong><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></span></a></li>`;
+  }).join("")}</ul>` : "";
+  const cards = list.length ? `<div class="nwrap">${featured}${rows}</div>` : `<p>No articles yet. Check back soon.</p>`;
   const pager = pages > 1 ? `<p class="pager">${page > 1 ? `<a href="/news${page > 2 ? `?page=${page - 1}` : ""}">&larr; Newer</a> ` : ""}Page ${page} of ${pages}${page < pages ? ` <a href="/news?page=${page + 1}">Older &rarr;</a>` : ""}</p>` : "";
   const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${cards}${pager}</article>`;
   return { title: page > 1 ? `Football News and Match Previews, page ${page}` : "Football News and Match Previews", desc: "Match previews, team talk and football explainers from GoalDossier, written with the numbers behind each game.", path: "/news", body, noindex: page > 1, ld: [] };
@@ -354,7 +368,7 @@ export function newsPostPage(ctx, slug) {
   const matchHtml = p.matchPath ? `<p><strong>Related:</strong> <a href="${esc(p.matchPath)}">${esc(p.matchLabel || "Match prediction and odds")}</a></p>` : "";
   const moreHtml = ""; // the "Read next" box already lists the other articles
   const body = `${crumbHtml([["Home", "/"], ["News", "/news"], [p.title, `/news/${p.slug}`]])}<article class="prose page news-post"><img class="news-banner" src="/news/${p.slug}/banner.png?v=3" width="1200" height="630" alt="${esc(p.title)} - GoalDossier News"><h1>${esc(p.title)}</h1>
-<p class="byline"><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></p>
+<p class="byline"><span class="tag ${tagOf(p).cls}">${tagOf(p).label}</span><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></p>
 ${renderMarkdown(p.body)}${matchHtml}${srcHtml}${relatedReadsHtml(ctx, p)}
 <p><small>Predictions are estimates, not promises. GoalDossier is for adults aged 18 and over. Please read our <a href="/responsible-gambling">responsible gambling</a> page.</small></p>${moreHtml}</article>`;
   const ld = [{ "@context": "https://schema.org", "@type": "Article", headline: p.title, description: p.summary, datePublished: p.publishedAt, dateModified: p.updatedAt, mainEntityOfPage: url, image: [`${ctx.origin}/news/${p.slug}/banner.png?v=3`],
