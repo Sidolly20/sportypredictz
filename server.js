@@ -170,6 +170,25 @@ async function finalScoresFor(matches, liveList, resultList) {
     .map((x) => ({ id: x.id, score: x.score, status: x.status || "Full time" }));
 }
 
+function dayCountsFor(matches) {
+  const t = todayKey();
+  const tm = addDays(t, 1);
+  const wk = new Set();
+  for (let i = 0; i < 7; i++) {
+    const k = addDays(t, i);
+    const dow = new Date(k + "T12:00:00Z").getUTCDay();
+    if (dow === 5 || dow === 6 || dow === 0) wk.add(k);
+  }
+  const c = { today: 0, tomorrow: 0, weekend: 0 };
+  for (const m of matches) {
+    const k = dayKey(m.ts);
+    if (k === t) c.today++;
+    if (k === tm) c.tomorrow++;
+    if (wk.has(k)) c.weekend++;
+  }
+  return c;
+}
+
 function route(build, { maxAge = 60, needsBoard = false, needsRecord = false } = {}) {
   return async (req, res) => {
     try {
@@ -178,7 +197,7 @@ function route(build, { maxAge = 60, needsBoard = false, needsRecord = false } =
       const board = { ...board0, matches: annotate(board0.matches, live.matches, done.results) };
       rememberFinished(board.matches);
       const ctx = makeCtx(req, board, live);
-      ctx.matches = board.matches; ctx.updatedAt = board.updatedAt;
+      ctx.matches = board.matches; ctx.updatedAt = board.updatedAt; ctx.dayCounts = dayCountsFor(board.matches);
       ctx.liveItems = liveItems(board.matches, live.matches);
       if (needsRecord) ctx.record = await getRecord();
       logPicks(board.matches); settleFinished(board.matches);

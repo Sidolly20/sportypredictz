@@ -1,3 +1,4 @@
+const ICO_MENU = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M4 6l16 0" /> <path d="M4 12l16 0" /> <path d="M4 18l16 0" /></svg>`;
 const ICO_BRAIN = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M15.5 13a3.5 3.5 0 0 0 -3.5 3.5v1a3.5 3.5 0 0 0 7 0v-1.8" /> <path d="M8.5 13a3.5 3.5 0 0 1 3.5 3.5v1a3.5 3.5 0 0 1 -7 0v-1.8" /> <path d="M17.5 16a3.5 3.5 0 0 0 0 -7h-.5" /> <path d="M19 9.3v-2.8a3.5 3.5 0 0 0 -7 0" /> <path d="M6.5 16a3.5 3.5 0 0 1 0 -7h.5" /> <path d="M5 9.3v-2.8a3.5 3.5 0 0 1 7 0v10" /></svg>`;
 const ICO_LIST = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M13 5h8" /> <path d="M13 9h5" /> <path d="M13 15h8" /> <path d="M13 19h5" /> <path d="M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /></svg>`;
 // views.js - turns data into HTML pages (rendered on the server, so Google and phones get real content at once).
@@ -295,7 +296,7 @@ function matchAngle(m, standings) {
     const mk = (price) => (1 / price) * 100;
     const gapH = num(p.home_win_pct) - mk(o.home_win), gapA = num(p.away_win_pct) - (num(o.away_win) ? mk(o.away_win) : 0);
     const side = Math.abs(gapH) >= Math.abs(gapA) ? { t: h, g: gapH, pct: num(p.home_win_pct), price: o.home_win } : { t: a, g: gapA, pct: num(p.away_win_pct), price: o.away_win };
-    if (Math.abs(side.g) >= 4) C.push({ score: 8 + jit("value"), text: `${side.t}: model ${Math.round(side.pct)}% vs price ${Math.round(mk(side.price))}%, a ${Math.abs(Math.round(side.g))}-point ${side.g > 0 ? "edge" : "shortfall"}.` });
+    if (Math.abs(side.g) >= 4) C.push({ score: 8 + jit("value"), text: `${side.t}: model ${Math.round(side.pct)}% vs price ${Math.round(mk(side.price))}%, a ${Math.abs(Math.round(side.g))}-point ${side.g > 0 ? "price above our chance" : "price below our chance"}.` });
   }
   const xg = p && p.expected_goals;
   if (xg && num(xg.home) !== null && num(xg.away) !== null) {
@@ -513,12 +514,15 @@ export function layout(ctx, o) {
   const t = ctx.ticker;
   const topLeagues = (ctx.leagues || []).slice(0, 6);
   const nav = (href, label, extra = "") => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${extra}</a>`;
+  const dc = ctx.dayCounts || {};
+  const dayTab = (href, label, n) => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${n ? `<small>${n}</small>` : ""}</a>`;
   const chrome = `<header class="top"><div class="top-in">
   <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a>
-  <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span></div>
-  <nav class="mainnav" aria-label="Main">${nav("/football-predictions-today", "Today")}${nav("/football-predictions-tomorrow", "Tomorrow")}${nav("/predictions/weekend-match-predictions", "Weekend")}${nav("/the-know-how", "Know-How")}${nav("/leagues", "Leagues")}${nav("/live", "Live", ` <i class="live-dot" id="liveCount"${ctx.liveCount ? "" : " hidden"}>${ctx.liveCount || 0}</i>`)}${nav("/results", "Results")}</nav>
+  <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span><details class="menu-d"><summary class="top-ico" aria-label="Menu" title="Menu">${ICO_MENU}</summary><div class="menu-p"><a href="/live">Live scores</a><a href="/the-know-how">Guides</a><a href="/leagues">Leagues</a><a href="/results">Results</a><a href="/favourites">Saved matches</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/responsible-gambling">Responsible gambling</a></div></details></div>
+  <nav class="daysw" aria-label="Choose a day">${dayTab("/football-predictions-today", "Today", dc.today)}${dayTab("/football-predictions-tomorrow", "Tomorrow", dc.tomorrow)}${dayTab("/predictions/weekend-match-predictions", "Weekend", dc.weekend)}</nav>
+  <nav class="linkrow" aria-label="More">${nav("/the-know-how", "Guides")}${nav("/leagues", "Leagues")}${nav("/results", "Results")}</nav>
 </div></header>
-<div class="ticker" aria-label="Live scores and next matches"><a class="ticker-label${t.label === "LIVE" ? " live" : ""}" id="tickerLabel" href="/live">${t.label === "LIVE" ? "Live" : "Next up"}</a><div class="ticker-window"><div class="ticker-track" id="ticker">${t.items}</div></div></div>`;
+`;
   const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -674,7 +678,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
     [pool.length, pool.length === 1 ? "match" : "matches"],
     [groups.length, groups.length === 1 ? "league" : "leagues"],
     [withPick.length, "with a clear pick"],
-    ...(rec && rec.total >= 20 && rec.rate !== null ? [[`${rec.rate}%`, `of ${rec.total} settled picks won`]] : [])
+    ...(rec && rec.total >= 20 && rec.rate !== null ? [[`${rec.rate}%`, `of ${rec.total} settled picks won${rec.total < 100 ? " (small sample, early results)" : ""}`]] : [])
   ].map(([n, l]) => `<div><dt>${esc(String(n))}</dt><dd>${esc(l)}</dd></div>`).join("");
   const podHtml = pod ? (() => { const tp = podPick(pod), vs = fairOf(pod, tp.k);
     return `<a class="pod" href="${matchPath(pod)}" ${rowAttrs(pod, tp.k)} data-card><span class="pod-k">Pick of the day</span><span class="pod-lg">${lgIcon(pod.league)}${esc(pod.league.name)}</span>
@@ -688,7 +692,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   const body = `
   <section class="hz" aria-labelledby="h1">
     <div class="hz-copy">
-      <p class="hz-date"><time datetime="${new Date().toISOString()}">${esc(longDate(Date.now()))}</time>${liveNow ? ` <span class="hz-live">${liveNow} live now</span>` : ""}</p>
+      <p class="hz-date"><time datetime="${new Date().toISOString()}">${esc(longDate(Date.now()))}</time><span class="ph5-u"> · Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</span>${liveNow ? ` <span class="hz-live">${liveNow} live now</span>` : ""}</p>
       <h1 id="h1">${esc(h1)}</h1>
       <p class="hz-lede">${pool.length ? `${plural(pool.length, "match")} across ${plural(groups.length, "league")}, each with win probabilities, bookmaker odds and a model pick. ${withPick.length} ${withPick.length === 1 ? "has" : "have"} a clear pick right now.` : "Matches appear here as soon as the odds feed adds them."}</p>
       <div class="hz-cta"><a class="btn solid" href="/football-predictions-today">All ${pool.length || ""} matches</a><a class="btn" href="/build-slip">Build an AI slip</a></div>
@@ -1171,7 +1175,7 @@ function compareTable(m) {
     ["Market win chance", imp(o.home_win), imp(o.away_win), pctTxt, 1],
     ["Win odds", num(o.home_win), num(o.away_win), fmtOdd, -1],
     ["Expected goals", num(xg.home), num(xg.away), (v) => (v === null ? "–" : v.toFixed(1)), 1],
-    ["Model edge", p ? edgeOf(p.home_win_pct, o.home_win) : null, p ? edgeOf(p.away_win_pct, o.away_win) : null, (v) => (v === null ? "–" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`), 1]
+    ["Price gap", p ? edgeOf(p.home_win_pct, o.home_win) : null, p ? edgeOf(p.away_win_pct, o.away_win) : null, (v) => (v === null ? "–" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`), 1]
   ].filter((r) => r[1] !== null || r[2] !== null);
   if (!rows.length) return "";
   const cell = (v, other, f, dir) => `<td class="${v !== null && other !== null && (v - other) * dir > 0 ? "win" : ""}">${f(v)}</td>`;
@@ -1325,7 +1329,7 @@ function matchModules(m, standings) {
     const mk = (price) => (1 / price) * 100;
     const gapH = num(p.home_win_pct) - mk(o.home_win), gapA = num(p.away_win_pct) - (num(o.away_win) ? mk(o.away_win) : 0);
     const side = Math.abs(gapH) >= Math.abs(gapA) ? { t: h, g: gapH, pct: num(p.home_win_pct), price: o.home_win } : { t: a, g: gapA, pct: num(p.away_win_pct), price: o.away_win };
-    if (Math.abs(side.g) >= 4) add("value", 8, modHtml("value", "Model vs price", `${Math.abs(Math.round(side.g))} pts`, `${side.t} ${side.g > 0 ? "edge" : "shortfall"}`,
+    if (Math.abs(side.g) >= 4) add("value", 8, modHtml("value", "Model vs price", `${Math.abs(Math.round(side.g))} pts`, `${side.t} ${side.g > 0 ? "price above our chance" : "price below our chance"}`,
       `<div class="v4-pair"><span>Model ${Math.round(side.pct)}%</span><span>Price ${Math.round(mk(side.price))}%</span></div>`));
   }
   const xg = p && p.expected_goals;
@@ -1785,7 +1789,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null })
     const cells = list.filter((d) => num(d.odd) && d.odd > 1).map((d) => `<div class="mkcell">${oddBtn(m, d)}${num(d.pct) !== null ? `<small>Model ${Math.round(d.pct)}%</small>` : ""}</div>`).join("");
     return cells ? `<div class="mkgroup"><h3>${title}</h3><div class="mkgrid">${cells}</div></div>` : "";
   };
-  const faq = matchFaq(m);
+  const faq = [];
   const keep = [["Today's predictions", "/football-predictions-today", "Every match on today's list"], ["Tomorrow's predictions", "/football-predictions-tomorrow", "Every match on tomorrow's list"], ["Results", "/results", "Finished matches and how picks landed"], ["Track record", "/track-record", "Every settled pick the site keeps"], ["How we predict", "/how-we-predict", "How the model works and what it cannot do"]];
   const clubs = TEAMS.filter((t) => isClub(m.home.name, t) || isClub(m.away.name, t));
   const body = `${crumbs([["Home", "/"], [m.league.name, lgHref], [`${m.home.name} vs ${m.away.name}`, path]])}
