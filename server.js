@@ -363,6 +363,15 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
     return route(async ({ ctx, board }) => {
       if (!m) return null;
       const related = board.matches.filter((x) => x.league.id === m.league.id && x.id !== m.id).slice(0, 5);
+      const doneRes = await withTimeout(getResults(), 6000, { results: [] });
+      const storedRes = await withTimeout(loadMatchesBetween(dayKey(Date.now() - 60 * 864e5), todayKey()).catch(() => []), 5000, []);
+      const pool = dedupeFixtures([...(doneRes.results || []), ...(storedRes || [])]).filter((x) => x.score && x.score.home != null && x.score.away != null);
+      const formOf = (name) => pool.filter((x) => x.home.name === name || x.away.name === name).sort((a, b) => b.ts - a.ts).slice(0, 5);
+      const past = {
+        homeForm: formOf(m.home.name),
+        awayForm: formOf(m.away.name),
+        meetings: pool.filter((x) => (x.home.name === m.home.name && x.away.name === m.away.name) || (x.home.name === m.away.name && x.away.name === m.home.name)).sort((a, b) => b.ts - a.ts).slice(0, 5),
+      };
       let standings = null;
       for (const g of groupOf(m.league.id)) { standings = await withTimeout(getStandings(g), 4000, null); if (standings) break; }
       const later = board.matches.filter((x) => x.ts > m.ts && x.id !== m.id).sort((x, y) => x.ts - y.ts);
@@ -370,7 +379,7 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
         home: later.find((x) => x.home.name === m.home.name || x.away.name === m.home.name) || null,
         away: later.find((x) => x.home.name === m.away.name || x.away.name === m.away.name) || null
       };
-      return V.matchPage(ctx, { m: m.fromFixtures ? m : ctx.scoresFor(m), related, standings, nextFor });
+      return V.matchPage(ctx, { m: m.fromFixtures ? m : ctx.scoresFor(m), related, standings, nextFor, past });
     }, { maxAge: 45 })(req, res);
   } catch (err) {
     console.error("Match error:", err.message);

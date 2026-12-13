@@ -1193,7 +1193,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
         ${moversHtml(standings, snapshot)}
       </div>
       <aside class="lgb-side">
-        <section class="lgb-table"><h2>Table</h2>${standingsTable(standings) || `<p class="mut">The table for ${esc(league.name)} is not in our data yet. Fixtures and picks still update as usual.</p>`}</section>
+        ${leagueNumbersHtml(league, recent)}<section class="lgb-table"><h2>Table</h2>${standingsTable(standings) || `<p class="mut">The table for ${esc(league.name)} is not in our data yet. Fixtures and picks still update as usual.</p>`}</section>
         <section class="lgb-others"><h2>More leagues</h2><div class="leaguegrid">${allLeagues.filter((l) => l.id !== league.id).slice(0, 10).map((l) => `<a class="lgcard" href="${leaguePath(l)}">${lgIcon(l)}<span>${esc(l.name)}</span></a>`).join("")}</div></section>
       </aside>
     </div>
@@ -1723,6 +1723,72 @@ export const isClub = (name, team) => team.aliases.some((a) => clubKey(a) === cl
 export const teamMatches = (matches, team) => matches.filter((m) => isClub(m.home.name, team) || isClub(m.away.name, team));
 
 const ordinal = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+// ---- data blocks: built from results and details we already hold, no generated prose ----
+function teamNumbersHtml(team, past) {
+  const played = (past || []).filter((m) => m.score && m.score.home != null && m.score.away != null);
+  if (!played.length) return "";
+  let w = 0, d = 0, l = 0, hw = 0, hd = 0, hl = 0, aw = 0, ad = 0, al = 0, gf = 0, ga = 0, cs = 0, nh = 0, na = 0;
+  for (const m of played) {
+    const home = isClub(m.home.name, team);
+    const f = home ? m.score.home : m.score.away;
+    const a = home ? m.score.away : m.score.home;
+    gf += f; ga += a; if (a === 0) cs++;
+    const r = f > a ? "w" : f === a ? "d" : "l";
+    if (r === "w") w++; else if (r === "d") d++; else l++;
+    if (home) { nh++; if (r === "w") hw++; else if (r === "d") hd++; else hl++; }
+    else { na++; if (r === "w") aw++; else if (r === "d") ad++; else al++; }
+  }
+  const n = played.length;
+  const pg = (x) => (x / n).toFixed(2);
+  const rec = (a, b, c) => `${a}-${b}-${c}`;
+  const rows = [
+    ["Played", n],
+    ["Record (W-D-L)", rec(w, d, l)],
+    ["Home record (W-D-L)", nh ? rec(hw, hd, hl) : "No home games yet"],
+    ["Away record (W-D-L)", na ? rec(aw, ad, al) : "No away games yet"],
+    ["Goals scored", `${gf} (${pg(gf)} per game)`],
+    ["Goals conceded", `${ga} (${pg(ga)} per game)`],
+    ["Clean sheets", cs],
+  ];
+  return `<section class="block"><div class="block-head"><h2>${esc(team.name)} season numbers</h2></div><div class="tablewrap"><table class="numtbl"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join("")}</tbody></table></div><p class="mut">Based on ${n} finished ${n === 1 ? "match" : "matches"} in our data.</p></section>`;
+}
+
+function leagueNumbersHtml(league, recent) {
+  const played = (recent || []).filter((m) => m.score && m.score.home != null && m.score.away != null);
+  if (played.length < 3) return "";
+  let goals = 0, hw = 0, dr = 0, aw = 0, over = 0, btts = 0;
+  for (const m of played) {
+    const f = m.score.home, a = m.score.away;
+    goals += f + a;
+    if (f > a) hw++; else if (f === a) dr++; else aw++;
+    if (f + a > 2.5) over++;
+    if (f > 0 && a > 0) btts++;
+  }
+  const n = played.length;
+  const pct = (x) => `${Math.round((100 * x) / n)}%`;
+  const rows = [
+    ["Matches counted", n],
+    ["Goals per game", (goals / n).toFixed(2)],
+    ["Home wins", pct(hw)],
+    ["Draws", pct(dr)],
+    ["Away wins", pct(aw)],
+    ["Over 2.5 goals", pct(over)],
+    ["Both teams scored", pct(btts)],
+  ];
+  return `<section class="block lgb-numbers"><div class="block-head"><h2>${esc(league.name)} numbers</h2></div><div class="tablewrap"><table class="numtbl"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join("")}</tbody></table></div><p class="mut">Based on ${n} finished matches in our data.</p></section>`;
+}
+
+function venueHtml(m) {
+  if (!m.stadium && !m.city) return "";
+  const rows = [
+    ["Kick-off", longDate(m.ts)],
+    ["Competition", m.league.name],
+    ["Venue", m.stadium || "Not in our data yet"],
+    ["City", m.city || "Not in our data yet"],
+  ];
+  return `<section class="block venue-block"><div class="block-head"><h2>Match venue and details</h2></div><div class="tablewrap"><table class="numtbl"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(String(v))}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+
 export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [], knownLeague = null, info = null }) {
   const path = `/team/${team.slug}`;
   const upcoming = matches.filter((m) => !m.res || m.res.state === "pre").sort((a, b) => a.ts - b.ts);
@@ -1793,7 +1859,7 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
   ${formBlock}
   ${picks.length ? `<section class="block"><div class="block-head"><h2>${esc(team.name)}: strongest model picks</h2></div><div class="catgrid small">${picks.map((x) => `<a class="catcard" href="${matchPath(x.m)}"><b>${esc(x.m.home.name)} vs ${esc(x.m.away.name)}</b><span>${esc(x.tp.label)} · ${Math.round(x.tp.pct)}% model</span></a>`).join("")}</div></section>` : ""}
   <section class="block"><div class="block-head"><h2>Upcoming ${esc(team.name)} matches</h2></div>${upcoming.length ? upcoming.map(matchRow).join("") : `<div class="empty">No upcoming matches on our list yet.</div>`}</section>
-  ${recent.length ? `<section class="block"><div class="block-head"><h2>Recent ${esc(team.name)} results</h2></div><div class="catgrid small">${recent.slice(0, 10).map((m) => `<a class="catcard" href="${matchPath(m)}"><b>${esc(m.home.name)} ${m.score.home}-${m.score.away} ${esc(m.away.name)}</b><span>${esc(m.league.name)} · ${shortDate(m.ts)}</span></a>`).join("")}</div></section>` : ""}
+  ${teamNumbersHtml(team, past)}${recent.length ? `<section class="block"><div class="block-head"><h2>Recent ${esc(team.name)} results</h2></div><div class="catgrid small">${recent.slice(0, 10).map((m) => `<a class="catcard" href="${matchPath(m)}"><b>${esc(m.home.name)} ${m.score.home}-${m.score.away} ${esc(m.away.name)}</b><span>${esc(m.league.name)} · ${shortDate(m.ts)}</span></a>`).join("")}</div></section>` : ""}
   <section class="prose"><h2>How to read ${esc(team.name)} predictions</h2><p>Each pick comes from bookmaker odds with the margin taken out, and a model read of the match. Predictions are estimates, not guarantees. See <a href="/how-we-predict">how we predict</a> for what the model can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>${leagues.length ? `<p>On our list, ${esc(team.name)} appear in ${leagues.map((l) => esc(l)).join(" and ")}.</p>` : ""}</section>
   ${faqHtml(faq, `${team.name}: frequently asked questions`)}
   ${matesBlock}
@@ -1815,7 +1881,27 @@ export function teamsIndexPage(ctx, { teams }) {
   return { title: `Football Team Predictions, Odds & Results | ${SITE_NAME}`, desc: "Team pages for popular clubs such as Arsenal, Chelsea, Real Madrid and Barcelona: upcoming matches, model picks, odds and recent results.", path: "/teams", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Teams", "/teams"]])] };
 }
 
-export function matchPage(ctx, { m, related, standings = null, nextFor = null }) {
+// Recent form (last five results for each side) and the last meetings between the two teams.
+function formBlockHtml(m, past) {
+  if (!past) return "";
+  const tile = (x, name) => {
+    const home = x.home.name === name;
+    const f = home ? x.score.home : x.score.away;
+    const a = home ? x.score.away : x.score.home;
+    return { r: f > a ? "W" : f === a ? "D" : "L", t: `${x.home.name} ${x.score.home}-${x.score.away} ${x.away.name}` };
+  };
+  const row = (name, list) => list.length
+    ? `<div class="fm-row"><b>${esc(name)}</b><span class="fm-tiles">${list.map((x) => { const t = tile(x, name); return `<i class="fm-${t.r}" title="${esc(t.t)}">${t.r}</i>`; }).join("")}</span></div>`
+    : "";
+  const formRows = row(m.home.name, past.homeForm || []) + row(m.away.name, past.awayForm || []);
+  const meet = (past.meetings || []).length
+    ? `<div class="tablewrap"><table class="numtbl"><tbody>${past.meetings.map((x) => `<tr><th>${esc(shortDate(x.ts))}</th><td>${esc(x.home.name)} ${x.score.home}-${x.score.away} ${esc(x.away.name)}</td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="mut">No earlier meetings between these two clubs in our data.</p>`;
+  if (!formRows && !(past.meetings || []).length) return "";
+  return `<section class="block form-block"><div class="block-head"><h2>Recent form and last meetings</h2></div>${formRows ? `<div class="fm-wrap">${formRows}</div>` : `<p class="mut">Recent results are not in our data yet.</p>`}<h3>Last meetings</h3>${meet}</section>`;
+}
+
+export function matchPage(ctx, { m, related, standings = null, nextFor = null, past = null }) {
   const path = matchPath(m);
   const p = m.prediction;
   const mk = marketsOf(m);
@@ -1853,10 +1939,10 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null })
   <div class="m30-b"><section class="block"><h2>Odds and model chances</h2><p class="mnote show">Tap a price to add it to your pick slip.</p>
     ${groupBlock("Match result", mk["1x2"])}${groupBlock("Goals", mk.goals)}${groupBlock("Both teams to score", mk.btts)}${groupBlock("Double chance <small>(calculated)</small>", mk.dc)}
   </section></div></div>
-  ${compareTable(m) ? `<section class="block"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: head-to-head numbers</h2><div class="tablewrap">${compareTable(m)}</div><p class="mnote show">The brighter side leads on that line. Edge is model chance × odds − 1.</p></section>` : ""}
+  ${formBlockHtml(m, past)}${compareTable(m) ? `<section class="block"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: head-to-head numbers</h2><div class="tablewrap">${compareTable(m)}</div><p class="mnote show">The brighter side leads on that line. Edge is model chance × odds − 1.</p></section>` : ""}
   ${matchStageHtml(m, standings, nextFor)}
   ${matchLayoutHtml(m, standings)}
-  <section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${analysis(m).map((t) => `<p>${esc(t)}</p>`).join("")}<p class="an5-u">Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
+  ${venueHtml(m)}<section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${analysis(m).map((t) => `<p>${esc(t)}</p>`).join("")}<p class="an5-u">Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
   ${articleLinkFor(m, ctx)}
   ${faq.length ? faqHtml(faq, `${m.home.name} vs ${m.away.name}: questions and answers`) : ""}
   ${joinBlock()}
