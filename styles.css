@@ -2111,3 +2111,4 @@ h3 { font-family: var(--display); }
 .news-post th, .news-post td { padding: 9px 10px; border-bottom: 1px solid var(--line, #232c42); text-align: left; vertical-align: top; }
 .news-post th { color: var(--gold, #d8b467); font-weight: 700; white-space: nowrap; }
 .news-post td:first-child { font-weight: 600; }
+.related-reads ul + p { margin-top: 18px; }

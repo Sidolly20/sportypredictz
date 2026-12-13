@@ -352,8 +352,7 @@ export function newsPostPage(ctx, slug) {
   const src = parseSources(p.sources);
   const srcHtml = src.length ? `<h2>Sources</h2><ul>${src.map((s) => `<li>${s.url ? `<a href="${esc(s.url)}" rel="nofollow noopener noreferrer" target="_blank">${esc(s.name)}</a>` : esc(s.name)}</li>`).join("")}</ul>` : "";
   const matchHtml = p.matchPath ? `<p><strong>Related:</strong> <a href="${esc(p.matchPath)}">${esc(p.matchLabel || "Match prediction and odds")}</a></p>` : "";
-  const more = publishedPosts().filter((x) => x.slug !== p.slug).slice(0, 3);
-  const moreHtml = more.length ? `<h2>More from GoalDossier News</h2><ul>${more.map((x) => `<li><a href="/news/${x.slug}">${esc(x.title)}</a></li>`).join("")}</ul>` : "";
+  const moreHtml = ""; // the "Read next" box already lists the other articles
   const body = `${crumbHtml([["Home", "/"], ["News", "/news"], [p.title, `/news/${p.slug}`]])}<article class="prose page news-post"><img class="news-banner" src="/news/${p.slug}/banner.png?v=3" width="1200" height="630" alt="${esc(p.title)} - GoalDossier News"><h1>${esc(p.title)}</h1>
 <p class="byline"><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></p>
 ${renderMarkdown(p.body)}${matchHtml}${srcHtml}${relatedReadsHtml(ctx, p)}
