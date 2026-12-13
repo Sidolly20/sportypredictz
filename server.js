@@ -178,6 +178,7 @@ function route(build, { maxAge = 60, needsBoard = false, needsRecord = false } =
       const board = { ...board0, matches: annotate(board0.matches, live.matches, done.results) };
       rememberFinished(board.matches);
       const ctx = makeCtx(req, board, live);
+      ctx.matches = board.matches; ctx.updatedAt = board.updatedAt;
       ctx.liveItems = liveItems(board.matches, live.matches);
       if (needsRecord) ctx.record = await getRecord();
       logPicks(board.matches); settleFinished(board.matches);

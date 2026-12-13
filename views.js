@@ -1,3 +1,5 @@
+const ICO_BRAIN = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M15.5 13a3.5 3.5 0 0 0 -3.5 3.5v1a3.5 3.5 0 0 0 7 0v-1.8" /> <path d="M8.5 13a3.5 3.5 0 0 1 3.5 3.5v1a3.5 3.5 0 0 1 -7 0v-1.8" /> <path d="M17.5 16a3.5 3.5 0 0 0 0 -7h-.5" /> <path d="M19 9.3v-2.8a3.5 3.5 0 0 0 -7 0" /> <path d="M6.5 16a3.5 3.5 0 0 1 0 -7h.5" /> <path d="M5 9.3v-2.8a3.5 3.5 0 0 1 7 0v10" /></svg>`;
+const ICO_LIST = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M13 5h8" /> <path d="M13 9h5" /> <path d="M13 15h8" /> <path d="M13 19h5" /> <path d="M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /></svg>`;
 // views.js - turns data into HTML pages (rendered on the server, so Google and phones get real content at once).
 
 import {
@@ -481,12 +483,13 @@ export function tickerHtml(live, upcoming) {
 
 // ---------- layout ----------
 const FAV_ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a1020'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23d8b467' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5.5' fill='%23d8b467'/%3E%3C/svg%3E";
-function betTypesPanel() {
+function betTypesPanel(ctx) {
+  const counts = countsFor((ctx && ctx.matches) || []);
   const groups = GROUP_ORDER.map((g) => {
     const list = CATEGORIES.filter((c) => c.group === g);
-    return list.length ? `<div class="bt-g"><b>${esc(g)}</b>${list.map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}</div>` : "";
+    return list.length ? `<div class="bt-g"><b>${esc(g)}</b>${list.map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}${counts[c.slug] ? `<small class="bt-n">${counts[c.slug]}</small>` : ""}</a>`).join("")}</div>` : "";
   }).join("");
-  return `<details class="bt"><summary>Bet types<i aria-hidden="true"></i></summary><div class="bt-panel"><div class="bt-grid">${groups}</div><div class="bt-foot"><a href="/predictions">All bet types</a><a href="/predictions/weekend-match-predictions">Weekend picks</a><a href="/build-slip">AI slip builder</a><a href="/favourites">Saved matches</a></div></div></details>`;
+  return `<details class="bt"><summary class="top-ico" aria-label="Bet types" title="Bet types">${ICO_LIST}</summary><div class="bt-panel"><div class="bt-grid">${groups}</div><div class="bt-foot"><a href="/predictions">All bet types</a><a href="/predictions/weekend-match-predictions">Weekend picks</a><a href="/build-slip">AI slip builder</a><a href="/favourites">Saved matches</a></div></div></details>`;
 }
 // Notice bar set from the admin (siteSettings.js). Shown above the menu on every page.
 const noticeHash = (t) => { let h = 5381; for (const c of String(t)) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
@@ -512,7 +515,7 @@ export function layout(ctx, o) {
   const nav = (href, label, extra = "") => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${extra}</a>`;
   const chrome = `<header class="top"><div class="top-in">
   <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a>
-  <div class="top-right">${betTypesPanel()}<a class="top-cta" href="/build-slip">AI slip</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span></div>
+  <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span></div>
   <nav class="mainnav" aria-label="Main">${nav("/football-predictions-today", "Today")}${nav("/football-predictions-tomorrow", "Tomorrow")}${nav("/predictions/weekend-match-predictions", "Weekend")}${nav("/the-know-how", "Know-How")}${nav("/leagues", "Leagues")}${nav("/live", "Live", ` <i class="live-dot" id="liveCount"${ctx.liveCount ? "" : " hidden"}>${ctx.liveCount || 0}</i>`)}${nav("/results", "Results")}</nav>
 </div></header>
 <div class="ticker" aria-label="Live scores and next matches"><a class="ticker-label${t.label === "LIVE" ? " live" : ""}" id="tickerLabel" href="/live">${t.label === "LIVE" ? "Live" : "Next up"}</a><div class="ticker-window"><div class="ticker-track" id="ticker">${t.items}</div></div></div>`;
@@ -781,7 +784,7 @@ export function dayPage(ctx, { matches, days, key }) {
   ] : [];
   const body = `
   ${crumbs([["Home", "/"], [`Predictions ${label}`, path]])}
-  <header class="ph5"><p class="ph5-d"><time datetime="${esc(key)}">${esc(nice)}</time></p><h1>Football predictions ${esc(label)}</h1><p class="ph5-s">${list.length ? `${plural(list.length, "match")} from ${plural(groups.length, "league")}, with win probabilities, odds and a model pick for each. Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}.` : "No matches found for this day yet."}</p></header>
+  <header class="ph5"><p class="ph5-d"><time datetime="${esc(key)}">${esc(nice)}</time><span class="ph5-u"> · Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</span></p><h1>Football predictions ${esc(label)}</h1><p class="ph5-s">${list.length ? `${plural(list.length, "match")} from ${plural(groups.length, "league")}, with win probabilities, odds and a model pick for each. Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}.` : "No matches found for this day yet."}</p></header>
   ${dayTabs(days, key)}
   ${sponsorSlot("top")}
   ${list.length ? `<section class="prose daysum"><h2>${esc(Label)} at a glance</h2>${daySummary(list, key)}</section>` : ""}
@@ -935,7 +938,7 @@ export function categoryPage(ctx, { cat, matches }) {
       : `<div class="empty">No matches meet this rule right now.<br>New picks appear as odds and probabilities refresh.</div>`;
   }
   const body = `${crumbs([["Home", "/"], ["Predictions", "/predictions"], [cat.name, path]])}
-  <header class="ph5"><p class="ph5-d">Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}</p><h1>${esc(cat.h1)}</h1><p class="ph5-s">${esc(cat.short)}</p><div class="chips">${chip(count, isAcca(cat) ? (cat.kind === "acca-hub" ? "accas ready" : "acca ready") : count === 1 ? "pick" : "picks")}</div></header>
+  <header class="ph5"><p class="ph5-d">Updated ${esc(clock(ctx.updatedAt || Date.now()))} ${esc(TZ_LABEL)}</p><h1>${esc(cat.h1)}</h1><p class="ph5-s">${esc(cat.short)}</p><div class="chips">${chip(count, isAcca(cat) ? (cat.kind === "acca-hub" ? "accas ready" : "acca ready") : count === 1 ? "pick" : "picks")}</div></header>
   ${sponsorSlot("top")}
   ${list}
   <section class="prose"><h2>About ${esc(cat.name.toLowerCase())}</h2>${cat.intro.map((p) => `<p>${esc(p)}</p>`).join("")}<p>Looking at all matches instead? See <a href="/football-predictions-today">today's football predictions</a> or <a href="/football-predictions-tomorrow">tomorrow's</a>, and check our <a href="/track-record">track record</a> for how past picks landed.</p>${guideFor(cat.slug)}<p>New to odds? Read our guides on <a href="/decimal-odds-explained">decimal odds</a>, <a href="/accumulator-odds-explained">accumulator odds</a>, and <a href="/bookmaker-margin-explained">bookmaker margin</a>.</p></section>
