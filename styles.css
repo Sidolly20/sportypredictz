@@ -2084,3 +2084,15 @@ h3 { font-family: var(--display); }
 /* fixes from the phone screenshots */
 .daysw, .linkrow { width: 100%; box-sizing: border-box; }
 .top-right .bt-panel { background: var(--ink); z-index: 80; }
+
+/* bet types panel: tabs with round icons (CSS only) */
+.bt-panel input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+.bt-tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--ink2); border: 1px solid var(--line2); border-radius: 12px; }
+.bt-tabs label { flex: 1; text-align: center; padding: 9px 0; border-radius: 9px; color: var(--mute); font-size: .85rem; font-weight: 700; cursor: pointer; }
+.bt-p { display: none; }
+#btr-1:checked ~ .bt-tabs label[for="btr-1"], #btr-2:checked ~ .bt-tabs label[for="btr-2"], #btr-3:checked ~ .bt-tabs label[for="btr-3"], #btr-4:checked ~ .bt-tabs label[for="btr-4"] { background: var(--brass); color: var(--ink); }
+#btr-1:checked ~ .bt-panels .bt-p1, #btr-2:checked ~ .bt-panels .bt-p2, #btr-3:checked ~ .bt-panels .bt-p3, #btr-4:checked ~ .bt-panels .bt-p4 { display: block; }
+.bt-grid2 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; justify-items: center; text-align: center; }
+.bt-item { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); text-decoration: none; font-size: .78rem; }
+.bt-ring { width: 56px; height: 56px; border-radius: 999px; border: 1px solid var(--line2); display: flex; align-items: center; justify-content: center; color: var(--brass); }
+.bt-item small { color: var(--mute); font-size: .7rem; }

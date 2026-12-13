@@ -1,3 +1,15 @@
+const BT_ICO = {
+  star: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245" />`,
+  home: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M5 12l-2 0l9 -9l9 9l-2 0" /> <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" /> <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />`,
+  plane: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M16 10h4a2 2 0 0 1 0 4h-4l-4 7h-3l2 -7h-4l-2 2h-3l2 -4l-2 -4h3l2 2h4l-2 -7h3l4 7" />`,
+  equal: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M5 10h14" /> <path d="M5 14h14" />`,
+  users: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" /> <path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" /> <path d="M16 3.13a4 4 0 0 1 0 7.75" /> <path d="M21 21v-2a4 4 0 0 0 -3 -3.85" />`,
+  arrowUp: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M17 7l-10 10" /> <path d="M8 7l9 0l0 9" />`,
+  arrowDown: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M7 7l10 10" /> <path d="M17 8l0 9l-9 0" />`,
+  shield: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" />`,
+  diamond: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M6 5h12l3 5l-8.5 9.5a.7 .7 0 0 1 -1 0l-8.5 -9.5l3 -5" /> <path d="M10 12l-2 -2.2l.6 -1" />`,
+  stack: `<path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M12 4l-8 4l8 4l8 -4l-8 -4" /> <path d="M4 12l8 4l8 -4" /> <path d="M4 16l8 4l8 -4" />`
+};
 const ICO_MENU = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M4 6l16 0" /> <path d="M4 12l16 0" /> <path d="M4 18l16 0" /></svg>`;
 const ICO_BRAIN = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M15.5 13a3.5 3.5 0 0 0 -3.5 3.5v1a3.5 3.5 0 0 0 7 0v-1.8" /> <path d="M8.5 13a3.5 3.5 0 0 1 3.5 3.5v1a3.5 3.5 0 0 1 -7 0v-1.8" /> <path d="M17.5 16a3.5 3.5 0 0 0 0 -7h-.5" /> <path d="M19 9.3v-2.8a3.5 3.5 0 0 0 -7 0" /> <path d="M6.5 16a3.5 3.5 0 0 1 0 -7h.5" /> <path d="M5 9.3v-2.8a3.5 3.5 0 0 1 7 0v10" /></svg>`;
 const ICO_LIST = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /> <path d="M13 5h8" /> <path d="M13 9h5" /> <path d="M13 15h8" /> <path d="M13 19h5" /> <path d="M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /> <path d="M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" /></svg>`;
@@ -489,11 +501,34 @@ export function tickerHtml(live, upcoming) {
 const FAV_ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a1020'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23d8b467' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5.5' fill='%23d8b467'/%3E%3C/svg%3E";
 function betTypesPanel(ctx) {
   const counts = countsFor((ctx && ctx.matches) || []);
-  const groups = GROUP_ORDER.map((g) => {
-    const list = CATEGORIES.filter((c) => c.group === g);
-    return list.length ? `<div class="bt-g"><b>${esc(g)}</b>${list.map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}${counts[c.slug] ? `<small class="bt-n">${counts[c.slug]}</small>` : ""}</a>`).join("")}</div>` : "";
+  const tabs = [
+    ["Result", (c) => c.group === "Match result" || c.group === "Smart picks"],
+    ["Goals", (c) => c.group === "Goals" || c.group === "Both teams to score"],
+    ["Double", (c) => c.group === "Double chance"],
+    ["Accas", (c) => c.group === "Accumulators"],
+  ];
+  const iconFor = (name) => {
+    const n = name.toLowerCase();
+    if (/banker/.test(n)) return "star";
+    if (/1x|x2|\(12\)|double/.test(n)) return "shield";
+    if (/value/.test(n)) return "diamond";
+    if (/both/.test(n)) return "users";
+    if (/over/.test(n)) return "arrowUp";
+    if (/under/.test(n)) return "arrowDown";
+    if (/home/.test(n)) return "home";
+    if (/away/.test(n)) return "plane";
+    if (/draw/.test(n)) return "equal";
+    return "stack";
+  };
+  const inputs = tabs.map((_, i) => `<input type="radio" name="btr" id="btr-${i + 1}"${i === 0 ? " checked" : ""}>`).join("");
+  const labels = tabs.map(([label], i) => `<label for="btr-${i + 1}">${label}</label>`).join("");
+  const panels = tabs.map(([, test], i) => {
+    const cats = CATEGORIES.filter(test);
+    const items = cats.map((c) => `<a class="bt-item" href="/predictions/${c.slug}"><span class="bt-ring"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BT_ICO[iconFor(c.name)]}</svg></span><span>${esc(c.name)}</span>${counts[c.slug] ? `<small>${counts[c.slug]}</small>` : ""}</a>`).join("");
+    return `<div class="bt-p bt-p${i + 1}"><div class="bt-grid2">${items}</div></div>`;
   }).join("");
-  return `<details class="bt"><summary class="top-ico" aria-label="Bet types" title="Bet types">${ICO_LIST}</summary><div class="bt-panel"><div class="bt-grid">${groups}</div><div class="bt-foot"><a href="/predictions">All bet types</a><a href="/predictions/weekend-match-predictions">Weekend picks</a><a href="/build-slip">AI slip builder</a><a href="/favourites">Saved matches</a></div></div></details>`;
+  return `<details class="bt"><summary class="top-ico" aria-label="Bet types" title="Bet types">${ICO_LIST}</summary><div class="bt-panel">${inputs}<div class="bt-tabs">${labels}</div><div class="bt-panels">${panels}</div><div class="bt-foot"><a href="/predictions">All bet types</a><a href="/predictions/weekend-match-predictions">Weekend picks</a></div></div></details>
+`;
 }
 // Notice bar set from the admin (siteSettings.js). Shown above the menu on every page.
 const noticeHash = (t) => { let h = 5381; for (const c of String(t)) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
@@ -521,7 +556,7 @@ export function layout(ctx, o) {
   const dayTab = (href, label, n) => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${n ? `<small>${n}</small>` : ""}</a>`;
   const chrome = `<header class="top"><div class="top-in">
   <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a>
-  <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span><details class="menu-d"><summary class="top-ico" aria-label="Menu" title="Menu">${ICO_MENU}</summary><div class="menu-p"><a href="/favourites">Saved matches</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/responsible-gambling">Responsible gambling</a></div></details></div>
+  <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span></div>
   <nav class="daysw" aria-label="Choose a day">${dayTab("/football-predictions-today", "Today", dc.today)}${dayTab("/football-predictions-tomorrow", "Tomorrow", dc.tomorrow)}${dayTab("/predictions/weekend-match-predictions", "Weekend", dc.weekend)}</nav>
   <nav class="linkrow" aria-label="More">${nav("/the-know-how", "Guides")}${nav("/leagues", "Leagues")}${nav("/results", "Results")}</nav>
 </div></header>
