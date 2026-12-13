@@ -2105,3 +2105,9 @@ h3 { font-family: var(--display); }
 .match-article { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 12px; background: var(--ink2); }
 .match-article p { margin: 0 0 6px; color: var(--brass); }
 .match-article a { color: var(--text); }
+
+/* tables inside blog articles */
+.news-post table { width: 100%; border-collapse: collapse; margin: 14px 0 20px; font-size: .92rem; }
+.news-post th, .news-post td { padding: 9px 10px; border-bottom: 1px solid var(--line, #232c42); text-align: left; vertical-align: top; }
+.news-post th { color: var(--gold, #d8b467); font-weight: 700; white-space: nowrap; }
+.news-post td:first-child { font-weight: 600; }

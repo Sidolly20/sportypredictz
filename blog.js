@@ -185,12 +185,20 @@ function inline(text) {
   return s;
 }
 export function renderMarkdown(md) {
-  const out = []; let para = [], list = null;
+  const out = []; let para = [], list = null, table = null;
+  const flushTable = () => {
+    if (!table) return;
+    const [head, , ...rows] = table, cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+    out.push(`<div style="overflow-x:auto"><table><thead><tr>${cells(head).map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cells(r).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+    table = null;
+  };
   const flushPara = () => { if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; } };
   const flushList = () => { if (list) { out.push(`<${list.t}>${list.items.map((li) => `<li>${inline(li)}</li>`).join("")}</${list.t}>`); list = null; } };
   for (const raw of String(md || "").replace(/\r/g, "").split("\n")) {
     const line = raw.trim();
-    if (!line) { flushPara(); flushList(); continue; }
+    if (!line) { flushPara(); flushList(); flushTable(); continue; }
+    if (line.startsWith("|")) { flushPara(); flushList(); (table ||= []).push(line); continue; }
+    flushTable();
     let m;
     if (line.startsWith("### ")) { flushPara(); flushList(); out.push(`<h3>${inline(line.slice(4))}</h3>`); continue; }
     if (line.startsWith("## ")) { flushPara(); flushList(); out.push(`<h2>${inline(line.slice(3))}</h2>`); continue; }
@@ -200,7 +208,7 @@ export function renderMarkdown(md) {
     if ((m = /^\d+[.)] (.*)$/.exec(line))) { flushPara(); if (!list || list.t !== "ol") { flushList(); list = { t: "ol", items: [] }; } list.items.push(m[1]); continue; }
     flushList(); para.push(line);
   }
-  flushPara(); flushList();
+  flushPara(); flushList(); flushTable();
   return out.join("\n");
 }
 
