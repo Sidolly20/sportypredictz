@@ -1,10 +1,9 @@
 // banner.js - draws the GoalDossier News banner for every article: one recognisable brand look, no player or team photos.
-// Navy background, gold pitch lines, the ball mark and wordmark, a tag chip, the article title and the byline.
+// Navy background, gold pitch lines, the ball mark and wordmark, a tag chip and either the two teams (match previews) or the title. No author name.
 // Drawn on the server as a PNG (1200 x 630, the size social sites use), so it also works as the share picture.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
-const AUTHOR = process.env.BLOG_AUTHOR || "A. S. Jaye";
+import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "fonts");
 const reg = (f, name) => { try { GlobalFonts.registerFromPath(path.join(dir, f), name); } catch { /* falls back to a system font */ } };
@@ -18,8 +17,52 @@ export function bannerTag(post) {
   if (post.matchPath) return "MATCH PREVIEW";
   if (/\breview\b/i.test(post.title || "")) return "REVIEW";
   if (/\b(guide|explained|explainer|how to|what is|what are|why)\b/i.test(post.title || "")) return "EXPLAINER";
-  return "FOOTBALL NEWS";
+  return "ANALYSIS";
 }
+
+
+// ---- match art: team names, crests, league and kickoff for match previews ----
+const logoCache = new Map();
+async function loadLogo(url) {
+  if (!url) return null;
+  if (logoCache.has(url)) return logoCache.get(url);
+  let img = null;
+  try {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 4000);
+    const r = await fetch(url, { signal: ac.signal, headers: { "user-agent": "GoalDossier-banner" } }); clearTimeout(t);
+    if (r.ok) img = await loadImage(Buffer.from(await r.arrayBuffer()));
+  } catch { img = null; }
+  if (logoCache.size > 200) logoCache.delete(logoCache.keys().next().value);
+  logoCache.set(url, img);
+  return img;
+}
+// m is a match from the board: { home:{name,logo}, away:{name,logo}, league:{name} }. whenText is the kickoff text.
+export async function matchArt(m, whenText = "") {
+  const [hi, ai] = await Promise.all([loadLogo(m.home && m.home.logo), loadLogo(m.away && m.away.logo)]);
+  return { home: { name: m.home.name, img: hi }, away: { name: m.away.name, img: ai }, league: (m.league && m.league.name) || "", when: whenText };
+}
+// Fallback when the match is no longer on the board: read the two team names from the saved label.
+export function labelArt(label) {
+  const t = String(label || "").replace(/\s*(prediction|match preview)\s*$/i, "").replace(/:\s*match preview$/i, "").trim();
+  const p = t.split(/\s+vs\.?\s+/i);
+  return p.length === 2 && p[0] && p[1] ? { home: { name: p[0].trim(), img: null }, away: { name: p[1].trim(), img: null }, league: "", when: "" } : null;
+}
+const initials = (n) => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+function crest(x, img, name, cx, cy, r, ring = false) {
+  x.save();
+  if (ring) { x.beginPath(); x.arc(cx, cy, r + 10, 0, Math.PI * 2); x.fillStyle = NAVY; x.fill(); }
+  x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = img ? "#f4efe4" : GOLD; x.fill();
+  x.lineWidth = 4; x.strokeStyle = GOLD; x.stroke();
+  if (img) {
+    const box = r * 1.35, k = Math.min(box / img.width, box / img.height);
+    x.drawImage(img, cx - img.width * k / 2, cy - img.height * k / 2, img.width * k, img.height * k);
+  } else {
+    x.fillStyle = NAVY; x.font = `bold ${Math.round(r * 0.8)}px ${SANS}`; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText(initials(name), cx, cy + 2); x.textAlign = "left"; x.textBaseline = "alphabetic";
+  }
+  x.restore();
+}
+function fitName(x, text, maxW) { for (let s = 76; s >= 36; s -= 4) { x.font = `bold ${s}px ${SANS}`; if (x.measureText(text).width <= maxW) return s; } return 36; }
 
 const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
@@ -46,7 +89,7 @@ function wrap(x, text, width, max) {
   return lines.length <= max ? lines : null;
 }
 
-export function renderBanner({ title, tag, slug, byline = "", width = 1200 }) {
+export function renderBanner({ title, tag, slug, art = null, width = 1200 }) {
   const W = 1200, H = 630, out = Math.min(1200, Math.max(300, Math.round(Number(width) || 1200)));
   const cv = createCanvas(out, Math.round(out * H / W)), x = cv.getContext("2d");
   x.scale(out / W, out / W);
@@ -72,31 +115,53 @@ export function renderBanner({ title, tag, slug, byline = "", width = 1200 }) {
   const label = String(tag || "FOOTBALL NEWS").toUpperCase();
   x.font = `bold 22px ${SANS}`;
   const tw = x.measureText(label).width + 40;
-  x.fillStyle = GOLD; x.beginPath(); x.roundRect(72, 170, tw, 44, 22); x.fill();
-  x.fillStyle = NAVY; x.fillText(label, 92, 201);
+  const cxp = art ? 1128 - tw : 72, cyp = art ? 60 : 150;
+  x.fillStyle = GOLD; x.beginPath(); x.roundRect(cxp, cyp, tw, 44, 22); x.fill();
+  x.fillStyle = NAVY; x.fillText(label, cxp + 20, cyp + 31);
 
-  // title: biggest size that fits in at most 3 lines (4 at the smallest size)
-  let lines = null, size = 66;
-  for (const [s, max] of [[66, 3], [58, 3], [50, 3], [44, 4], [38, 4]]) { x.font = `bold ${s}px ${SANS}`; lines = wrap(x, title, 880, max); size = s; if (lines) break; }
-  if (!lines) { x.font = `bold 38px ${SANS}`; lines = wrap(x, String(title).slice(0, 110) + "…", 880, 4) || [String(title).slice(0, 40)]; size = 38; }
-  x.fillStyle = IVORY; x.font = `bold ${size}px ${SANS}`;
-  lines.forEach((l, i) => x.fillText(l, 72, 292 + i * Math.round(size * 1.2)));
+  if (art) {
+    // two big badges at the top, the second one overlapping the first, then the names underneath
+    const r = 118, cy2 = 262, gap = 78;
+    crest(x, art.home.img, art.home.name, 600 - gap, cy2, r);
+    crest(x, art.away.img, art.away.name, 600 + gap, cy2, r, true);
+    x.textAlign = "center";
+    const vsW = 70, hn = art.home.name, an = art.away.name;
+    let sz = 62; for (; sz >= 40; sz -= 2) { x.font = `bold ${sz}px ${SANS}`; if (x.measureText(hn).width + x.measureText(an).width + vsW <= 1056) break; }
+    if (sz >= 40) {
+      x.font = `bold ${sz}px ${SANS}`; const hw = x.measureText(hn).width, aw = x.measureText(an).width, left = 600 - (hw + aw + vsW) / 2;
+      x.textAlign = "left"; x.fillStyle = IVORY; x.fillText(hn, left, 462);
+      x.fillStyle = GOLD; x.font = `bold 28px ${SANS}`; x.fillText("VS", left + hw + 20, 462);
+      x.fillStyle = IVORY; x.font = `bold ${sz}px ${SANS}`; x.fillText(an, left + hw + vsW, 462);
+    } else {
+      const s2 = Math.min(fitName(x, hn, 1056), fitName(x, an, 1056), 50); x.font = `bold ${s2}px ${SANS}`; x.fillStyle = IVORY;
+      x.fillText(hn, 600, 440); x.fillStyle = GOLD; x.font = `bold 24px ${SANS}`; x.fillText("VS", 600, 472); x.fillStyle = IVORY; x.font = `bold ${s2}px ${SANS}`; x.fillText(an, 600, 516);
+    }
+    const info = [art.league, art.when].filter(Boolean).join("  ·  ");
+    if (info) { x.fillStyle = MUTE; x.font = `600 26px ${SANS}`; x.textAlign = "center"; x.fillText(info, 600, sz >= 40 ? 512 : 538); }
+    x.textAlign = "left";
+  } else {
+    // title: biggest size that fits in at most 3 lines (4 at the smallest size)
+    let lines = null, size = 66;
+    for (const [s, max] of [[66, 3], [58, 3], [50, 3], [44, 4], [38, 4]]) { x.font = `bold ${s}px ${SANS}`; lines = wrap(x, title, 880, max); size = s; if (lines) break; }
+    if (!lines) { x.font = `bold 38px ${SANS}`; lines = wrap(x, String(title).slice(0, 110) + "…", 880, 4) || [String(title).slice(0, 40)]; size = 38; }
+    x.fillStyle = IVORY; x.font = `bold ${size}px ${SANS}`;
+    lines.forEach((l, i) => x.fillText(l, 72, 292 + i * Math.round(size * 1.2)));
+  }
 
-  // footer
+  // footer (no author name)
   x.fillStyle = "rgba(216,180,103,0.55)"; x.fillRect(72, 548, 1056, 2);
-  x.fillStyle = MUTE; x.font = `600 26px ${SANS}`; if (byline) x.fillText(`By ${byline}`, 72, 596);
-  x.textAlign = "right"; x.fillStyle = GOLD; x.fillText("goaldossier.com", 1128, 596); x.textAlign = "left";
+  x.fillStyle = GOLD; x.font = `600 26px ${SANS}`; x.textAlign = "right"; x.fillText("goaldossier.com", 1128, 596); x.textAlign = "left";
   return cv.toBuffer("image/png");
 }
 
 // Small in-memory cache: the same article banner is only drawn once per size.
 const cache = new Map();
-export function bannerPng(post, width = 1200) {
+export function bannerPng(post, width = 1200, art = null) {
   const w = Number(width) >= 900 ? 1200 : 600;
-  const key = `${post.slug}|${post.title}|${bannerTag(post)}|${w}`;
+  const key = `v3|${post.slug}|${post.title}|${bannerTag(post)}|${w}|${art ? art.home.name + art.away.name + art.league + art.when + (art.home.img ? 1 : 0) + (art.away.img ? 1 : 0) : ""}`;
   if (!cache.has(key)) {
     if (cache.size > 300) cache.delete(cache.keys().next().value);
-    cache.set(key, renderBanner({ title: post.title, tag: bannerTag(post), slug: post.slug, byline: "", width: w }));
+    cache.set(key, renderBanner({ title: post.title, tag: bannerTag(post), slug: post.slug, art, width: w }));
   }
   return cache.get(key);
 }

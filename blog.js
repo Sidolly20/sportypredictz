@@ -330,7 +330,7 @@ export function newsIndexPage(ctx, pageNo = 1) {
   const page = Math.min(Math.max(1, Number(pageNo) || 1), pages);
   const list = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const cards = list.length
-    ? `<ul class="news-list">${list.map((p) => `<li><a href="/news/${p.slug}"><img src="/news/${p.slug}/banner.png?w=600" width="600" height="315" loading="lazy" alt="${esc(p.title)}"><strong>${esc(p.title)}</strong></a><span>${esc(p.summary)}</span><span><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></span></li>`).join("")}</ul>`
+    ? `<ul class="news-list">${list.map((p) => `<li><a href="/news/${p.slug}"><img src="/news/${p.slug}/banner.png?w=600&v=3" width="600" height="315" loading="lazy" alt="${esc(p.title)}"><strong>${esc(p.title)}</strong></a><span>${esc(p.summary)}</span><span><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></span></li>`).join("")}</ul>`
     : `<p>No articles yet. Check back soon.</p>`;
   const pager = pages > 1 ? `<p class="pager">${page > 1 ? `<a href="/news${page > 2 ? `?page=${page - 1}` : ""}">&larr; Newer</a> ` : ""}Page ${page} of ${pages}${page < pages ? ` <a href="/news?page=${page + 1}">Older &rarr;</a>` : ""}</p>` : "";
   const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${cards}${pager}</article>`;
@@ -346,13 +346,13 @@ export function newsPostPage(ctx, slug) {
   const matchHtml = p.matchPath ? `<p><strong>Related:</strong> <a href="${esc(p.matchPath)}">${esc(p.matchLabel || "Match prediction and odds")}</a></p>` : "";
   const more = publishedPosts().filter((x) => x.slug !== p.slug).slice(0, 3);
   const moreHtml = more.length ? `<h2>More from GoalDossier News</h2><ul>${more.map((x) => `<li><a href="/news/${x.slug}">${esc(x.title)}</a></li>`).join("")}</ul>` : "";
-  const body = `${crumbHtml([["Home", "/"], ["News", "/news"], [p.title, `/news/${p.slug}`]])}<article class="prose page news-post"><img class="news-banner" src="/news/${p.slug}/banner.png" width="1200" height="630" alt="${esc(p.title)} - GoalDossier News"><h1>${esc(p.title)}</h1>
+  const body = `${crumbHtml([["Home", "/"], ["News", "/news"], [p.title, `/news/${p.slug}`]])}<article class="prose page news-post"><img class="news-banner" src="/news/${p.slug}/banner.png?v=3" width="1200" height="630" alt="${esc(p.title)} - GoalDossier News"><h1>${esc(p.title)}</h1>
 <p class="byline"><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></p>
 ${renderMarkdown(p.body)}${matchHtml}${srcHtml}${relatedReadsHtml(ctx, p)}
 <p><small>Predictions are estimates, not promises. GoalDossier is for adults aged 18 and over. Please read our <a href="/responsible-gambling">responsible gambling</a> page.</small></p>${moreHtml}</article>`;
-  const ld = [{ "@context": "https://schema.org", "@type": "Article", headline: p.title, description: p.summary, datePublished: p.publishedAt, dateModified: p.updatedAt, mainEntityOfPage: url, image: [`${ctx.origin}/news/${p.slug}/banner.png`],
+  const ld = [{ "@context": "https://schema.org", "@type": "Article", headline: p.title, description: p.summary, datePublished: p.publishedAt, dateModified: p.updatedAt, mainEntityOfPage: url, image: [`${ctx.origin}/news/${p.slug}/banner.png?v=3`],
     author: { "@type": "Organization", name: "GoalDossier" }, publisher: { "@type": "Organization", name: "GoalDossier", logo: { "@type": "ImageObject", url: `${ctx.origin}/assets/icon-512.png` } } }];
-  return { title: `${p.title} | GoalDossier News`, desc: p.summary, path: `/news/${p.slug}`, body, noindex: false, ld, image: `${ctx.origin}/news/${p.slug}/banner.png`, imageAlt: `${p.title} - GoalDossier News`, ogType: "article" };
+  return { title: `${p.title} | GoalDossier News`, desc: p.summary, path: `/news/${p.slug}`, body, noindex: false, ld, image: `${ctx.origin}/news/${p.slug}/banner.png?v=3`, imageAlt: `${p.title} - GoalDossier News`, ogType: "article" };
 }
 
 // ---------- helpers for the admin screens ----------

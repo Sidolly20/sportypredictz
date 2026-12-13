@@ -23,7 +23,7 @@ import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connec
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, blogListPage, blogEditPage, blogFeedsPage, blogIdeasPage, ADMIN_JS } from "./adminUi.js";
 import { loadPosts, allPosts, publishedPosts, getPost, savePost, unpublishPost, deletePost, wordCount, renderMarkdown, getFeeds, matchOutline, adminSheets, adminMatchOptions, newsIndexPage, newsPostPage, blogStatus } from "./blog.js";
-import { bannerPng, bannerTag, renderBanner } from "./banner.js";
+import { bannerPng, bannerTag, renderBanner, matchArt, labelArt } from "./banner.js";
 import { buildIdeas, notesText, ideasDigest } from "./ideas.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
@@ -390,10 +390,23 @@ app.get("/the-know-how/:slug", route(({ req, ctx }) => knowHowGuidePage(ctx, req
 // GoalDossier News: articles written and published from /admin/blog.
 app.get("/news", route(({ req, ctx }) => newsIndexPage(ctx, req.query.page), { maxAge: 300 }));
 // The branded banner picture of each published article (also its share picture on social sites).
-app.get("/news/:slug/banner.png", (req, res) => {
+// Team names, crests, league and kickoff for a match-preview banner. Falls back to the saved label if the match has left the board.
+async function bannerArtOf(post) {
+  const id = String(post.matchPath || "").match(/^\/match\/(\d+)\//);
+  if (!id) return null;
+  try {
+    const board = await getBoard(), m = board && board.matches.find((x) => String(x.id) === id[1]);
+    if (m) {
+      const when = new Date(m.ts).toLocaleString("en-GB", { timeZone: process.env.SITE_TZ || "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+      return await matchArt(m, `${when} ${(process.env.SITE_TZ || "Africa/Lagos") === "Africa/Lagos" ? "WAT" : ""}`.trim());
+    }
+  } catch (e) { console.error("Banner match:", e.message); }
+  return labelArt(post.matchLabel);
+}
+app.get("/news/:slug/banner.png", async (req, res) => {
   const p = getPost(req.params.slug);
   if (!p || p.status !== "published") return res.status(404).send("Not found");
-  try { res.set("Cache-Control", "public, max-age=86400").type("png").send(bannerPng(p, req.query.w)); }
+  try { const art = await bannerArtOf(p); res.set("Cache-Control", "public, max-age=3600").type("png").send(bannerPng(p, req.query.w, art)); }
   catch (e) { console.error("Banner:", e.message); res.status(500).send("Banner error"); }
 });
 app.get("/news/:slug", route(({ req, ctx }) => newsPostPage(ctx, req.params.slug) || null, { maxAge: 300 }));
@@ -767,11 +780,12 @@ app.get("/admin/blog", async (req, res) => {
   } catch (e) { console.error("Admin blog:", e.message); res.status(500).send("Admin page error"); }
 });
 
-app.get("/admin/blog/banner.png", (req, res) => {
+app.get("/admin/blog/banner.png", async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   try {
-    const title = String(req.query.title || "Your article title").slice(0, 120), post = { slug: String(req.query.slug || "preview"), title, matchPath: req.query.tag === "MATCH PREVIEW" ? "/match/0/x" : "" };
-    res.set("Cache-Control", "no-store").type("png").send(renderBanner({ title, tag: String(req.query.tag || bannerTag(post)), slug: post.slug, width: 600 }));
+    const title = String(req.query.title || "Your article title").slice(0, 120), mp = String(req.query.mp || ""), post = { slug: String(req.query.slug || "preview"), title, matchPath: /^\/match\/\d+\//.test(mp) ? mp : "", matchLabel: String(req.query.ml || "").slice(0, 120) };
+    const art = post.matchPath ? await bannerArtOf(post) : null;
+    res.set("Cache-Control", "no-store").type("png").send(renderBanner({ title, tag: String(req.query.tag || bannerTag(post)), slug: post.slug, art, width: 600 }));
   } catch (e) { res.status(500).send("Banner error"); }
 });
 app.get("/admin/blog/feeds", async (req, res) => {
