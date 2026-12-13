@@ -35,3 +35,43 @@ document.addEventListener("DOMContentLoaded", function () {
     ta.focus();
   }
 });
+
+// Related match: search box and suggested links once a match is picked.
+document.addEventListener("DOMContentLoaded", function () {
+  var sel = document.querySelector('select[name="match"]');
+  if (!sel) return;
+  var all = Array.from(sel.options).map(function (o) { return { value: o.value, text: o.text }; });
+  var wrap = document.createElement("div");
+  wrap.style.cssText = "margin:6px 0";
+  var search = document.createElement("input");
+  search.type = "text";
+  search.placeholder = "Type a team name to find the match";
+  search.style.cssText = "width:100%;padding:8px 10px;border:1px solid #c9ced8;border-radius:8px;font:inherit;margin-bottom:6px";
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(search);
+  var links = document.createElement("div");
+  links.style.cssText = "margin:8px 0;font-size:.92rem";
+  sel.parentNode.insertBefore(links, sel.nextSibling);
+
+  function refill(q) {
+    var keep = sel.value;
+    var list = all.filter(function (o) {
+      return !o.value || !q || o.text.toLowerCase().indexOf(q) !== -1;
+    });
+    sel.innerHTML = "";
+    list.forEach(function (o) {
+      var op = document.createElement("option");
+      op.value = o.value; op.text = o.text;
+      if (o.value === keep) op.selected = true;
+      sel.appendChild(op);
+    });
+  }
+  function showLinks() {
+    var v = sel.value;
+    if (!v) { links.innerHTML = ""; return; }
+    links.innerHTML = '<a href="' + v + '" target="_blank" rel="noopener">Open this match prediction page</a> · <a href="/leagues" target="_blank" rel="noopener">Leagues page</a>';
+  }
+  search.addEventListener("input", function () { refill(search.value.trim().toLowerCase()); showLinks(); });
+  sel.addEventListener("change", showLinks);
+  showLinks();
+});
