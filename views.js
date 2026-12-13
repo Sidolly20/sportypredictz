@@ -360,7 +360,10 @@ function toolbar(groups) {
   return `<div class="toolbar"><label class="search"><span class="sr">Search teams or leagues</span><input type="search" data-search placeholder="Search a team or league" autocomplete="off"></label>${groups.length > 3 ? `<button type="button" class="lgtoggle" data-lgtoggle>Collapse all</button>` : ""}</div>${jump}`;
 }
 
-function dayTabs(days, activeKey) {
+function dayTabsRemoved(days, activeKey) {
+  return "";
+}
+function dayTabsUnused(days, activeKey) {
   const today = todayKey();
   const tabs = days.map((k) => {
     const label = k === today ? "Today" : k === addDays(today, 1) ? "Tomorrow" : shortDate(keyToTs(k)).split(" ").slice(0, 1).join("");
@@ -518,7 +521,7 @@ export function layout(ctx, o) {
   const dayTab = (href, label, n) => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${n ? `<small>${n}</small>` : ""}</a>`;
   const chrome = `<header class="top"><div class="top-in">
   <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a>
-  <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span><details class="menu-d"><summary class="top-ico" aria-label="Menu" title="Menu">${ICO_MENU}</summary><div class="menu-p"><a href="/live">Live scores</a><a href="/the-know-how">Guides</a><a href="/leagues">Leagues</a><a href="/results">Results</a><a href="/favourites">Saved matches</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/responsible-gambling">Responsible gambling</a></div></details></div>
+  <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span><details class="menu-d"><summary class="top-ico" aria-label="Menu" title="Menu">${ICO_MENU}</summary><div class="menu-p"><a href="/favourites">Saved matches</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/responsible-gambling">Responsible gambling</a></div></details></div>
   <nav class="daysw" aria-label="Choose a day">${dayTab("/football-predictions-today", "Today", dc.today)}${dayTab("/football-predictions-tomorrow", "Tomorrow", dc.tomorrow)}${dayTab("/predictions/weekend-match-predictions", "Weekend", dc.weekend)}</nav>
   <nav class="linkrow" aria-label="More">${nav("/the-know-how", "Guides")}${nav("/leagues", "Leagues")}${nav("/results", "Results")}</nav>
 </div></header>
@@ -705,7 +708,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
     <div class="hz-main">
       ${spots.length ? `<section class="sec" aria-labelledby="h-best"><div class="sec-h"><h2 id="h-best">Strongest picks ${esc(when)}</h2><a href="/predictions/banker-picks">All banker picks</a></div><div class="spots5">${spots.map(spotCard).join("")}</div></section>` : ""}
       <section class="sec" id="matches" aria-labelledby="h-matches"><div class="sec-h"><h2 id="h-matches">${isToday ? "Today's football matches" : "Football matches this week"}</h2><a href="/football-predictions-today">Open the full list</a></div>
-        ${dayTabs([today, addDays(today, 1)], isToday ? today : "")}
+        ${dayTabsRemoved([today, addDays(today, 1)], isToday ? today : "")}
         ${pool.length ? toolbar(groups) + leagueBlocks(groups, { openN: 6, feedAfter: 6, level: 3 }) : `<div class="empty">No matches loaded yet. This page fills itself in when they appear.</div>`}
       </section>
       <section class="sec" aria-labelledby="h-types"><div class="sec-h"><h2 id="h-types">Predictions by bet type</h2><a href="/predictions">See all bet types</a></div><p class="sec-sub">Every market we publish, with the number of picks that clear the bar today.</p>${catCards(counts, { level: 3 })}</section>
@@ -789,7 +792,7 @@ export function dayPage(ctx, { matches, days, key }) {
   const body = `
   ${crumbs([["Home", "/"], [`Predictions ${label}`, path]])}
   <header class="ph5"><p class="ph5-d"><time datetime="${esc(key)}">${esc(nice)}</time><span class="ph5-u"> · Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</span></p><h1>Football predictions ${esc(label)}</h1><p class="ph5-s">${list.length ? `${plural(list.length, "match")} from ${plural(groups.length, "league")}, with win probabilities, odds and a model pick for each. Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}.` : "No matches found for this day yet."}</p></header>
-  ${dayTabs(days, key)}
+  ${dayTabsRemoved(days, key)}
   ${sponsorSlot("top")}
   ${list.length ? `<section class="prose daysum"><h2>${esc(Label)} at a glance</h2>${daySummary(list, key)}</section>` : ""}
   ${list.length ? `<section class="sec" aria-labelledby="h-list"><div class="sec-h"><h2 id="h-list">${esc(Label)}'s matches by league</h2></div>${toolbar(groups)}${leagueBlocks(groups, { openN: 8, feedAfter: 6, level: 3 })}</section>` : `<div class="empty">No matches found for this day yet.<br>Try another day above.</div>`}

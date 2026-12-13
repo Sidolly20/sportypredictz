@@ -2080,3 +2080,7 @@ h3 { font-family: var(--display); }
 .menu-p { position: absolute; right: 0; top: 46px; z-index: 60; display: grid; gap: 2px; min-width: 210px; padding: 8px; background: var(--ink2); border: 1px solid var(--line2); border-radius: 12px; }
 .menu-p a { color: var(--text); text-decoration: none; padding: 9px 10px; border-radius: 8px; font-size: .92rem; }
 .menu-p a:hover { background: var(--ink); }
+
+/* fixes from the phone screenshots */
+.daysw, .linkrow { width: 100%; box-sizing: border-box; }
+.top-right .bt-panel { background: var(--ink); z-index: 80; }
