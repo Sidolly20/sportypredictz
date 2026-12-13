@@ -464,7 +464,7 @@ function pickRow(it) {
     <a class="cx-teams" href="${matchPath(m)}"><span class="fx-t">${crest(m.home)}<span class="nm">${esc(m.home.name)}</span>${scEl(m, "h")}</span><span class="fx-t">${crest(m.away)}<span class="nm">${esc(m.away.name)}</span>${scEl(m, "a")}</span></a>
     <div class="cx-read"><div class="cx-pick"><small>Our pick</small><b>${esc(it.label)}</b></div><b class="cx-pct">${Math.round(it.pct)}<i>%</i></b></div>
     ${rule(it.pct, vs)}
-    <div class="cx-legend"><span>Our chance ${Math.round(it.pct)}%</span>${vs !== null && vs !== undefined ? `<span>Market ${Math.round(vs)}%</span>` : ""}${e !== null && e !== undefined ? `<span class="${e > 0 ? "pos" : "neg"}">Edge ${e > 0 ? "+" : ""}${(e * 100).toFixed(1)}%</span>` : ""}</div>
+    <div class="cx-legend"><span>Our chance ${Number(it.pct).toFixed(1)}%</span>${vs !== null && vs !== undefined ? `<span>Market ${Number(vs).toFixed(1)}%</span>` : ""}${e !== null && e !== undefined ? `<span class="${e > 0 ? "pos" : "neg"}" title="Compares our chance with the bookmaker price, which includes the margin">Price gap ${e > 0 ? "+" : ""}${(e * 100).toFixed(1)}%</span>` : ""}</div>
     <div class="cx-foot">${pstEl(m, it.k)}${oddBtn(m, { k: it.k, label, odd: it.odd, pick: it.label, calc: it.calc })}</div>
   </article>`;
 }
@@ -558,7 +558,7 @@ export function layout(ctx, o) {
   <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a>
   <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span></div>
   <nav class="daysw" aria-label="Choose a day">${dayTab("/football-predictions-today", "Today", dc.today)}${dayTab("/football-predictions-tomorrow", "Tomorrow", dc.tomorrow)}${dayTab("/predictions/weekend-match-predictions", "Weekend", dc.weekend)}</nav>
-  <nav class="linkrow" aria-label="More">${nav("/the-know-how", "Guides")}${nav("/leagues", "Leagues")}${nav("/results", "Results")}</nav>
+  <nav class="linkrow" aria-label="More">${nav("/the-know-how", "Guides")}${nav("/leagues", "Leagues")}${nav("/results", "Results")}${nav("/news", "Blog")}</nav>
 </div></header>
 `;
   const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
@@ -582,6 +582,7 @@ ${(ctx.verify || []).join("\n")}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css?v=${ctx.v}">
+<script src="/editor.js?v=${ctx.v}" defer></script>
 ${ld}
 ${ADSENSE_CLIENT ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}" crossorigin="anonymous"></script>` : ""}
 </head>
