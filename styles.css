@@ -2140,3 +2140,6 @@ h3 { font-family: var(--display); }
 .news-post h2::after { content: ""; display: block; width: 44px; height: 2px; background: var(--acid); margin-top: 8px; border-radius: 2px; }
 .news-post blockquote { background: var(--card, rgba(255,255,255,.04)); border-radius: 0 10px 10px 0; padding: 12px 16px; font-style: italic; }
 .news-post .byline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+.prose.news-page { max-width: 1120px; }
+@media (min-width: 900px) { .prose.news-page .nwrap { grid-template-columns: 1.5fr 1fr; } }

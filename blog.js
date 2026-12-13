@@ -355,7 +355,7 @@ export function newsIndexPage(ctx, pageNo = 1) {
   }).join("")}</ul>` : "";
   const cards = list.length ? `<div class="nwrap">${featured}${rows}</div>` : `<p>No articles yet. Check back soon.</p>`;
   const pager = pages > 1 ? `<p class="pager">${page > 1 ? `<a href="/news${page > 2 ? `?page=${page - 1}` : ""}">&larr; Newer</a> ` : ""}Page ${page} of ${pages}${page < pages ? ` <a href="/news?page=${page + 1}">Older &rarr;</a>` : ""}</p>` : "";
-  const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${cards}${pager}</article>`;
+  const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page news-page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${cards}${pager}</article>`;
   return { title: page > 1 ? `Football News and Match Previews, page ${page}` : "Football News and Match Previews", desc: "Match previews, team talk and football explainers from GoalDossier, written with the numbers behind each game.", path: "/news", body, noindex: page > 1, ld: [] };
 }
 
