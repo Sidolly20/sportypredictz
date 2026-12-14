@@ -304,6 +304,27 @@
   setInterval(tick, 30000);
 })();
 
+// Live kick-off countdown on match cards. Only shows inside the last 24 hours before kick-off, and never calls the server.
+(function () {
+  const els = Array.from(document.querySelectorAll("[data-cd]"));
+  if (!els.length) return;
+  const text = (ms) => {
+    const m = Math.floor(ms / 60000), h = Math.floor(m / 60), mi = m % 60;
+    return h ? `in ${h}h ${mi}m` : mi >= 1 ? `in ${mi}m` : "starting";
+  };
+  const tick = () => els.forEach((el) => {
+    const ms = Number(el.dataset.cd) - Date.now();
+    const box = el.closest("[data-state]");
+    const pre = !box || box.dataset.state === "pre";
+    if (!pre || ms > 864e5 || ms < -9e5) { el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = ms <= 0 ? "starting" : text(ms);
+    el.classList.toggle("soon", ms < 36e5);
+  });
+  tick();
+  setInterval(tick, 30000);
+})();
+
 // Contact buttons. The addresses are not written into the page; they are assembled only when someone clicks.
 (function () {
   const T = {

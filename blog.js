@@ -67,16 +67,36 @@ function readFile() {
   try { if (fs.existsSync(FILE)) for (const p of JSON.parse(fs.readFileSync(FILE, "utf8"))) posts.set(p.slug, p); } catch { /* start fresh */ }
 }
 
+// If the database cannot be read (a timeout, maintenance), the blog starts from the temporary file and tries the database
+// again by itself: after 1, 2, 4, 8 minutes, then every 10 minutes. It stops as soon as one read works.
+// Only the read is retried. No odds API is touched.
+blogStatus.dbOk = !(SB && SB_KEY);
+blogStatus.retries = 0;
+const unsaved = new Set(); // slugs saved while the database was down; they are sent again once it is back
+let retryTimer = null;
+function scheduleRetry() {
+  if (retryTimer) return;
+  const wait = Math.min(60000 * 2 ** blogStatus.retries, 10 * 60000);
+  blogStatus.retries++;
+  retryTimer = setTimeout(() => { retryTimer = null; loadPosts().catch(() => {}); }, wait);
+  if (retryTimer.unref) retryTimer.unref();
+}
+
 export async function loadPosts() {
   if (SB && SB_KEY) {
     try {
       const rows = await sb(`${TABLE}?select=*&order=created_at.desc&limit=2000`);
+      const keep = [...unsaved].map((s) => posts.get(s)).filter(Boolean);
       posts = new Map((rows || []).map((r) => [r.slug, fromRow(r)]));
-      blogStatus.loaded = true; blogStatus.lastError = null;
+      for (const p of keep) { posts.set(p.slug, p); await persist(p); }
+      blogStatus.loaded = true; blogStatus.dbOk = true; blogStatus.retries = 0; blogStatus.lastError = null;
       return;
     } catch (e) {
-      blogStatus.lastError = `Could not read the blog_posts table (${e.message}). Run supabase-setup.sql in Supabase once.`;
-      readFile(); blogStatus.loaded = true;
+      blogStatus.lastError = `Could not read the blog_posts table (${e.message}). The site will try again by itself. If this keeps happening for a long time, check Supabase.`;
+      // Keep any posts already in memory; only fill from the temporary file when nothing is loaded yet.
+      if (!posts.size) readFile();
+      blogStatus.loaded = true; blogStatus.dbOk = false;
+      scheduleRetry();
       return;
     }
   }
@@ -87,8 +107,8 @@ async function persist(p) {
   if (SB && SB_KEY) {
     try {
       await sb(`${TABLE}?on_conflict=slug`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify([toRow(p)]) });
-      blogStatus.lastError = null; return;
-    } catch (e) { blogStatus.lastError = `The last save to Supabase failed (${e.message}). The post is kept on this server for now.`; }
+      unsaved.delete(p.slug); blogStatus.lastError = null; return;
+    } catch (e) { unsaved.add(p.slug); blogStatus.lastError = `The last save to Supabase failed (${e.message}). The post is kept on this server for now.`; }
   }
   writeFile();
 }

@@ -37,8 +37,15 @@ function whenBit(m) {
   const r = resOf(m);
   if (r.state !== "pre") return `<span class="fx-when live"><span class="w-top">${esc(r.label)}</span></span>`;
   const day = dayKey(m.ts) === todayKey() ? "" : `<span class="fx-day">${esc(shortDate(m.ts))}</span>`;
-  return `<span class="fx-when">${day}<time class="w-top" datetime="${esc(m.kickoff || "")}" data-t="hm">${clock(m.ts)}</time></span>`;
+  const cd = Number.isFinite(Number(m.ts)) && m.ts ? `<span class="cd" data-cd="${Number(m.ts)}" hidden></span>` : "";
+  return `<span class="fx-when">${day}<time class="w-top" datetime="${esc(m.kickoff || "")}" data-t="hm">${clock(m.ts)}</time>${cd}</span>`;
 }
+// A small WhatsApp logo that shares a pick or a match. It opens WhatsApp with the text ready; nothing is sent by us.
+const waShare = (ctx, text, path, label) => {
+  if (!ctx || !ctx.origin) return "";
+  const msg = `${text}\n${String(ctx.origin).replace(/\/+$/, "")}${path}`;
+  return `<a class="wa-mini" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" aria-label="${esc(label)}" title="${esc(label)}">${cIcon("whatsapp", 18)}</a>`;
+};
 const SLOT_COPY = {
   top: "Put your brand in front of football fans before kick-off.",
   feed: "A card between the fixtures people are reading.",
@@ -724,10 +731,11 @@ export function homePage(ctx, { matches, live, updatedAt }) {
     ...(rec && rec.total >= 20 && rec.rate !== null ? [[`${rec.rate}%`, `of ${rec.total} settled picks won${rec.total < 100 ? " (small sample, early results)" : ""}`]] : [])
   ].map(([n, l]) => `<div><dt>${esc(String(n))}</dt><dd>${esc(l)}</dd></div>`).join("");
   const podHtml = pod ? (() => { const tp = podPick(pod), vs = fairOf(pod, tp.k);
-    return `<a class="pod" href="${matchPath(pod)}" ${rowAttrs(pod, tp.k)} data-card><span class="pod-k">Pick of the day</span><span class="pod-lg">${lgIcon(pod.league)}${esc(pod.league.name)}</span>
+    const wa = waShare(ctx, `Pick of the day: ${pod.home.name} v ${pod.away.name} - ${tp.label} (${Math.round(tp.pct)}%)`, matchPath(pod), "Share this pick on WhatsApp");
+    return `<div class="pod-wrap"><a class="pod" href="${matchPath(pod)}" ${rowAttrs(pod, tp.k)} data-card><span class="pod-k">Pick of the day</span><span class="pod-lg">${lgIcon(pod.league)}${esc(pod.league.name)}</span>
       <span class="pod-m"><span>${esc(pod.home.name)}</span><i>v</i><span>${esc(pod.away.name)}</span></span>
       <span class="pod-row"><span class="pod-pick"><small>Our pick</small><b>${esc(tp.label)}</b></span><b class="pod-pct">${Math.round(tp.pct)}<i>%</i></b></span>${rule(tp.pct, vs)}
-      <span class="pod-foot">${whenBit(pod)}${tp.odd ? `<em>Odds ${tp.calc ? "~" : ""}${fmtOdd(tp.odd)}</em>` : ""}${vs !== null && vs !== undefined ? `<span>Market ${Math.round(vs)}%</span>` : ""}</span></a>`; })() : "";
+      <span class="pod-foot">${whenBit(pod)}${tp.odd ? `<em>Odds ${tp.calc ? "~" : ""}${fmtOdd(tp.odd)}</em>` : ""}${vs !== null && vs !== undefined ? `<span>Market ${Math.round(vs)}%</span>` : ""}</span></a>${wa}</div>`; })() : "";
 
   const guide = HOME.guide.map((g, i) => `<div class="ed-b"><h3>${esc(g.h)}</h3>${g.p.map((t) => `<p>${esc(t)}</p>`).join("")}${i === 0 ? `<p>Want the full method? Read <a href="/how-we-predict">how our football predictions work</a>.</p>` : ""}${i === 2 ? `<p>See the <a href="/track-record">full track record</a> or the latest <a href="/results">football results</a>.</p>` : ""}</div>`).join("");
   const typeLinks = ["banker-picks", "over-2-5-goals", "both-teams-to-score", "double-chance", "value-bets", "accumulator-tips"].map((s) => CAT_BY_SLUG[s]).filter(Boolean).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name.toLowerCase())}</a>`).join(", ");
@@ -1923,7 +1931,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   const clubs = TEAMS.filter((t) => isClub(m.home.name, t) || isClub(m.away.name, t));
   const body = `${crumbs([["Home", "/"], [m.league.name, lgHref], [`${m.home.name} vs ${m.away.name}`, path]])}
   <header class="mh5">
-    <p class="mh5-l"><a href="${lgHref}">${lgIcon(m.league)}<span>${esc(m.league.name)}</span></a><time datetime="${esc(m.kickoff || "")}">${esc(nice)}</time></p>
+    <p class="mh5-l"><a href="${lgHref}">${lgIcon(m.league)}<span>${esc(m.league.name)}</span></a><time datetime="${esc(m.kickoff || "")}">${esc(nice)}</time>${waShare(ctx, (() => { const tpk = topPick(m); return `${m.home.name} v ${m.away.name}${tpk ? ` - our pick: ${tpk.label} (${Math.round(tpk.pct)}%)` : ""}`; })(), path, "Share this match on WhatsApp")}</p>
     <h1>${esc(h1)}</h1>
     <div class="mh5-board" ${rowAttrs(m, bs ? bs.k : null)}>
       <div class="mh5-t">${crest(m.home)}<span>${esc(m.home.name)}</span></div>

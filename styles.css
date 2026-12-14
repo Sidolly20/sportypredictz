@@ -2217,3 +2217,14 @@ h3 { font-family: var(--display); }
 @media (max-width: 360px) {
   .top-in .daysw a, .top-in .linkrow a { font-size: .58rem; padding: 0 1px; }
 }
+
+/* Zip 1: kick-off countdown and small WhatsApp share logo */
+.cd { font-family: var(--mono); font-size: .62rem; font-weight: 700; color: var(--brass); white-space: nowrap; }
+.cd[hidden] { display: none; }
+.cd.soon { color: var(--hot); }
+.wa-mini { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; color: #25d366; text-decoration: none; border: 1px solid var(--line2); background: transparent; }
+.wa-mini:hover, .wa-mini:focus-visible { background: rgba(37,211,102,.12); border-color: rgba(37,211,102,.5); }
+.pod-wrap { position: relative; display: flex; flex-direction: column; }
+.pod-wrap .pod { flex: 1; }
+.pod-wrap .wa-mini { position: absolute; top: 12px; right: 12px; }
+.mh5-l a.wa-mini { width: 30px; height: 30px; margin-left: auto; color: #25d366; }
