@@ -1,3 +1,4 @@
-Upload these 4 files to the ROOT of your GitHub repo (sportypredictz), replacing the old ones:
-blog.js  server.js  adminUi.js  styles.css
-Render redeploys by itself. Then: /admin -> Blog -> open the article -> paste the match page link in "Or paste the match page link" -> Publish.
+Upload these 8 files to the ROOT of your GitHub repo (sportypredictz), replacing the old ones (recover.js is new):
+blog.js server.js adminUi.js styles.css recover.js store.js data.js views.js
+Render redeploys by itself.
+Optional on Render: STORE_KEEP_FINAL_DAYS stays unset = finished matches are kept for good.

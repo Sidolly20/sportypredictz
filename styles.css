@@ -2165,3 +2165,7 @@ h3 { font-family: var(--display); }
   .news-page .nl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
   .news-page .nl li:nth-child(2) { border-top: 1px solid var(--line); }
 }
+
+/* Article page byline: tag and date were running together */
+.news-post .byline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 18px; font-size: .86rem; color: var(--mute); }
+.news-post .byline .tag { display: inline-block; font-size: .72rem; letter-spacing: .03em; text-transform: uppercase; padding: 3px 9px; border-radius: 6px; background: rgba(216,180,103,.14); color: var(--acid); }

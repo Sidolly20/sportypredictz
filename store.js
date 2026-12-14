@@ -9,6 +9,9 @@ const KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_KEY || "";
 export const STORE_ON = !!(BASE && KEY);
 const TABLE = `${BASE}/rest/v1/match_store`;
 const KEEP_DAYS = Number(process.env.STORE_KEEP_DAYS || 14);
+// Finished matches are the site's archive, so they are kept for good. Set STORE_KEEP_FINAL_DAYS=N to prune them after N days (0 = never).
+const KEEP_FINAL_DAYS = Number(process.env.STORE_KEEP_FINAL_DAYS || 0);
+const isFinished = (m) => !!m && !!m.res && (m.res.state === "ft" || m.res.state === "post") && (m.score ? m.score.home != null : m.res.h != null);
 
 export const storeStatus = { on: STORE_ON, saved: 0, loaded: 0, lastSaved: null, lastError: null };
 
@@ -49,19 +52,39 @@ async function upsert(list, final) {
   storeStatus.lastError = null;
 }
 
+// A finished match from the results feed has no prediction or odds. Carry them over from the copy we saved before kick-off,
+// so the played match page keeps "our pick vs the result".
+async function withEarlierPicks(list) {
+  const need = list.filter((m) => !m.prediction || !m.odds).map((m) => Number(m.id)).filter(Number.isFinite);
+  if (!need.length) return list;
+  const prev = new Map();
+  try {
+    for (let i = 0; i < need.length; i += 100) {
+      const rows = await sb(`${TABLE}?id=in.(${need.slice(i, i + 100).join(",")})&select=id,data`);
+      for (const r of rows || []) if (r && r.data) prev.set(Number(r.id), r.data);
+    }
+  } catch (e) { storeStatus.lastError = e.message; }
+  return list.map((m) => { const o = prev.get(Number(m.id)); return o ? { ...m, prediction: m.prediction ?? o.prediction ?? null, odds: m.odds ?? o.odds ?? null } : m; });
+}
+
 // Upcoming and live matches (the board, and single matches fetched from odds-api).
 export async function saveMatches(list) {
   if (!STORE_ON) return;
   const todo = (list || []).filter((m) => m && !finalSaved.has(Number(m.id)));
-  try { await upsert(todo, false); } catch (e) { storeStatus.lastError = e.message; console.error("Store save:", e.message); }
+  try {
+    const done = todo.filter(isFinished), rest = todo.filter((m) => !isFinished(m));
+    if (rest.length) await upsert(rest, false);
+    if (done.length) { await upsert(await withEarlierPicks(done), true); done.forEach((m) => finalSaved.add(Number(m.id))); }
+  } catch (e) { storeStatus.lastError = e.message; console.error("Store save:", e.message); }
 }
 
 // Finished matches with their full-time score (odds-api /v1/results).
 export async function saveResults(list) {
   if (!STORE_ON) return;
-  const done = (list || []).filter((m) => m && m.id != null);
+  const done = (list || []).filter((m) => m && m.id != null && !finalSaved.has(Number(m.id)));
+  if (!done.length) return;
   try {
-    await upsert(done, true);
+    await upsert(await withEarlierPicks(done), true);
     done.forEach((m) => finalSaved.add(Number(m.id)));
   } catch (e) { storeStatus.lastError = e.message; console.error("Store save results:", e.message); }
 }
@@ -106,7 +129,8 @@ export async function pruneStore() {
   if (!STORE_ON) return;
   try {
     const cut = dayKey(Date.now() - KEEP_DAYS * 864e5);
-    await sb(`${TABLE}?day=lt.${cut}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    await sb(`${TABLE}?day=lt.${cut}&final=eq.false`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    if (KEEP_FINAL_DAYS > 0) await sb(`${TABLE}?day=lt.${dayKey(Date.now() - KEEP_FINAL_DAYS * 864e5)}&final=eq.true`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     await sb(`${BASE}/rest/v1/standings_snapshot?snap_day=lt.${dayKey(Date.now() - 60 * 864e5)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
   } catch (e) { storeStatus.lastError = e.message; }
 }
@@ -165,4 +189,25 @@ export async function loadWeekend(weekKey) {
     const rows = await sb(`${BASE}/rest/v1/weekend_snapshot?week_key=eq.${encodeURIComponent(weekKey)}&select=payload&limit=1`);
     return rows && rows[0] && Array.isArray(rows[0].payload) ? rows[0].payload : null;
   } catch (e) { storeStatus.lastError = e.message; return null; }
+}
+
+// ---------- results archive ----------
+// Days (newest first) that have finished matches, with how many: [{ day: "2026-12-13", count: 24 }].
+export async function loadFinishedDays(days = 90) {
+  if (!STORE_ON) return [];
+  try {
+    const rows = await sb(`${TABLE}?final=eq.true&day=gte.${dayKey(Date.now() - days * 864e5)}&select=day&order=day.desc&limit=6000`);
+    const n = new Map();
+    for (const r of rows || []) n.set(r.day, (n.get(r.day) || 0) + 1);
+    return [...n].map(([day, count]) => ({ day, count }));
+  } catch (e) { storeStatus.lastError = e.message; return []; }
+}
+
+// Every finished match whose kick-off day is `day`.
+export async function loadFinishedOnDay(day) {
+  if (!STORE_ON) return [];
+  try {
+    const rows = await sb(`${TABLE}?final=eq.true&day=eq.${encodeURIComponent(day)}&select=data&order=kickoff.asc&limit=500`);
+    return rowsToMatches(rows);
+  } catch (e) { storeStatus.lastError = e.message; return []; }
 }

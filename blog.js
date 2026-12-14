@@ -350,6 +350,7 @@ export function newsIndexPage(ctx, pageNo = 1) {
     const mid = p.matchPath && (/^\/match\/(\d+)\//.exec(p.matchPath) || [])[1];
     const m = mid && byId.get(mid);
     if (m) { const st = m.res && m.res.state; return !!st && st !== "pre" && st !== "live"; }
+    if (p.matchPath && byId.size) return true; // linked match that has left the board = played
     return Date.now() - new Date(p.publishedAt).getTime() > 2 * DAY;
   };
   const previews = all.filter((p) => isPreview(p) && !isOver(p));
@@ -363,7 +364,7 @@ export function newsIndexPage(ctx, pageNo = 1) {
 
   const leagueOf = (p) => { const m = /\(([^)]+)\)\s*$/.exec(p.matchLabel || ""); return m ? m[1] : ""; };
   const meta = (p) => `<time datetime="${esc(String(p.publishedAt).slice(0, 10))}">${esc(dateShort(p.publishedAt))}</time> · ${readMins(p.body)} min read`;
-  const chip = (p) => `<span class="nchip">${esc(leagueOf(p) || tagOf(p).label)}</span>`;
+  const chip = (p) => { const t = tagOf(p).label.toLowerCase(); return `<span class="nchip">${esc(leagueOf(p) || t.charAt(0).toUpperCase() + t.slice(1))}</span>`; };
   const sec = (title, sub, inner, id) => inner ? `<section class="nsec" id="${id}"><h2>${title}</h2>${sub ? `<p class="nsub">${sub}</p>` : ""}${inner}</section>` : "";
   const leadHtml = lead ? `<a class="nf" href="/news/${lead.slug}"><img class="nf-img" src="/news/${lead.slug}/banner.png?w=800&v=3" width="800" height="420" loading="eager" fetchpriority="high" alt=""><span class="nf-body">${chip(lead)}<h2 class="nf-title">${esc(lead.title)}</h2><span class="nf-sum">${esc(lead.summary)}</span><small>${meta(lead)}</small></span></a>` : "";
   const row = (p) => `<li><a href="/news/${p.slug}"><img class="nl-thumb" src="/news/${p.slug}/banner.png?w=300&v=3" width="120" height="66" loading="lazy" alt=""><span class="nl-text">${chip(p)}<h3>${esc(p.title)}</h3><small>${meta(p)}</small></span></a></li>`;

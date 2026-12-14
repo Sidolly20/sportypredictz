@@ -271,6 +271,7 @@ export async function getMatch(id) {
     const d = await callOddsApi(`/v1/matches/${id}?include=odds,prediction`, 120);
     if (!d.match) return fromMemoryOrStore();
     const m = normMatch({ ...(onBoard || {}), ...d.match, odds: d.odds ?? onBoard?.odds ?? null, prediction: d.prediction ?? onBoard?.prediction ?? null });
+    if (!m.prediction || !m.odds) { const old = await loadMatch(id); if (old) { m.prediction = m.prediction || old.prediction || null; m.odds = m.odds || old.odds || null; } }
     saveMatches([m]);
     return m;
   } catch (err) {

@@ -11,12 +11,12 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 
 import { API_BASE, EMBEDDED_API, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
-import { dayKey, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, topPick, potdRank, potdChoice, esc, dedupeFixtures } from "./logic.js";
+import { dayKey, keyToTs, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, topPick, potdRank, potdChoice, esc, dedupeFixtures } from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
 import { groupLeagues, canonLeagueKey, countryOf } from "./league-country.js";
 import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
-import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween } from "./store.js";
+import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween, loadFinishedDays, loadFinishedOnDay } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { publicCard, ideasDue, dmIdeas, ownerChatId } from "./telegram.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchStubs, rememberDraft } from "./telegram.js";
@@ -28,6 +28,7 @@ import { buildIdeas, notesText, ideasDigest } from "./ideas.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
+import { pickRecovered } from "./recover.js";
 import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores } from "./fixtures.js";
 import { knowHowIndexPage, knowHowGuidePage, loadGuides } from "./knowHow.js";
 
@@ -130,6 +131,15 @@ setInterval(warmLeagues, 60 * 60 * 1000).unref();
 loadSettings().catch((e) => console.error("Settings load:", e.message));
 loadPosts().catch((e) => console.error("Blog load:", e.message));
 const withTimeout = (p, ms, fallback) => Promise.race([p, new Promise((r) => setTimeout(() => r(fallback), ms))]);
+// A match whose page address has gone dead (old board id): find the same game in the fixtures table by its team names.
+async function recoverMatch(slug) {
+  try {
+    const from = dayKey(Date.now() - 14 * 864e5) + "T00:00:00Z", to = dayKey(Date.now() + 14 * 864e5) + "T00:00:00Z";
+    const fx = await withTimeout(fixtureMatches(from, to).catch(() => []), 6000, []);
+    return pickRecovered(slug, fx);
+  } catch { return null; }
+}
+const matchById = (id) => (id >= FIXTURE_ID_OFFSET ? getFixtureMatch(id) : getMatch(id));
 
 function makeCtx(req, board, live) {
   for (const m of board.matches) if (m.league.id != null) seenLeagues.set(m.league.id, m.league);
@@ -359,6 +369,7 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
   try {
     await getBoard(); // on a cold start, load the board first so the match can be found
     const m = id >= FIXTURE_ID_OFFSET ? await getFixtureMatch(id) : await getMatch(id);
+    if (!m) { const alt = await recoverMatch(req.params.slug); if (alt) return res.redirect(302, matchPath(alt)); }
     if (m && req.params.slug !== slugify(`${m.home.name} vs ${m.away.name}`)) return res.redirect(301, matchPath(m));
     return route(async ({ ctx, board }) => {
       if (!m) return null;
@@ -383,12 +394,26 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
     }, { maxAge: 45 })(req, res);
   } catch (err) {
     console.error("Match error:", err.message);
+    const alt = await recoverMatch(req.params.slug).catch(() => null);
+    if (alt) return res.redirect(302, matchPath(alt));
     return route(() => ({ ...V.errorPage(), status: 503 }), { maxAge: 0 })(req, res);
   }
 });
 
 app.get("/track-record", route(({ ctx }) => V.trackRecordPage(ctx, { record: ctx.record }), { maxAge: 300, needsRecord: true }));
 app.get("/live", route(({ ctx, board }) => V.livePage(ctx, { live: ctx.liveItems, upcoming: board.matches.filter((m) => !m.res || m.res.state === "pre") }), { maxAge: 10 }));
+app.get("/results/archive", route(async ({ ctx }) => V.archivePage(ctx, { days: await withTimeout(loadFinishedDays(120).catch(() => []), 6000, []) }), { maxAge: 600 }));
+app.get("/results/archive/:day", route(async ({ req, ctx }) => {
+  const day = String(req.params.day || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > todayKey()) return null;
+  const stored = await withTimeout(loadFinishedOnDay(day).catch(() => []), 6000, []);
+  const from = dayKey(keyToTs(day) - 864e5) + "T00:00:00Z", to = dayKey(keyToTs(day) + 2 * 864e5) + "T00:00:00Z";
+  const fx = (await withTimeout(fixtureMatches(from, to).catch(() => []), 6000, [])).filter((m) => m.score && dayKey(m.ts) === day);
+  const matches = dedupeFixtures([...stored.filter((m) => m && m.home && m.away && m.league), ...fx]);
+  const days = await withTimeout(loadFinishedDays(400).catch(() => []), 6000, []);
+  const i = days.findIndex((d) => d.day === day);
+  return V.archiveDayPage(ctx, { day, matches, prev: i >= 0 && days[i + 1] ? days[i + 1].day : null, next: i > 0 ? days[i - 1].day : null });
+}, { maxAge: 300 }));
 app.get("/results", route(async ({ ctx }) => V.resultsPage(ctx, { results: (await getResults()).results || [] }), { maxAge: 60, needsRecord: true }));
 app.get("/advertise", route(({ ctx }) => V.advertisePage(ctx), { maxAge: 3600 }));
 app.get("/favourites", route(({ ctx }) => V.favouritesPage(ctx), { maxAge: 300 }));
@@ -408,6 +433,11 @@ async function bannerArtOf(post) {
     if (m) {
       const when = new Date(m.ts).toLocaleString("en-GB", { timeZone: process.env.SITE_TZ || "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
       return await matchArt(m, `${when} ${(process.env.SITE_TZ || "Africa/Lagos") === "Africa/Lagos" ? "WAT" : ""}`.trim());
+    }
+    const old = (await withTimeout(matchById(Number(id[1])).catch(() => null), 3000, null)) || (await recoverMatch(String(post.matchPath).split("/")[3] || ""));
+    if (old && old.home && old.away && old.league) {
+      const when = new Date(old.ts).toLocaleString("en-GB", { timeZone: process.env.SITE_TZ || "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+      return await matchArt(old, `${when} ${(process.env.SITE_TZ || "Africa/Lagos") === "Africa/Lagos" ? "WAT" : ""}`.trim());
     }
   } catch (e) { console.error("Banner match:", e.message); }
   return labelArt(post.matchLabel);
@@ -850,7 +880,15 @@ app.post("/admin/blog/save", blogForm, async (req, res) => {
     const act = ["draft", "preview", "publish"].includes(req.body.act) ? req.body.act : "draft";
     let mt = splitMatch(req.body.match);
     const pasted = (String(req.body.matchlink || "").match(/\/match\/\d+\/[A-Za-z0-9-]*/) || [])[0];
-    if (!mt.path && pasted) { const pid = (pasted.match(/\/match\/(\d+)\//) || [])[1], pm = d.board.matches.find((x) => String(x.id) === pid); mt = { path: pm ? matchPath(pm) : pasted, label: pm ? `${pm.home.name} vs ${pm.away.name} (${pm.league.name})` : pasted.split("/").pop().replace(/-/g, " ") }; }
+    if (!mt.path && pasted) {
+      const pid = (pasted.match(/\/match\/(\d+)\//) || [])[1];
+      let pm = d.board.matches.find((x) => String(x.id) === pid);
+      if (!pm) pm = await withTimeout(matchById(Number(pid)).catch(() => null), 3000, null);
+      if (!pm) pm = await recoverMatch(pasted.split("/")[3] || "");
+      if (pm && !(pm.home && pm.away && pm.league)) pm = null;
+      const tm = /^(.{2,60}?)\s+vs\.?\s+(.{2,60}?)(?:\s*[:|\u2013\u2014-]|\s+(?:prediction|preview|odds|tip)\b|$)/i.exec(String(req.body.title || ""));
+      mt = { path: pm ? matchPath(pm) : pasted, label: pm ? `${pm.home.name} vs ${pm.away.name} (${pm.league.name})` : tm ? `${tm[1].trim()} vs ${tm[2].trim()}` : pasted.split("/").pop().replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) };
+    }
     const form = { slug: String(req.body.slug || ""), title: req.body.title, summary: req.body.summary, body: req.body.body, sources: req.body.sources, notes: req.body.notes, matchPath: mt.path, matchLabel: mt.label };
     if (act === "preview") {
       const cur = form.slug ? getPost(form.slug) : null;
@@ -919,7 +957,7 @@ app.get("/sitemap.xml", async (req, res) => {
     ["/", 1.0], ["/build-slip", 0.9], ["/football-predictions-today", 0.9], ["/football-predictions-tomorrow", 0.9], ["/predictions", 0.8],
     ...CATEGORIES.filter((c) => c.kind === "acca" || c.kind === "acca-hub" || rankPicks(c.slug, board.matches.filter((m) => !m.res || m.res.state === "pre")).length >= 3).map((c) => [`/predictions/${c.slug}`, 0.8]),
     ["/predictions/weekend-match-predictions", 0.9],
-    ["/leagues", 0.7], ["/results", 0.5], ["/track-record", 0.6], ["/advertise", 0.3],
+    ["/leagues", 0.7], ["/results", 0.5], ["/results/archive", 0.5], ["/track-record", 0.6], ["/advertise", 0.3],
     ...Object.keys(PAGES).map((s) => [`/${s}`, 0.3]),
     ...shownLeagues().map((l) => [leaguePath(l), 0.6]),
     ["/teams", 0.6], ["/african-football-predictions", 0.7],

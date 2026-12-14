@@ -17,7 +17,7 @@ const ICO_LIST = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"
 
 import {
   esc, num, fmtOdd, pctTxt, initials, clock, longDate, shortDate, dayKey, todayKey, addDays, keyToTs,
-  matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, potdChoice, PLAY_MS, sameTeam
+  matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, judge, potdChoice, PLAY_MS, sameTeam
 , kickLabel} from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT, cIcon } from "./content.js";
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
@@ -1920,7 +1920,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
     return cells ? `<div class="mkgroup"><h3>${title}</h3><div class="mkgrid">${cells}</div></div>` : "";
   };
   const faq = [];
-  const keep = [["Today's predictions", "/football-predictions-today", "Every match on today's list"], ["Tomorrow's predictions", "/football-predictions-tomorrow", "Every match on tomorrow's list"], ["Results", "/results", "Finished matches and how picks landed"], ["Track record", "/track-record", "Every settled pick the site keeps"], ["How we predict", "/how-we-predict", "How the model works and what it cannot do"]];
+  const keep = [...(m.res && (m.res.state === "ft" || m.res.state === "post") ? [["Results archive", `/results/archive/${dayKey(m.ts)}`, "Every match played that day"]] : []), ["Today's predictions", "/football-predictions-today", "Every match on today's list"], ["Tomorrow's predictions", "/football-predictions-tomorrow", "Every match on tomorrow's list"], ["Results", "/results", "Finished matches and how picks landed"], ["Track record", "/track-record", "Every settled pick the site keeps"], ["How we predict", "/how-we-predict", "How the model works and what it cannot do"]];
   const clubs = TEAMS.filter((t) => isClub(m.home.name, t) || isClub(m.away.name, t));
   const body = `${crumbs([["Home", "/"], [m.league.name, lgHref], [`${m.home.name} vs ${m.away.name}`, path]])}
   <header class="mh5">
@@ -2020,10 +2020,40 @@ export function resultsPage(ctx, { results }) {
     <div class="score"><b>${m.score?.home ?? "-"}</b><b>${m.score?.away ?? "-"}</b></div><span class="ft">FT</span></article>`).join("");
   const body = `${crumbs([["Home", "/"], ["Results", "/results"]])}
   ${pageHead("Football results", "How our picks did, and the latest final scores.")}
+  <p class="mut" style="margin:0 0 14px"><a href="/results/archive">Browse the full results archive, day by day &rarr;</a></p>
   ${ctx.record && ctx.record.total ? `<section class="block"><div class="block-head"><h2>Our picks</h2></div>${recStrip(ctx.record)}<div class="reclist">${ctx.record.list.map(recCard).join("")}</div></section>` : ""}
   <div class="block-head"><h2>All final scores</h2></div>
   ${groups.length ? groups.map((g) => `<section class="lgblock"><h3 class="lghead"><span>${lgIcon(g.league)}<span>${esc(g.league.name)}</span></span><span class="n">${g.matches.length}</span></h3>${rows(g)}</section>`).join("") : `<div class="empty">No recent results to show yet.</div>`}`;
   return { title: `Football Results: Latest Final Scores | ${SITE_NAME}`, desc: "Latest football results and final scores from leagues around the world.", path: "/results", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Results", "/results"]])] };
+}
+
+// ---- Results archive: every played match, by day, with our pick next to the score ----
+const monthOf = (day) => new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(keyToTs(day));
+export function archivePage(ctx, { days }) {
+  const byMonth = new Map();
+  for (const d of days) { const k = monthOf(d.day); if (!byMonth.has(k)) byMonth.set(k, []); byMonth.get(k).push(d); }
+  const body = `${crumbs([["Home", "/"], ["Results", "/results"], ["Archive", "/results/archive"]])}
+  ${pageHead("Football results archive", "Every match we have covered, day by day, with the final score and how our pick did.")}
+  ${days.length ? [...byMonth].map(([month, list]) => `<section class="block"><div class="block-head"><h2>${esc(month)}</h2></div><div class="catgrid small">${list.map((d) => `<a class="catcard" href="/results/archive/${d.day}"><b>${esc(longDate(keyToTs(d.day)))}</b><span>${d.count} ${d.count === 1 ? "match" : "matches"}</span></a>`).join("")}</div></section>`).join("") : `<div class="empty">The archive fills up as matches are played.</div>`}`;
+  return { title: `Football Results Archive: Scores and Our Picks | ${SITE_NAME}`, desc: "Browse football results day by day: final scores from every match we covered and whether our pick won.", path: "/results/archive", body, noindex: !days.length, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Results", "/results"], ["Archive", "/results/archive"]])] };
+}
+
+export function archiveDayPage(ctx, { day, matches, prev, next }) {
+  const path = `/results/archive/${day}`, nice = longDate(keyToTs(day));
+  const done = matches.filter((m) => m.score && m.score.home != null);
+  const pickOf = (m) => { const pk = topPick(m); return pk ? { pk, st: judge(pk.k, m.score.home, m.score.away, true) } : null; };
+  const picks = done.map(pickOf).filter((x) => x && x.st);
+  const won = picks.filter((x) => x.st === "won").length;
+  const groups = groupByLeague(done.map((m) => ({ ...m })));
+  const row = (m) => { const x = pickOf(m); return `<article class="mrow res-row"><span class="when"><time datetime="${esc(m.kickoff || "")}">${esc(clock(m.ts))}</time></span>
+    <a class="teams" href="${matchPath(m)}"><span class="team">${crest(m.home)}<span class="nm">${esc(m.home.name)}</span></span><span class="team">${crest(m.away)}<span class="nm">${esc(m.away.name)}</span></span></a>
+    <div class="score"><b>${m.score.home}</b><b>${m.score.away}</b></div><span class="ft">FT</span>${x && x.st ? `<span class="pkline"><small>Pick</small><b>${esc(x.pk.label)}</b><span class="pst ${x.st}">${PICK_TXT[x.st] || ""}</span></span>` : ""}</article>`; };
+  const nav = `<nav class="pager" aria-label="Archive days">${prev ? `<a href="/results/archive/${prev}">&larr; ${esc(shortDate(keyToTs(prev)))}</a> ` : ""}<a href="/results/archive">All days</a>${next ? ` <a href="/results/archive/${next}">${esc(shortDate(keyToTs(next)))} &rarr;</a>` : ""}</nav>`;
+  const body = `${crumbs([["Home", "/"], ["Results", "/results"], ["Archive", "/results/archive"], [nice, path]])}
+  ${pageHead(`Football results, ${nice}`, done.length ? `${done.length} ${done.length === 1 ? "match" : "matches"} played${picks.length ? `. Our picks on the day: ${won} won out of ${picks.length}.` : "."}` : "")}
+  ${groups.length ? groups.map((g) => `<section class="lgblock"><h3 class="lghead"><span>${lgIcon(g.league)}<span>${esc(g.league.name)}</span></span><span class="n">${g.matches.length}</span></h3>${g.matches.sort((a, b) => a.ts - b.ts).map(row).join("")}</section>`).join("") : `<div class="empty">No saved results for this day.</div>`}
+  ${nav}`;
+  return { title: `Football Results ${nice}: Scores and Our Picks | ${SITE_NAME}`, desc: `Final scores from ${done.length} matches played on ${nice}${picks.length ? `, and how our picks did (${won} of ${picks.length} won)` : ""}.`, path, body, noindex: !done.length, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Results", "/results"], ["Archive", "/results/archive"], [nice, path]])] };
 }
 
 export function favouritesPage(ctx) {
