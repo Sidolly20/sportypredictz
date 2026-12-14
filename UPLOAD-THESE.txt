@@ -1,0 +1,3 @@
+Upload these 4 files to the ROOT of your GitHub repo (sportypredictz), replacing the old ones:
+blog.js  server.js  adminUi.js  styles.css
+Render redeploys by itself. Then: /admin -> Blog -> open the article -> paste the match page link in "Or paste the match page link" -> Publish.

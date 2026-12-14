@@ -749,7 +749,7 @@ const blogWarn = () => blogStatus.lastError || (blogStatus.storage === "file" ? 
 const newPost = () => ({ slug: "", title: "", summary: "", body: "", sources: "", status: "draft", matchPath: "" });
 const splitMatch = (v) => { const i = String(v || "").indexOf("|"); return i > 0 ? { path: String(v).slice(0, i), label: String(v).slice(i + 1) } : { path: "", label: "" }; };
 const editPageOf = async (res, d, { post, isNew, flash = "", problems = [], preview = "" }) => {
-  const opts = adminMatchOptions(d.upcoming);
+  const opts = adminMatchOptions(d.board.matches);
   if (post.matchPath && !opts.some((o) => o.path === post.matchPath)) opts.unshift({ path: post.matchPath, label: post.matchLabel || "Related match (kept)" });
   return adminPage(res, blogEditPage({ post, isNew, flash, warn: blogWarn(), problems, preview, words: wordCount(post.body), sheets: adminSheets(d.upcoming), matchOptions: opts, selMatch: post.matchPath || "" }), slipSummaries(d.upcoming));
 };
@@ -848,7 +848,9 @@ app.post("/admin/blog/save", blogForm, async (req, res) => {
   try {
     const d = await adminData();
     const act = ["draft", "preview", "publish"].includes(req.body.act) ? req.body.act : "draft";
-    const mt = splitMatch(req.body.match);
+    let mt = splitMatch(req.body.match);
+    const pasted = (String(req.body.matchlink || "").match(/\/match\/\d+\/[A-Za-z0-9-]*/) || [])[0];
+    if (!mt.path && pasted) { const pid = (pasted.match(/\/match\/(\d+)\//) || [])[1], pm = d.board.matches.find((x) => String(x.id) === pid); mt = { path: pm ? matchPath(pm) : pasted, label: pm ? `${pm.home.name} vs ${pm.away.name} (${pm.league.name})` : pasted.split("/").pop().replace(/-/g, " ") }; }
     const form = { slug: String(req.body.slug || ""), title: req.body.title, summary: req.body.summary, body: req.body.body, sources: req.body.sources, notes: req.body.notes, matchPath: mt.path, matchLabel: mt.label };
     if (act === "preview") {
       const cur = form.slug ? getPost(form.slug) : null;

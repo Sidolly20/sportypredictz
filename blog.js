@@ -345,17 +345,17 @@ export function newsIndexPage(ctx, pageNo = 1) {
   const byId = new Map((ctx.matches || []).map((m) => [String(m.id), m]));
   const DAY = 86400000;
   // A match preview is "over" once its match has finished; when the match is not on the board any more, once the article is 2+ days old.
+  const isPreview = (p) => !!p.matchPath || (/\bvs\.?\s/i.test(p.title || "") && /\b(prediction|preview|odds|tip)/i.test(p.title || ""));
   const isOver = (p) => {
-    if (!p.matchPath) return false;
-    const mid = (/^\/match\/(\d+)\//.exec(p.matchPath) || [])[1];
+    const mid = p.matchPath && (/^\/match\/(\d+)\//.exec(p.matchPath) || [])[1];
     const m = mid && byId.get(mid);
     if (m) { const st = m.res && m.res.state; return !!st && st !== "pre" && st !== "live"; }
     return Date.now() - new Date(p.publishedAt).getTime() > 2 * DAY;
   };
-  const previews = all.filter((p) => p.matchPath && !isOver(p));
-  const archive = all.filter((p) => p.matchPath && isOver(p));
-  const articles = all.filter((p) => !p.matchPath);
-  const lead = articles[0] || previews[0] || archive[0];
+  const previews = all.filter((p) => isPreview(p) && !isOver(p));
+  const archive = all.filter((p) => isPreview(p) && isOver(p));
+  const articles = all.filter((p) => !isPreview(p));
+  const lead = articles[0];
   const latest = articles.filter((p) => p !== lead).slice(0, 8);
   const pages = Math.max(1, Math.ceil(archive.length / PER_PAGE));
   const page = Math.min(Math.max(1, Number(pageNo) || 1), pages);
@@ -398,6 +398,14 @@ ${renderMarkdown(p.body)}${matchHtml}${srcHtml}${relatedReadsHtml(ctx, p)}
 
 // ---------- helpers for the admin screens ----------
 export const adminSheets = (upcoming) => bigMatches(upcoming, 14).map((m) => ({ id: m.id, title: `${m.home.name} vs ${m.away.name}`, sub: `${m.league.name} · ${kickLabel(m.ts)}`, text: factSheet(m).join("\n") }));
-export const adminMatchOptions = (upcoming) => [...(upcoming || [])]
-  .sort((a, b) => (a.ts || 0) - (b.ts || 0))
-  .map((m) => ({ path: matchPath(m), label: `${m.home.name} vs ${m.away.name} (${m.league.name})` }));
+// The matches you can link: those still to play. To also list matches played in the last N days, set PICKER_PLAYED_DAYS=N on Render (default 0 = off).
+export const adminMatchOptions = (matches) => {
+  const days = Math.max(0, Math.min(7, Number(process.env.PICKER_PLAYED_DAYS) || 0)), from = Date.now() - days * 864e5, seen = new Set();
+  return [...(matches || [])]
+    .filter((m) => m && m.home && m.away && m.league && m.ts && m.ts >= from)
+    .filter((m) => { const st = m.res && m.res.state; return days > 0 || !st || st === "pre"; })
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0))
+    .filter((m) => { const k = String(m.id); if (seen.has(k)) return false; seen.add(k); return true; })
+    .map((m) => { const st = m.res && m.res.state; const played = m.ts < Date.now() && st && st !== "pre" && st !== "live"; return { path: matchPath(m), label: `${m.home.name} vs ${m.away.name} (${m.league.name})${played ? " - played" : ""}` }; });
+
+};
