@@ -563,7 +563,7 @@ export function layout(ctx, o) {
   <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a>
   <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span></div>
   <nav class="daysw" aria-label="Choose a day">${dayTab("/football-predictions-today", "Today", dc.today)}${dayTab("/football-predictions-tomorrow", "Tomorrow", dc.tomorrow)}${dayTab("/predictions/weekend-match-predictions", "Weekend", dc.weekend)}</nav>
-  <nav class="linkrow" aria-label="More">${nav("/the-know-how", "Guides")}${nav("/leagues", "Leagues")}${nav("/results", "Results")}${nav("/news", "Blog")}</nav>
+  <nav class="linkrow" aria-label="More">${nav("/the-know-how", `<svg class="nv-i" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h9l5 5v11H5zM14 4v5h5"/></svg><span>Guides</span>`)}${nav("/leagues", `<svg class="nv-i" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v5M8 20h8"/></svg><span>Leagues</span>`)}${nav("/results", `<svg class="nv-i" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span>Results</span>`)}${nav("/news", `<svg class="nv-i" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg><span>Blog</span>`)}</nav>
 </div></header>
 `;
   const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
@@ -621,7 +621,6 @@ ${o.body}
     <form class="scout-ask" id="scoutForm" autocomplete="off"><label class="sr" for="scoutInput">Ask Scout a question</label><input id="scoutInput" type="text" maxlength="160" placeholder="Type a question…"><button type="submit">Ask</button></form>
   </section>
   <div class="scout-stack">
-    <a class="scout-go scout-blink" href="/build-slip" aria-label="Open the AI slip builder"><img src="/assets/scout-logo.svg" width="52" height="52" alt=""></a>
     <button type="button" class="scout-faq" id="scoutFab" aria-expanded="false" aria-controls="scoutPanel" aria-label="Open FAQ"><span>FAQ</span></button>
   </div>
 </div>
@@ -736,11 +735,11 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   const body = `
   <section class="hz" aria-labelledby="h1">
     <div class="hz-copy">
-      <p class="hz-date"><time datetime="${new Date().toISOString()}">${esc(longDate(Date.now()))}</time><span class="ph5-u"> · Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</span>${liveNow ? ` <span class="hz-live">${liveNow} live now</span>` : ""}</p>
+      <p class="hz-date"><time datetime="${new Date().toISOString()}">${esc(longDate(Date.now()))}</time>${liveNow ? ` <span class="hz-live">${liveNow} live now</span>` : ""}</p>
       <h1 id="h1">${esc(h1)}</h1>
-      <p class="hz-lede">${pool.length ? `${plural(pool.length, "match")} across ${plural(groups.length, "league")}, each with win probabilities, bookmaker odds and a model pick. ${withPick.length} ${withPick.length === 1 ? "has" : "have"} a clear pick right now.` : "Matches appear here as soon as the odds feed adds them."}</p>
-      <div class="hz-cta"><a class="btn solid" href="/football-predictions-today">All ${pool.length || ""} matches</a><a class="btn" href="/build-slip">Build an AI slip</a></div>
+      <p class="hz-lede">${pool.length ? "Win probabilities, bookmaker odds and a model pick for each match." : "Matches appear here as soon as the odds feed adds them."}</p>
       <dl class="hz-stats">${stats}</dl>
+      <p class="hz-upd">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</p>
     </div>
     ${podHtml}
   </section>

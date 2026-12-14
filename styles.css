@@ -2169,3 +2169,51 @@ h3 { font-family: var(--display); }
 /* Article page byline: tag and date were running together */
 .news-post .byline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 18px; font-size: .86rem; color: var(--mute); }
 .news-post .byline .tag { display: inline-block; font-size: .72rem; letter-spacing: .03em; text-transform: uppercase; padding: 3px 9px; border-radius: 6px; background: rgba(216,180,103,.14); color: var(--acid); }
+
+/* Tidy top (December 2026) */
+.scout-faq { display: none; }
+.hz-upd { color: var(--mute); font-size: .74rem; margin-top: 7px; text-align: right; }
+.hz-date { display: flex; justify-content: space-between; gap: 10px; }
+.linkrow a .nv-i { display: none; }
+@media (max-width: 899px) {
+  .top-in { padding: 7px 12px 8px; gap: 7px 10px; }
+  .top-right { gap: 5px; }
+  .top-right .top-ico, .top-right .bt > summary.top-ico, .top-right .saved, .top-right .age { position: relative; width: 30px; height: 30px; border-radius: 8px; font-size: 11px; }
+  .top-right .bt > summary.top-ico { font-size: 0; }
+  .top-right .top-ico svg { width: 16px; height: 16px; }
+  /* bigger invisible tap area than the box you see */
+  .top-right a.top-ico::after, .top-right summary.top-ico::after, .top-right a.saved::after { content: ""; position: absolute; inset: -7px -2px; }
+  .daysw { margin: 0; padding: 4px; gap: 4px; border-radius: 999px; background: #111a31; border-color: rgba(127,220,255,.28); }
+  .daysw a { flex-direction: row; justify-content: center; gap: 6px; padding: 0; height: 32px; border-radius: 999px; color: #c9d2e8; font-size: .82rem; }
+  .daysw a small { font-size: .68rem; padding: 1px 6px; border-radius: 99px; background: rgba(127,220,255,.14); color: #7fdcff; opacity: 1; }
+  .daysw a.on { background: linear-gradient(120deg, #f6d98f, var(--brass)); color: var(--ink); box-shadow: 0 0 18px rgba(217,181,105,.5); }
+  .daysw a.on small { background: rgba(11,16,32,.16); color: var(--ink); }
+  .linkrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; background: none; }
+  .linkrow a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px; border-radius: 14px; border: 1px solid rgba(127,220,255,.22); background: linear-gradient(180deg, rgba(127,220,255,.10), rgba(127,220,255,.02)); font-size: .74rem; font-weight: 600; }
+  .linkrow a .nv-i { display: block; color: #7fdcff; }
+  .linkrow a.on { border-color: var(--brass); }
+  .hz { gap: 12px; padding-top: 6px; }
+  .hz h1 { font-size: 1.75rem; line-height: 1.15; }
+  .hz-lede { margin-top: 6px; font-size: .88rem; }
+  .hz-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin-top: 14px; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+  .hz-stats div { text-align: center; padding: 10px 4px; }
+  .hz-stats div + div { border-left: 1px solid var(--line); }
+  .hz-stats dt { font-size: 1.45rem; }
+}
+/* Days and links in one slim line on phones */
+@media (max-width: 899px) {
+  .top-in .daysw, .top-in .linkrow { display: contents; }
+  .top-in::after { content: ""; display: none; }
+  .top-in { column-gap: 0; row-gap: 7px; }
+  .top-in .daysw a, .top-in .linkrow a { order: 2; flex: 1 0 auto; display: flex; flex-direction: row; align-items: center; justify-content: center; height: 26px; padding: 0 3px; margin: 0; border: 0; border-bottom: 2px solid rgba(127,220,255,.25); border-radius: 0; background: none; box-shadow: none; font-size: .68rem; font-weight: 700; color: #c9d2e8; text-decoration: none; }
+  .top-in .linkrow a { color: #7fdcff; }
+  .top-in .daysw a small, .top-in .linkrow a .nv-i { display: none; }
+  .top-in .daysw a.on, .top-in .linkrow a.on { background: linear-gradient(120deg, #f6d98f, var(--brass)); color: var(--ink); border-color: transparent; border-radius: 7px; box-shadow: 0 0 12px rgba(217,181,105,.5); }
+}
+@media (max-width: 899px) {
+  .top-in::before { content: ""; order: 1; flex-basis: 100%; height: 0; }
+  .top-in { row-gap: 3px; }
+}
+@media (max-width: 360px) {
+  .top-in .daysw a, .top-in .linkrow a { font-size: .58rem; padding: 0 1px; }
+}
