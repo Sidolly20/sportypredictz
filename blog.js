@@ -329,33 +329,53 @@ export function matchOutline(m) {
 // ---------- public pages ----------
 const crumbHtml = (items) => `<nav class="crumbs" aria-label="Breadcrumb">${items.map(([t, h], i) => i === items.length - 1 ? `<span>${esc(t)}</span>` : `<a href="${h}">${esc(t)}</a>`).join(" / ")}</nav>`;
 const dateLong = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: process.env.SITE_TZ || "Africa/Lagos" });
+const dateShort = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: process.env.SITE_TZ || "Africa/Lagos" });
 const readMins = (md) => Math.max(1, Math.round(wordCount(md) / 200));
 const PER_PAGE = 12;
 
 const tagOf = (p) => {
   if (p.matchPath) return { label: "MATCH PREVIEW", cls: "tag-match" };
   if (/\breview\b/i.test(p.title || "")) return { label: "REVIEW", cls: "tag-review" };
-  return { label: "NEWS", cls: "tag-news" };
+  if (/\b(guide|explained|explainer|how to|what is|what are|why)\b/i.test(p.title || "")) return { label: "EXPLAINER", cls: "tag-explainer" };
+  return { label: "ANALYSIS", cls: "tag-news" };
 };
 
 export function newsIndexPage(ctx, pageNo = 1) {
   const all = publishedPosts();
-  const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+  const byId = new Map((ctx.matches || []).map((m) => [String(m.id), m]));
+  const DAY = 86400000;
+  // A match preview is "over" once its match has finished; when the match is not on the board any more, once the article is 2+ days old.
+  const isOver = (p) => {
+    if (!p.matchPath) return false;
+    const mid = (/^\/match\/(\d+)\//.exec(p.matchPath) || [])[1];
+    const m = mid && byId.get(mid);
+    if (m) { const st = m.res && m.res.state; return !!st && st !== "pre" && st !== "live"; }
+    return Date.now() - new Date(p.publishedAt).getTime() > 2 * DAY;
+  };
+  const previews = all.filter((p) => p.matchPath && !isOver(p));
+  const archive = all.filter((p) => p.matchPath && isOver(p));
+  const articles = all.filter((p) => !p.matchPath);
+  const lead = articles[0] || previews[0] || archive[0];
+  const latest = articles.filter((p) => p !== lead).slice(0, 8);
+  const pages = Math.max(1, Math.ceil(archive.length / PER_PAGE));
   const page = Math.min(Math.max(1, Number(pageNo) || 1), pages);
-  const list = all.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-  const feature = list[0];
-  const rest = list.slice(1);
-  const featured = feature ? (() => {
-    const tg = tagOf(feature);
-    return `<a class="nf" href="/news/${feature.slug}"><img class="nf-img" src="/news/${feature.slug}/banner.png?w=800&v=3" width="800" height="420" loading="eager" alt="${esc(feature.title)}"><span class="tag ${tg.cls}">${tg.label}</span><h2>${esc(feature.title)}</h2><p>${esc(feature.summary)}</p><small>${esc(dateLong(feature.publishedAt))} · ${readMins(feature.body)} min read</small></a>`;
-  })() : "";
-  const rows = rest.length ? `<ul class="nl">${rest.map((p) => {
-    const tg = tagOf(p);
-    return `<li><a href="/news/${p.slug}"><img class="nl-thumb" src="/news/${p.slug}/banner.png?w=300&v=3" width="120" height="66" loading="lazy" alt=""><span><span class="tag ${tg.cls}">${tg.label}</span><strong>${esc(p.title)}</strong><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></span></a></li>`;
-  }).join("")}</ul>` : "";
-  const cards = list.length ? `<div class="nwrap">${featured}${rows}</div>` : `<p>No articles yet. Check back soon.</p>`;
+  const archPage = archive.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const leagueOf = (p) => { const m = /\(([^)]+)\)\s*$/.exec(p.matchLabel || ""); return m ? m[1] : ""; };
+  const meta = (p) => `<time datetime="${esc(String(p.publishedAt).slice(0, 10))}">${esc(dateShort(p.publishedAt))}</time> · ${readMins(p.body)} min read`;
+  const chip = (p) => `<span class="nchip">${esc(leagueOf(p) || tagOf(p).label)}</span>`;
+  const sec = (title, sub, inner, id) => inner ? `<section class="nsec" id="${id}"><h2>${title}</h2>${sub ? `<p class="nsub">${sub}</p>` : ""}${inner}</section>` : "";
+  const leadHtml = lead ? `<a class="nf" href="/news/${lead.slug}"><img class="nf-img" src="/news/${lead.slug}/banner.png?w=800&v=3" width="800" height="420" loading="eager" fetchpriority="high" alt=""><span class="nf-body">${chip(lead)}<h2 class="nf-title">${esc(lead.title)}</h2><span class="nf-sum">${esc(lead.summary)}</span><small>${meta(lead)}</small></span></a>` : "";
+  const row = (p) => `<li><a href="/news/${p.slug}"><img class="nl-thumb" src="/news/${p.slug}/banner.png?w=300&v=3" width="120" height="66" loading="lazy" alt=""><span class="nl-text">${chip(p)}<h3>${esc(p.title)}</h3><small>${meta(p)}</small></span></a></li>`;
+  const list = (arr) => arr.length ? `<ul class="nl">${arr.map(row).join("")}</ul>` : "";
+  const archRow = (p) => `<li><a href="/news/${p.slug}"><h3>${esc(p.title)}</h3><small>${esc(leagueOf(p) || "Match preview")} · ${esc(dateShort(p.publishedAt))}</small></a></li>`;
+  const archHtml = archPage.length ? `<ul class="na">${archPage.map(archRow).join("")}</ul>` : "";
   const pager = pages > 1 ? `<p class="pager">${page > 1 ? `<a href="/news${page > 2 ? `?page=${page - 1}` : ""}">&larr; Newer</a> ` : ""}Page ${page} of ${pages}${page < pages ? ` <a href="/news?page=${page + 1}">Older &rarr;</a>` : ""}</p>` : "";
-  const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page news-page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${cards}${pager}</article>`;
+  const first = page === 1;
+  const inner = !all.length ? `<p>No articles yet. Check back soon.</p>`
+    : (first ? `${leadHtml}${sec("Upcoming previews", "Matches still to be played. Odds and picks are on each match page.", list(previews.filter((p) => p !== lead)), "previews")}${sec("Latest articles", "", list(latest), "articles")}` : "")
+      + sec("Archive", "Previews of matches that have been played.", archHtml + pager, "archive");
+  const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page news-page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${all.length > 3 && first ? `<nav class="njump" aria-label="News sections"><a href="#previews">Previews</a><a href="#articles">Articles</a><a href="#archive">Archive</a></nav>` : ""}<div class="nwrap">${inner}</div></article>`;
   return { title: page > 1 ? `Football News and Match Previews, page ${page}` : "Football News and Match Previews", desc: "Match previews, team talk and football explainers from GoalDossier, written with the numbers behind each game.", path: "/news", body, noindex: page > 1, ld: [] };
 }
 
