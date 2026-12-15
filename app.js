@@ -176,15 +176,24 @@
     const c = $("#favCount");
     if (c) { c.hidden = !n; c.textContent = n; }
   }
+  const favRow = (f) => `<article class="mrow res-row"><span class="when"><time>${esc(new Date(Number(f.ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))}<small>${esc(new Date(Number(f.ts)).toLocaleDateString([], { day: "2-digit", month: "short" }))}</small></time></span>
+          <a class="teams" href="${esc(f.path)}"><span class="team"><span class="nm">${esc(f.home)}</span></span><span class="team"><span class="nm">${esc(f.away)}</span></span><span class="lgline">${esc(f.league)}</span></a>
+          <span></span><button type="button" class="star on" data-unfav="${esc(f.mid)}" aria-label="Remove">★</button></article>`;
   function renderFavPage() {
     const box = $("#favList");
     if (!box) return;
     const list = Object.values(favs).sort((a, b) => a.ts - b.ts);
     box.innerHTML = list.length
-      ? list.map((f) => `<article class="mrow res-row"><span class="when"><time>${esc(new Date(Number(f.ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }))}<small>${esc(new Date(Number(f.ts)).toLocaleDateString([], { day: "2-digit", month: "short" }))}</small></time></span>
-          <a class="teams" href="${esc(f.path)}"><span class="team"><span class="nm">${esc(f.home)}</span></span><span class="team"><span class="nm">${esc(f.away)}</span></span><span class="lgline">${esc(f.league)}</span></a>
-          <span></span><button type="button" class="star on" data-unfav="${esc(f.mid)}" aria-label="Remove">★</button></article>`).join("")
+      ? list.map(favRow).join("")
       : `<div class="empty">No saved matches yet.<br>Tap the ☆ on any match to keep it here.</div>`;
+  }
+  // Home page: a short "My matches" list (up to 5, upcoming or just started). Hidden when nothing is saved.
+  function renderHomeFav() {
+    const sec = $("#homeFav"), box = $("#homeFavList");
+    if (!sec || !box) return;
+    const list = Object.values(favs).filter((f) => Number(f.ts) > Date.now() - 3 * 3600e3).sort((a, b) => a.ts - b.ts).slice(0, 5);
+    sec.hidden = !list.length;
+    box.innerHTML = list.map(favRow).join("");
   }
   document.addEventListener("click", (e) => {
     const s = e.target.closest(".star[data-fav]");
@@ -192,11 +201,11 @@
       const id = s.dataset.mid;
       if (favs[id]) delete favs[id];
       else favs[id] = { mid: id, home: s.dataset.home, away: s.dataset.away, league: s.dataset.league, ts: s.dataset.ts, path: s.dataset.path };
-      store.set("sp_favs", favs); syncFavs();
+      store.set("sp_favs", favs); syncFavs(); renderHomeFav();
       return;
     }
     const u = e.target.closest("[data-unfav]");
-    if (u) { delete favs[u.dataset.unfav]; store.set("sp_favs", favs); syncFavs(); renderFavPage(); }
+    if (u) { delete favs[u.dataset.unfav]; store.set("sp_favs", favs); syncFavs(); renderFavPage(); renderHomeFav(); }
   });
 
   // ---------- live scores, full time and Won/Lost on the picks ----------
@@ -287,6 +296,7 @@
   renderSlip();
   syncFavs();
   renderFavPage();
+  renderHomeFav();
   $("#slip").hidden = false;
 })();
 

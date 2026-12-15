@@ -449,22 +449,27 @@ const ACCA_KINDS = [
   { type: "goals", pick: (m) => { const g = marketsOf(m).goals; const o15 = g.find((d) => d.k === "O1.5"); const o25 = g.find((d) => d.k === "O2.5"); if (o15 && num(o15.pct) !== null && o15.pct >= 80 && o15.odd) return { k: "O1.5", label: o15.pick, pct: o15.pct, odd: o15.odd }; return o25 && num(o25.pct) !== null && o25.pct >= 62 && o25.odd ? { k: "O2.5", label: o25.pick, pct: o25.pct, odd: o25.odd } : null; } },
   { type: "btts", pick: (m) => { const d = marketsOf(m).btts.find((x) => x.k === "GG"); return d && num(d.pct) !== null && d.pct >= 60 && d.odd ? { k: "GG", label: d.pick, pct: d.pct, odd: d.odd } : null; } }
 ];
+// Bold accas: no leg may be priced below this, and a slip never has more legs than its page asks for.
+// (Before, legs as low as 1.02 to 1.08 were used and the limit was quietly raised, so a 2 odds slip had 6 legs.)
+export const ACCA_MIN_ODD = 1.30;
+const accaCap = (target, maxLegs) => maxLegs || (target <= 2 ? 3 : target <= 3 ? 4 : target <= 5 ? 6 : 9);
 function accaFrom(matches, target, cap) {
   const cands = [];
   for (const m of matches) for (const kd of ACCA_KINDS) {
     const c = kd.pick(m);
-    if (c && c.odd >= 1.08 && c.odd <= 3) cands.push({ m, type: kd.type, ...c });
+    if (c && c.odd >= ACCA_MIN_ODD && c.odd <= 3) cands.push({ m, type: kd.type, ...c });
   }
   const legs = [];
   const usedMatch = new Set();
   const perLeague = new Map();
   const perType = {};
   let total = 1;
-  while (legs.length < cap && total < target) {
+  while (legs.length < cap && total < target * 0.97) { // within 3% of the target is close enough; no extra leg for 2.96 v 3.00
     let best = null, bestScore = -1e9;
     for (const c of cands) {
       if (usedMatch.has(c.m.id) || (perLeague.get(c.m.league.id) || 0) >= 2) continue;
-      const score = c.pct - 7 * (perType[c.type] || 0);
+      let score = c.pct - 7 * (perType[c.type] || 0);
+      if (legs.length >= 1 && total * c.odd >= target * 0.97 && total * c.odd <= target * 1.25) score += 100; // a leg that finishes the slip close to its target comes first
       if (score > bestScore) { best = c; bestScore = score; }
     }
     if (!best) break;
@@ -481,7 +486,7 @@ function accaFrom(matches, target, cap) {
 // Builds one acca. It tries to keep every leg on the SAME day (earliest day first); only if no single
 // day has enough strong picks does it mix days, and then every leg shows its date.
 export function buildAcca(matches, target, maxLegs) {
-  const cap = Math.max(maxLegs || 0, target <= 2 ? 4 : target <= 3 ? 5 : target <= 5 ? 7 : 12);
+  const cap = accaCap(target, maxLegs);
   const days = [...new Set(matches.map((m) => dayKey(m.ts)))].sort();
   for (const d of days) {
     const r = accaFrom(matches.filter((m) => dayKey(m.ts) === d), target, cap);
@@ -496,16 +501,16 @@ export function buildAcca(matches, target, maxLegs) {
 // (lower chance limits, wider odds, more picks from one league) until it can build the slip. It only returns null
 // when there are too few matches with prices to reach the target at all.
 const ACCA_TIERS = [
-  { win: 50, dc: 70, o15: 75, o25: 58, gg: 55, lo: 1.05, hi: 3.5, per: 2, ratio: 0.85, extra: 2 },
-  { win: 40, dc: 60, o15: 65, o25: 50, gg: 50, lo: 1.03, hi: 4, per: 3, ratio: 0.8, extra: 3 },
-  { any: true, lo: 1.02, hi: 8, per: 6, ratio: 0.75, extra: 8 }
+  { win: 50, dc: 70, o15: 75, o25: 58, gg: 55, lo: ACCA_MIN_ODD, hi: 3.5, per: 2, ratio: 0.85, extra: 0 },
+  { win: 40, dc: 60, o15: 65, o25: 50, gg: 50, lo: ACCA_MIN_ODD, hi: 4, per: 3, ratio: 0.8, extra: 0 },
+  { any: true, minPct: 40, lo: ACCA_MIN_ODD, hi: 8, per: 6, ratio: 0.75, extra: 0 }
 ];
 function tierCands(m, T) {
   const out = [];
   const mk = marketsOf(m);
   const add = (type, d, label) => { if (d && num(d.pct) !== null && num(d.odd) !== null && d.odd >= T.lo && d.odd <= T.hi) out.push({ m, type, k: d.k, label: label || d.pick, pct: d.pct, odd: d.odd, calc: !!d.calc }); };
   if (T.any) {
-    for (const [type, list] of Object.entries(mk)) for (const d of list) if (d.pct >= 20) add(type, d);
+    for (const [type, list] of Object.entries(mk)) for (const d of list) if (d.pct >= (T.minPct || 20)) add(type, d);
     return out;
   }
   const b = bestSide(m);
@@ -521,11 +526,12 @@ function accaFromTier(matches, target, cap, T) {
   const cands = matches.flatMap((m) => tierCands(m, T));
   const legs = [], usedMatch = new Set(), perLeague = new Map(), perType = {};
   let total = 1;
-  while (legs.length < cap && total < target) {
+  while (legs.length < cap && total < target * 0.97) { // within 3% of the target is close enough; no extra leg for 2.96 v 3.00
     let best = null, bestScore = -1e9;
     for (const c of cands) {
       if (usedMatch.has(c.m.id) || (perLeague.get(c.m.league.id) || 0) >= T.per) continue;
-      const score = c.pct - (T.any ? 0 : 7 * (perType[c.type] || 0));
+      let score = c.pct - (T.any ? 0 : 7 * (perType[c.type] || 0));
+      if (legs.length >= 1 && total * c.odd >= target * 0.97 && total * c.odd <= target * 1.25) score += 100;
       if (score > bestScore) { best = c; bestScore = score; }
     }
     if (!best) break;
@@ -542,7 +548,7 @@ function accaFromTier(matches, target, cap, T) {
 export function buildAccaSure(matches, target, maxLegs) {
   const strict = buildAcca(matches, target, maxLegs);
   if (strict) return { ...strict, tier: 0 };
-  const base = Math.max(maxLegs || 0, target <= 2 ? 4 : target <= 3 ? 5 : target <= 5 ? 7 : 12);
+  const base = accaCap(target, maxLegs);
   const days = [...new Set(matches.map((m) => dayKey(m.ts)))].sort();
   for (let i = 0; i < ACCA_TIERS.length; i++) {
     const T = ACCA_TIERS[i], cap = base + T.extra;

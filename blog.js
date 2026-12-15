@@ -397,7 +397,9 @@ export function newsIndexPage(ctx, pageNo = 1) {
     : (first ? `${leadHtml}${sec("Upcoming previews", "Matches still to be played. Odds and picks are on each match page.", list(previews.filter((p) => p !== lead)), "previews")}${sec("Latest articles", "", list(latest), "articles")}` : "")
       + sec("Archive", "Previews of matches that have been played.", archHtml + pager, "archive");
   const body = `${crumbHtml([["Home", "/"], ["News", "/news"]])}<article class="prose page news-page"><h1>GoalDossier News</h1><p>Match previews, team talk and football explainers. For the numbers behind every game, see <a href="/football-predictions-today">today's predictions</a> and <a href="/the-know-how">The Know-How</a>.</p>${all.length > 3 && first ? `<nav class="njump" aria-label="News sections"><a href="#previews">Previews</a><a href="#articles">Articles</a><a href="#archive">Archive</a></nav>` : ""}<div class="nwrap">${inner}</div></article>`;
-  return { title: page > 1 ? `Football News and Match Previews, page ${page}` : "Football News and Match Previews", desc: "Match previews, team talk and football explainers from GoalDossier, written with the numbers behind each game.", path: "/news", body, noindex: page > 1, ld: [] };
+  const newsLd = [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [["Home", "/"], ["News", "/news"]].map(([n, p], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: ctx.origin + p })) },
+    { "@context": "https://schema.org", "@type": "CollectionPage", name: "GoalDossier News", url: `${ctx.origin}/news`, description: "Match previews, team talk and football explainers from GoalDossier.", isPartOf: { "@type": "WebSite", name: "GoalDossier", url: ctx.origin } }];
+  return { title: page > 1 ? `Football News and Match Previews, page ${page} | GoalDossier` : "Football News and Match Previews | GoalDossier", desc: "Match previews, team talk and football explainers from GoalDossier, written with the numbers behind each game.", path: "/news", body, noindex: page > 1, ld: newsLd };
 }
 
 export function newsPostPage(ctx, slug) {

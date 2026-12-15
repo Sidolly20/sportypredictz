@@ -167,6 +167,14 @@ function recCard(r) {
     <span class="rec-p"><span class="pkline"><small>Pick</small><b>${esc(r.pick.label)}</b><i>${Math.round(r.pick.pct)}%</i></span><span class="pst ${r.state}">${PICK_TXT[r.state] || ""}</span></span>
   </a>`;
 }
+// Last 10 settled picks as small dots (oldest on the left, newest on the right). Uses the record already loaded for the page.
+const recentDots = (rec) => {
+  const last = ((rec && rec.list) || []).slice(0, 10).reverse();
+  if (last.length < 3) return "";
+  const won = last.filter((r) => r.state === "won").length, lost = last.filter((r) => r.state === "lost").length;
+  const dots = last.map((r) => `<i class="rdot ${r.state === "won" ? "won" : r.state === "lost" ? "lost" : "void"}"></i>`).join("");
+  return `<a class="pod-dots" href="/results" aria-label="Our last ${last.length} settled picks: ${won} won, ${lost} lost. See results"><small>Last ${last.length} picks</small><span class="dots" aria-hidden="true">${dots}</span><b>${won}/${last.length}</b></a>`;
+};
 const recStrip = (rec) => rec.total ? `<div class="recbar"><b>${rec.won}<i>/${rec.total}</i></b><span>picks won on finished matches${rec.rate !== null ? ` · <em>${rec.rate}% hit rate</em>` : ""}</span></div>` : "";
 
 const MK_LABELS = { "1x2": ["1", "X", "2"], goals: ["O1.5", "O2.5", "U2.5", "O3.5"], btts: ["GG", "NG"], dc: ["1X", "12", "X2"] };
@@ -735,7 +743,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
     return `<div class="pod-wrap"><a class="pod" href="${matchPath(pod)}" ${rowAttrs(pod, tp.k)} data-card><span class="pod-k">Pick of the day</span><span class="pod-lg">${lgIcon(pod.league)}${esc(pod.league.name)}</span>
       <span class="pod-m"><span>${esc(pod.home.name)}</span><i>v</i><span>${esc(pod.away.name)}</span></span>
       <span class="pod-row"><span class="pod-pick"><small>Our pick</small><b>${esc(tp.label)}</b></span><b class="pod-pct">${Math.round(tp.pct)}<i>%</i></b></span>${rule(tp.pct, vs)}
-      <span class="pod-foot">${whenBit(pod)}${tp.odd ? `<em>Odds ${tp.calc ? "~" : ""}${fmtOdd(tp.odd)}</em>` : ""}${vs !== null && vs !== undefined ? `<span>Market ${Math.round(vs)}%</span>` : ""}</span></a>${wa}</div>`; })() : "";
+      <span class="pod-foot">${whenBit(pod)}${tp.odd ? `<em>Odds ${tp.calc ? "~" : ""}${fmtOdd(tp.odd)}</em>` : ""}${vs !== null && vs !== undefined ? `<span>Market ${Math.round(vs)}%</span>` : ""}</span></a>${wa}${recentDots(ctx.record)}</div>`; })() : "";
 
   const guide = HOME.guide.map((g, i) => `<div class="ed-b"><h3>${esc(g.h)}</h3>${g.p.map((t) => `<p>${esc(t)}</p>`).join("")}${i === 0 ? `<p>Want the full method? Read <a href="/how-we-predict">how our football predictions work</a>.</p>` : ""}${i === 2 ? `<p>See the <a href="/track-record">full track record</a> or the latest <a href="/results">football results</a>.</p>` : ""}</div>`).join("");
   const typeLinks = ["banker-picks", "over-2-5-goals", "both-teams-to-score", "double-chance", "value-bets", "accumulator-tips"].map((s) => CAT_BY_SLUG[s]).filter(Boolean).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name.toLowerCase())}</a>`).join(", ");
@@ -751,6 +759,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
     </div>
     ${podHtml}
   </section>
+  <section class="sec my-matches" id="homeFav" aria-labelledby="h-my" hidden><div class="sec-h"><h2 id="h-my">My matches</h2><a href="/favourites">All saved</a></div><div id="homeFavList" class="favlist"></div></section>
   ${sponsorSlot("top")}
   <div class="hz-grid">
     <div class="hz-main">
@@ -847,7 +856,9 @@ export function dayPage(ctx, { matches, days, key }) {
   <section class="prose"><h2>About these predictions</h2><p>Kick-off times are shown in your own time zone. Odds are a single market consensus price, and the model percentages are estimates. Tap any odds button to add it to your pick slip, or open a match for the full breakdown. Looking for a particular market? See <a href="/predictions/over-2-5-goals">over 2.5 goals</a>, <a href="/predictions/both-teams-to-score">both teams to score</a> and <a href="/predictions/banker-picks">banker picks</a>.</p></section>
   ${leagueLinks(list, label)}
   ${faq.length ? faqHtml(faq) : ""}`;
-  const title = fitTitle([`Football Predictions ${Label}: Free Tips & Odds | ${SITE_NAME}`, `Football Predictions ${Label} | ${SITE_NAME}`]);
+  const title = key === today
+    ? fitTitle([`Today's Football Match Predictions by League | ${SITE_NAME}`, `Today's Match Predictions | ${SITE_NAME}`])
+    : fitTitle([`Football Predictions ${Label}: Free Tips & Odds | ${SITE_NAME}`, `Football Predictions ${Label} | ${SITE_NAME}`]);
   const desc = cut(`Football predictions for ${nice}: ${list.length} matches with win probabilities, over/under and BTTS picks and odds.${picks[0] ? ` Strongest pick: ${picks[0].tp.label} (${Math.round(picks[0].tp.pct)}%).` : ""}`);
   return {
     title: key === today || key === addDays(today, 1) ? title : fitTitle([`Football Predictions ${nice}: Odds & Tips | ${SITE_NAME}`, `Football Predictions ${shortDate(keyToTs(key))} | ${SITE_NAME}`]),

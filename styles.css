@@ -2228,3 +2228,13 @@ h3 { font-family: var(--display); }
 .pod-wrap .pod { flex: 1; }
 .pod-wrap .wa-mini { position: absolute; top: 12px; right: 12px; }
 .mh5-l a.wa-mini { width: 30px; height: 30px; margin-left: auto; color: #25d366; }
+
+/* Zip 2: recent results dots under Pick of the day, and My matches on the home page */
+.pod-dots { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); text-decoration: none; color: var(--mute); font-size: .78rem; }
+.pod-dots:hover, .pod-dots:focus-visible { border-color: var(--line2); }
+.pod-dots .dots { display: flex; gap: 5px; flex: 1; }
+.pod-dots b { color: var(--text); font-variant-numeric: tabular-nums; }
+.rdot { width: 10px; height: 10px; border-radius: 50%; background: var(--draw); display: inline-block; }
+.rdot.won { background: var(--good); }
+.rdot.lost { background: var(--bad); }
+.my-matches[hidden] { display: none; }

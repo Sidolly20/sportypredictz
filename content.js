@@ -192,7 +192,7 @@ export const CATEGORIES = [
       "Our acca tips stack the most likely picks until the combined odds reach a target. The accumulator odds explainer shows the working, including why one losing leg loses the whole bet."
     ],
     faq: [
-      ["How is the acca built?", "We take the picks with the highest model probability, skip anything priced below 1.12 or above 3.00, and add legs until the total odds reach the target."],
+      ["How is the acca built?", "We take the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and add legs until the total odds reach the target. Slips stay short because tiny-price legs are never used."],
       ["Can the acca change during the day?", "Yes. If odds move or a match kicks off, the acca is rebuilt on the next refresh."],
       ["What is the pick slip?", "A simple tracker on this site. It adds up your odds. It does not place bets."],
       ["Why do accumulators lose so often?", "Each leg must win, so the chance of the full bet is the chance of every leg multiplied together. Three picks at 60% each, if independent, win about 22% of the time."]
@@ -313,7 +313,9 @@ export const CATEGORIES = [
       "Short does not mean safe. Even three 75% picks win together only about four times in ten. Keep the stake small and enjoy the lower variance."
     ],
     faq: [
-      ["How is this acca built?", "We stack the picks with the highest model probability, skip anything priced below 1.12 or above 3.00, and stop when the total odds reach about 2.00. No more than two picks come from one league."],
+      ["How is this acca built?", "We stack the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 2.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
+      ["Why does it have so few legs?", "Every leg must pay at least 1.30, so the total is reached with fewer picks. A 2 odds slip is a short list, not a long one."],
+      ["What are the chances a 2 odds accumulator wins?", "Odds of 2.00 imply a chance of about 50% before the bookmaker's margin, so roughly one in two. The margin takes a little off that, so expect slightly worse. This is an estimate, not a promise."],
       ["Does the acca change during the day?", "Yes. If a match kicks off or the odds move, it is rebuilt on the next refresh. Tap Add all to pick slip to lock in what you see."],
       ["Is an acca a good idea?", "Every extra leg lowers your chance of winning. Treat it as a small-stake bet and never chase losses with it."]
     ]
@@ -330,7 +332,9 @@ export const CATEGORIES = [
       "We stop adding legs as soon as the target is reached, so the acca is never longer than it needs to be."
     ],
     faq: [
-      ["How is this acca built?", "We stack the picks with the highest model probability, skip anything priced below 1.12 or above 3.00, and stop when the total odds reach about 3.00. No more than two picks come from one league."],
+      ["How is this acca built?", "We stack the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 3.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
+      ["Why does it have so few legs?", "Every leg must pay at least 1.30, so the total is reached with fewer picks. A 3 odds slip is a short list, not a long one."],
+      ["What are the chances a 3 odds accumulator wins?", "Odds of 3.00 imply a chance of about 33% before the bookmaker's margin, so roughly one in three. The margin takes a little off that, so expect slightly worse. This is an estimate, not a promise."],
       ["Does the acca change during the day?", "Yes. If a match kicks off or the odds move, it is rebuilt on the next refresh. Tap Add all to pick slip to lock in what you see."],
       ["Is an acca a good idea?", "Every extra leg lowers your chance of winning. Treat it as a small-stake bet and never chase losses with it."]
     ]
@@ -347,7 +351,9 @@ export const CATEGORIES = [
       "This is a small-stake bet. If it comes in, great. If not, tomorrow's acca is a fresh start, not a reason to raise the stake."
     ],
     faq: [
-      ["How is this acca built?", "We stack the picks with the highest model probability, skip anything priced below 1.12 or above 3.00, and stop when the total odds reach about 5.00. No more than two picks come from one league."],
+      ["How is this acca built?", "We stack the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 5.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
+      ["Why does it have so few legs?", "Every leg must pay at least 1.30, so the total is reached with fewer picks. A 5 odds slip is a short list, not a long one."],
+      ["What are the chances a 5 odds accumulator wins?", "Odds of 5.00 imply a chance of about 20% before the bookmaker's margin, so roughly one in five. The margin takes a little off that, so expect slightly worse. This is an estimate, not a promise."],
       ["Does the acca change during the day?", "Yes. If a match kicks off or the odds move, it is rebuilt on the next refresh. Tap Add all to pick slip to lock in what you see."],
       ["Is an acca a good idea?", "Every extra leg lowers your chance of winning. Treat it as a small-stake bet and never chase losses with it."]
     ]
@@ -357,14 +363,16 @@ export const CATEGORIES = [
     name: "10 odds accumulator",
     short: "A long acca built to land around 10.00.",
     title: "10 Odds Accumulator Tips Today: Football Acca at 10.00",
-    desc: "Today's 10 odds accumulator: six to nine of the model's most likely picks stacked to about 10.00 total odds. Small stakes only.",
+    desc: "Today's 10 odds accumulator: five to nine of the model's most likely picks stacked to about 10.00 total odds. Small stakes only.",
     h1: "10 odds accumulator",
     intro: [
-      "Ten times your stake sounds great, and it usually takes six to nine legs to get there. Even when every pick is a favourite, the chance of all of them winning is small.",
+      "Ten times your stake sounds great, and it usually takes five to nine legs to get there. Even when every pick is a favourite, the chance of all of them winning is small.",
       "We build it from the strongest picks on the board and keep to two per league. Think of it as a lottery ticket with better odds, and stake accordingly."
     ],
     faq: [
-      ["How is this acca built?", "We stack the picks with the highest model probability, skip anything priced below 1.12 or above 3.00, and stop when the total odds reach about 10.00. No more than two picks come from one league."],
+      ["How is this acca built?", "We stack the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 10.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
+      ["Why does it have so few legs?", "Every leg must pay at least 1.30, so the total is reached with fewer picks. A 10 odds slip is a short list, not a long one."],
+      ["What are the chances a 10 odds accumulator wins?", "Odds of 10.00 imply a chance of about 10% before the bookmaker's margin, so roughly one in ten. The margin takes a little off that, so expect slightly worse. This is an estimate, not a promise."],
       ["Does the acca change during the day?", "Yes. If a match kicks off or the odds move, it is rebuilt on the next refresh. Tap Add all to pick slip to lock in what you see."],
       ["Is an acca a good idea?", "Every extra leg lowers your chance of winning. Treat it as a small-stake bet and never chase losses with it."]
     ]
