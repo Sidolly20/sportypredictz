@@ -177,7 +177,7 @@ async function finalScoresFor(matches, liveList, resultList) {
   if (!stuck.length) return [];
   const got = await Promise.all(stuck.map((m) => withTimeout(getMatch(m.id).catch(() => null), 3000, null)));
   return got
-    .filter((x) => x && x.score && x.score.home != null && x.score.away != null && (!x.status || /finish|ended|full|^ft$|after/i.test(String(x.status))))
+    .filter((x) => x && x.score && x.score.home != null && x.score.away != null && (!x.status || /finish|ended|full|^ft$|after|final|complete/i.test(String(x.status))))
     .map((x) => ({ id: x.id, score: x.score, status: x.status || "Full time" }));
 }
 

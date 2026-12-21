@@ -585,6 +585,16 @@ export function potdChoice(matches) {
   const best = (matches || []).map((m) => topPick(m)).filter(Boolean).sort((a, b) => (Number(b.pct) || 0) - (Number(a.pct) || 0));
   return best.length ? best[0] : null;
 }
+// Single shot: one pick priced about 1.80 to 2.00, highest chance first (the "direct winner towards 1.90").
+// If nothing is in that range, the pick nearest to 1.90 among those priced 1.60 to 2.40; otherwise nothing is posted.
+export const SINGLE_ODDS = { min: 1.8, max: 2.0 };
+export function singleShotChoice(matches) {
+  const cands = potdCandidates(matches);
+  const inRange = cands.filter((c) => c.odd >= SINGLE_ODDS.min && c.odd <= SINGLE_ODDS.max);
+  if (inRange.length) return inRange.sort((a, b) => b.pct - a.pct)[0];
+  const near = cands.filter((c) => c.odd >= 1.6 && c.odd <= 2.4).sort((a, b) => Math.abs(a.odd - 1.9) - Math.abs(b.odd - 1.9) || b.pct - a.pct);
+  return near[0] || null;
+}
 // Ranked list for the admin "Model's strongest" view: each match with its best pick, strongest first.
 export function potdRank(matches) {
   return (matches || [])

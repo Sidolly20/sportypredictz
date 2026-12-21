@@ -21,7 +21,8 @@ import os from "os";
 import path from "path";
 import { renderCard } from "./cardpic.js";
 import { judgeFinal } from "./slip-engine.js";
-import { SITE_TZ, dayKey, todayKey, clock, longDate, esc, fmtOdd, judge } from "./logic.js";
+import { SITE_TZ, dayKey, todayKey, clock, longDate, esc, fmtOdd, judge, singleShotChoice, potdRank } from "./logic.js";
+import { broadcast, stripHtml } from "./social.mjs";
 
 const TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
 const CHAT = (process.env.TELEGRAM_CHAT_ID || "@goaldossierr").trim();
@@ -81,7 +82,9 @@ async function saveState() {
 }
 
 // ---------- sending ----------
-export async function sendText(text) {
+// What goes to X and Facebook: the same words, without the "Share on X" helper line, and always with the site link.
+const socialText = (c) => { const t = stripHtml(String(c || "").split("\n").filter((l) => !/Share on X/.test(l)).join("\n")); return t && !t.includes(SITE) ? `${t}\n${SITE}` : t; };
+export async function sendText(text, { social = true } = {}) {
   if (!TOKEN) throw new Error("TELEGRAM_BOT_TOKEN is not set");
   const r = await fetch(`${API}/bot${TOKEN}/sendMessage`, {
     method: "POST",
@@ -93,6 +96,7 @@ export async function sendText(text) {
   if (!r.ok || !j.ok) throw new Error(`Telegram refused the message (${r.status}${j.description ? `: ${j.description}` : ""})`);
   tgStatus.lastPost = new Date().toISOString();
   tgStatus.lastError = null;
+  if (social) await broadcast({ text: socialText(text) });
   return j;
 }
 
@@ -108,6 +112,7 @@ export async function sendPhoto(png, caption, fallbackText) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(`Telegram refused the picture (${r.status}${j.description ? `: ${j.description}` : ""})`);
     tgStatus.lastPost = new Date().toISOString(); tgStatus.lastError = null;
+    await broadcast({ png, text: socialText(caption) });
     return j;
   } catch (e) {
     tgStatus.lastError = `picture failed, sent text instead: ${e.message}`;
@@ -217,7 +222,7 @@ const captionResults = (now = Date.now()) => `<b>🌙 GoalDossier results · ${e
 // A card = { id, no, day, target, risk, total, chance, legs:[{id,k,h,a,lg,t,pick,odd,pct}] }. It is remembered so the night
 // result can be posted on the same card, each game ticked or crossed, with a WON or LOST seal.
 // A game normally ends about 2 hours after kick-off. After 6 hours with no score (the lookups run from 3 hours on) we stop saying "waiting" and say the score was not found.
-const GRACE_MS = 6 * 3600e3;
+const GRACE_MS = (Number(process.env.TELEGRAM_SCORE_GRACE_HOURS) || 30) * 3600e3; // was 6 h: too short for small leagues, it produced "?" result cards
 // A leg keeps its kick-off as an ISO text (from the AI builder) or as a number (from the morning picks). Both must read as a time,
 // otherwise a game never looks "overdue" and the result card waits forever.
 const tsOf = (v) => { if (typeof v === "number") return v; const n = Date.parse(v); return Number.isFinite(n) ? n : 0; };
@@ -254,7 +259,7 @@ export const cardShareUrl = (id, result = false) => `${SITE}/card/${id}${result 
 export const aiCardX = (card, extra = "", result = false) => xIntent(xLine(card, extra), cardShareUrl(card.id, result));
 const aiCaption = (card, kind, outcome) => {
   const link = aiCardX(card, outcome ? ` · ${outcome}` : "", kind === "result");
-  const head = kind === "result" ? `<b>🌙 GoalDossier result${outcome ? ` · ${esc(outcome)}` : ""}</b>` : `<b>🎯 GoalDossier slip · ${card.legs.length} games · ${Number(card.total).toFixed(2)} odds</b>`;
+  const head = kind === "result" ? `<b>🌙 GoalDossier result${outcome ? ` · ${esc(outcome)}` : ""}</b>` : card.tag === "single" ? `<b>🎯 GoalDossier single shot · ${Number(card.total).toFixed(2)} odds</b>` : `<b>🎯 GoalDossier slip · ${card.legs.length} games · ${Number(card.total).toFixed(2)} odds</b>`;
   return `${head}\n<a href="${esc(link)}">Share on X</a> · <a href="${esc(SITE)}/build-slip">Build your own</a>\n\n<i>${esc(FOOT)}</i>`;
 };
 export async function postAiCard(card) {
@@ -399,7 +404,7 @@ export async function postResults(matches, { force = false } = {}) {
   return { posted: true };
 }
 export async function sendTest() {
-  await sendText(`✅ GoalDossier bot is connected to this channel.\n\n<i>${esc(FOOT)}</i>`);
+  await sendText(`✅ GoalDossier bot is connected to this channel.\n\n<i>${esc(FOOT)}</i>`, { social: false });
 }
 
 // ---------- X (Twitter): ready-made short posts ----------
@@ -459,6 +464,59 @@ export async function dmIdeas(text) {
 
 // Called every few minutes by the server. Posts the morning message once, and the results once.
 let busy = false;
+// ---------- GoalDossier's share of the channel ----------
+// Responsibilities are split so the two sites never post the same thing: GoalDossier posts the pick of the day (above), the single shot,
+// the poll and the short match notes. ZurePick posts the 2- and 3-odds slips, the slip results and the weekly record.
+const SINGLE_AT = hm(process.env.TELEGRAM_SINGLE_TIME, 9 * 60);
+const POLL_AT = hm(process.env.TELEGRAM_POLL_TIME, 12 * 60);
+const NOTES_AT = hm(process.env.TELEGRAM_NOTES_TIME, 13 * 60);
+const inSlot = (mins, at) => mins >= at && mins < at + 3 * 60; // a missed slot is skipped after 3 hours
+const gameName = (m) => ({ h: m.home && m.home.name, a: m.away && m.away.name });
+
+// One pick priced about 1.90. It goes out as a card, so tonight's result is posted on the same card automatically (postCardResults).
+export async function postSingleShot(upcoming, { force = false } = {}) {
+  await loadState();
+  const today = todayKey();
+  if (!force && state.singleDay === today) return { skipped: "already posted today" };
+  const avoid = new Set((state.banker || []).map((p) => String(p.id)));
+  const pool = (upcoming || []).filter((m) => dayKey(m.ts) === today && !avoid.has(String(m.id)) && m.ts > Date.now() + 30 * 60e3);
+  const c = singleShotChoice(pool);
+  if (!c) return { skipped: "no pick near 1.90 yet" };
+  state.singleDay = today; await saveState(); // claimed before sending, so a second tick can never post it again
+  const { h, a } = gameName(c.m);
+  const card = { target: 1.9, total: Number(c.odd), chance: Number(c.pct) || 0, tag: "single", sub: "Single shot", legs: [{ id: c.m.id, k: c.k, h, a, lg: c.m.league && c.m.league.name, t: c.m.ts, pick: c.label, odd: Number(c.odd), pct: Number(c.pct) || 0 }] };
+  try { await postAiCard(card); return { posted: true }; } catch (e) { state.singleDay = null; await saveState(); throw e; }
+}
+// Short notes on the day's strongest games, written from the model's numbers.
+export async function postNotes(upcoming, { force = false } = {}) {
+  await loadState();
+  const today = todayKey();
+  if (!force && state.notesDay === today) return { skipped: "already posted today" };
+  const rows = potdRank((upcoming || []).filter((m) => dayKey(m.ts) === today && m.ts > Date.now())).slice(0, 4);
+  if (!rows.length) return { skipped: "no games to write about" };
+  state.notesDay = today; await saveState();
+  const lines = rows.map(({ m, x }) => { const { h, a } = gameName(m); return `⚽ <b>${esc(h)} v ${esc(a)}</b> · ${esc(clock(m.ts))}\n    Model leans: ${esc(x.pick)} (${Number(x.pct) || 0}%)${Number(x.odd) > 1 ? ` · odds ${esc(fmtOdd(x.odd))}` : ""}`; });
+  const text = `<b>📝 GoalDossier match notes · ${esc(longDate(Date.now()))}</b>\n\n${lines.join("\n\n")}\n\nFull previews: ${SITE}\n\n<i>${esc(FOOT)}</i>`;
+  try { await sendText(text); return { posted: true }; } catch (e) { state.notesDay = null; await saveState(); throw e; }
+}
+// A tap-to-vote poll on the biggest game still to come (the cheapest way to make a channel busy).
+export async function postPoll(upcoming, { force = false } = {}) {
+  await loadState();
+  const today = todayKey();
+  if (!force && state.pollDay === today) return { skipped: "already posted today" };
+  const row = potdRank((upcoming || []).filter((m) => dayKey(m.ts) === today && m.ts > Date.now() + 60 * 60e3))[0];
+  if (!row) return { skipped: "no game for a poll" };
+  state.pollDay = today; await saveState();
+  const { h, a } = gameName(row.m);
+  try {
+    const r = await fetch(`${API}/bot${TOKEN}/sendPoll`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: CHAT, question: `${h} v ${a}: who wins? (${clock(row.m.ts)})`.slice(0, 300), options: [h, "Draw", a].map((x) => String(x).slice(0, 100)), is_anonymous: true }), signal: AbortSignal.timeout(10000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(`Telegram refused the poll (${r.status}${j.description ? `: ${j.description}` : ""})`);
+    return { posted: true };
+  } catch (e) { state.pollDay = null; await saveState(); throw e; }
+}
+const guarded = async (name, fn) => { try { await fn(); } catch (e) { tgStatus.lastError = `${name}: ${e.message}`; console.error(`Telegram ${name}:`, e.message); } };
+
 export async function tgTick(matches, upcoming, build, now = Date.now()) {
   if (!TOKEN || busy) return;
   busy = true;
@@ -466,6 +524,9 @@ export async function tgTick(matches, upcoming, build, now = Date.now()) {
     await loadState();
     const mins = minutesNow(now), today = todayKey();
     if (state.morningDay !== today && mins >= MORNING && mins < MORNING_END) await postMorning(matches, upcoming, build);
+    if (state.singleDay !== today && inSlot(mins, SINGLE_AT)) await guarded("single shot", () => postSingleShot(upcoming));
+    if (state.pollDay !== today && inSlot(mins, POLL_AT)) await guarded("poll", () => postPoll(upcoming));
+    if (state.notesDay !== today && inSlot(mins, NOTES_AT)) await guarded("notes", () => postNotes(upcoming));
     await rememberScores(matches);
     if ((state.cards || []).some((c) => !c.resultsPosted)) await postCardResults(matches, { now });
     const posted = state.morningDay && state.resultsDay !== state.morningDay && (state.banker.length || state.acca);
