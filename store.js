@@ -92,11 +92,23 @@ export async function saveResults(list) {
 const rowsToMatches = (rows) => (rows || []).map((r) => r.data).filter(Boolean);
 
 // Matches whose kick-off day is between two dates (inclusive). Used to warm the board on a cold start.
+// Past windows are reused for an hour (saves database traffic). Concurrent requests share one load.
+const windows = new Map();
 export async function loadMatchesBetween(fromKey, toKey) {
+  if (toKey > new Date().toISOString().slice(0, 10)) return loadWindow(fromKey, toKey);
+  const key = `${fromKey}|${toKey}`, hit = windows.get(key);
+  if (hit && Date.now() - hit.at < 36e5) return [...(await hit.p)];
+  if (windows.size > 8) windows.clear();
+  const entry = { at: Date.now() };
+  entry.p = loadWindow(fromKey, toKey).then((list) => { if (list.length) return list; entry.at = 0; return hit ? hit.p : list; });
+  windows.set(key, entry);
+  return [...(await entry.p)];
+}
+async function loadWindow(fromKey, toKey) {
   if (!STORE_ON) return [];
   try {
-    const rows = await sb(`${TABLE}?and=(day.gte.${fromKey},day.lte.${toKey})&select=data&order=kickoff.asc&limit=1000`);
-    const list = rowsToMatches(rows);
+    const rows = await sb(`${TABLE}?and=(day.gte.${fromKey},day.lte.${toKey})&select=data&order=kickoff.desc&limit=1000`);
+    const list = rowsToMatches(rows.reverse());
     storeStatus.loaded += list.length;
     return list;
   } catch (e) { storeStatus.lastError = e.message; return []; }
