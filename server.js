@@ -338,7 +338,7 @@ app.get("/team/:slug", route(async ({ req, ctx, board }) => {
     for (const g of groupOf(league.id)) { standings = await withTimeout(getStandings(g).catch(() => null), 6000, null); if (standings) break; }
     return { league: groupOf(league.id)[0] || league, standings };
   }));
-  const mates = team.lk ? TEAMS.filter((t) => t.slug !== team.slug && TEAM_BY_SLUG[t.slug].lk === team.lk).slice(0, 8) : [];
+  const mates = team.lk ? TEAMS.filter((t) => t.slug !== team.slug && TEAM_BY_SLUG[t.slug].lk === team.lk).slice(0, 19) : [];
   return V.teamPage(ctx, { team, matches, past, tables, mates, knownLeague: leagues[0] || null, info: getTeamInfo(team.slug) });
 }, { maxAge: 300, needsBoard: false }));
 app.get("/leagues/:slug", route(async ({ req, ctx, board }) => {
