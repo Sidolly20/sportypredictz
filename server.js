@@ -29,7 +29,7 @@ import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
 import { pickRecovered } from "./recover.js";
-import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores } from "./fixtures.js";
+import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores, clubResults } from "./fixtures.js";
 import { sameClub } from "./writeups.js";
 import { knowHowIndexPage, knowHowGuidePage, loadGuides } from "./knowHow.js";
 
@@ -367,6 +367,63 @@ app.get("/leagues/:slug", route(async ({ req, ctx, board }) => {
   return V.leaguePage(ctx, { league, matches: allMatches, standings, allLeagues: ctx.leagues, recent: allRecent, snapshot });
 }));
 
+// Everything a match page needs about the past: each club's last results, the last meetings and the league table.
+// Results come from three places, plus a direct lookup per club when the first three leave a club short.
+// `diag` counts what each place gave, so the private check page can show what is missing.
+async function loadMatchContext(m, board) {
+  const diag = { sources: {}, notes: [] };
+  const doneRes = await withTimeout(getResults(), 6000, { results: [] });
+  const storedRes = await withTimeout(loadMatchesBetween(dayKey(Date.now() - 60 * 864e5), todayKey()).catch((e) => { diag.notes.push("stored matches failed: " + e.message); return []; }), 5000, []);
+  // The football-data results table goes back further than the live feed.
+  const fxDone = await withTimeout(fixtureMatches(dayKey(Date.now() - 90 * 864e5) + "T00:00:00Z", dayKey(Date.now() + 864e5) + "T00:00:00Z").catch((e) => { diag.notes.push("fixtures window failed: " + e.message); return []; }), 6000, []);
+  const hasScore = (x) => x && x.score && x.score.home != null && x.score.away != null;
+  diag.sources = { liveResults: (doneRes.results || []).filter(hasScore).length, storedMatches: (storedRes || []).filter(hasScore).length, fixturesWindow: fxDone.filter(hasScore).length };
+  // Give both clubs one spelling ("Chelsea FC" becomes "Chelsea") before matching.
+  const named = (t) => ({ ...t, name: [m.home.name, m.away.name].find((n) => sameClub(n, t.name)) || t.name });
+  const involves = (x, name) => sameClub(x.home.name, name) || sameClub(x.away.name, name);
+  const build = (extra) => {
+    // Keep one copy of each game. Two games are the same only when both clubs match exactly (strict names), within an hour.
+    const kept = [];
+    for (const x of [...(doneRes.results || []), ...(storedRes || []), ...fxDone, ...extra]) {
+      if (!x || !x.home || !x.away || !hasScore(x) || !(x.ts < m.ts) || x.id === m.id) continue;
+      if (!involves(x, m.home.name) && !involves(x, m.away.name)) continue;
+      const y = { ...x, home: named(x.home), away: named(x.away) };
+      if (!kept.some((k) => Math.abs(k.ts - y.ts) < 36e5 && k.home.name === y.home.name && k.away.name === y.away.name)) kept.push(y);
+    }
+    return kept;
+  };
+  let pool = build([]);
+  const formOf = (name) => pool.filter((x) => x.home.name === name || x.away.name === name).sort((a, b) => b.ts - a.ts).slice(0, 5);
+  diag.direct = {};
+  const short = [m.home.name, m.away.name].filter((n) => formOf(n).length < 5);
+  if (short.length) {
+    const before = new Date(m.ts || Date.now()).toISOString();
+    const extra = [];
+    for (const n of short) {
+      const got = await withTimeout(clubResults(n, before).catch((e) => { diag.notes.push(`direct lookup for ${n} failed: ${e.message}`); return []; }), 7000, []);
+      const mine = got.filter((x) => sameClub(x.home.name, n) || sameClub(x.away.name, n));
+      diag.direct[n] = { asked: got.length, kept: mine.length };
+      extra.push(...mine);
+    }
+    pool = build(extra);
+  }
+  const past = {
+    homeForm: formOf(m.home.name),
+    awayForm: formOf(m.away.name),
+    meetings: pool.filter((x) => (x.home.name === m.home.name && x.away.name === m.away.name) || (x.home.name === m.away.name && x.away.name === m.home.name)).sort((a, b) => b.ts - a.ts).slice(0, 5),
+  };
+  let standings = null;
+  for (const g of groupOf(m.league.id)) { standings = await withTimeout(getStandings(g), 8000, null); if (standings) break; }
+  if (!standings) diag.notes.push("no league table found for " + m.league.name + " (id " + m.league.id + ")");
+  const later = board.matches.filter((x) => x.ts > m.ts && x.id !== m.id).sort((x, y) => x.ts - y.ts);
+  const nextFor = {
+    home: later.find((x) => x.home.name === m.home.name || x.away.name === m.home.name) || null,
+    away: later.find((x) => x.home.name === m.away.name || x.away.name === m.away.name) || null
+  };
+  diag.found = { homeForm: past.homeForm.length, awayForm: past.awayForm.length, meetings: past.meetings.length, tableRows: ((standings && standings.groups && standings.groups[0] && standings.groups[0].rows) || []).length };
+  return { past, standings, nextFor, diag };
+}
+
 app.get("/match/:id/:slug?", async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) return next();
@@ -378,27 +435,7 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
     return route(async ({ ctx, board }) => {
       if (!m) return null;
       const related = board.matches.filter((x) => x.league.id === m.league.id && x.id !== m.id).slice(0, 5);
-      const doneRes = await withTimeout(getResults(), 6000, { results: [] });
-      const storedRes = await withTimeout(loadMatchesBetween(dayKey(Date.now() - 60 * 864e5), todayKey()).catch(() => []), 5000, []);
-      // Also use the football-data results table, which goes back further than the live feed.
-      const fxDone = await withTimeout(fixtureMatches(dayKey(Date.now() - 90 * 864e5) + "T00:00:00Z", dayKey(Date.now() + 864e5) + "T00:00:00Z").catch(() => []), 6000, []);
-      // Give both clubs one spelling ("Chelsea FC" becomes "Chelsea") before matching.
-      const named = (t) => ({ ...t, name: [m.home.name, m.away.name].find((n) => sameClub(n, t.name)) || t.name });
-      const pool = dedupeFixtures([...(doneRes.results || []), ...(storedRes || []), ...fxDone]).filter((x) => x.score && x.score.home != null && x.score.away != null && x.ts < m.ts && x.id !== m.id)
-        .map((x) => ({ ...x, home: named(x.home), away: named(x.away) }));
-      const formOf = (name) => pool.filter((x) => x.home.name === name || x.away.name === name).sort((a, b) => b.ts - a.ts).slice(0, 5);
-      const past = {
-        homeForm: formOf(m.home.name),
-        awayForm: formOf(m.away.name),
-        meetings: pool.filter((x) => (x.home.name === m.home.name && x.away.name === m.away.name) || (x.home.name === m.away.name && x.away.name === m.home.name)).sort((a, b) => b.ts - a.ts).slice(0, 5),
-      };
-      let standings = null;
-      for (const g of groupOf(m.league.id)) { standings = await withTimeout(getStandings(g), 8000, null); if (standings) break; }
-      const later = board.matches.filter((x) => x.ts > m.ts && x.id !== m.id).sort((x, y) => x.ts - y.ts);
-      const nextFor = {
-        home: later.find((x) => x.home.name === m.home.name || x.away.name === m.home.name) || null,
-        away: later.find((x) => x.home.name === m.away.name || x.away.name === m.away.name) || null
-      };
+      const { past, standings, nextFor } = await loadMatchContext(m, board);
       return V.matchPage(ctx, { m: m.fromFixtures ? m : ctx.scoresFor(m), related, standings, nextFor, past });
     }, { maxAge: 45 })(req, res);
   } catch (err) {
@@ -406,6 +443,43 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
     const alt = await recoverMatch(req.params.slug).catch(() => null);
     if (alt) return res.redirect(302, matchPath(alt));
     return route(() => ({ ...V.errorPage(), status: 503 }), { maxAge: 0 })(req, res);
+  }
+});
+
+// Private check page: open /admin/match-check/<match number> after logging in at /admin.
+// Shows how many past results and table rows each match page can find, and where they came from.
+app.get("/admin/match-check/:id", async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).type("text").send("Please log in at /admin first.");
+  try {
+    const id = Number(req.params.id);
+    const board = await getBoard();
+    const m = id >= FIXTURE_ID_OFFSET ? await getFixtureMatch(id) : await getMatch(id);
+    if (!m) return res.type("text").send("Match not found: " + id);
+    const { past, diag } = await loadMatchContext(m, board);
+    const lines = [
+      `${m.home.name} vs ${m.away.name} (${m.league.name})`,
+      ``,
+      `Past results found, by place:`,
+      `  live results feed: ${diag.sources.liveResults}`,
+      `  saved matches (last 60 days): ${diag.sources.storedMatches}`,
+      `  fixtures table (last 90 days): ${diag.sources.fixturesWindow}`,
+      `  direct lookup per club: ${Object.keys(diag.direct).length ? Object.entries(diag.direct).map(([n, v]) => `${n} asked ${v.asked}, kept ${v.kept}`).join("; ") : "not needed"}`,
+      ``,
+      `What the page ended up with:`,
+      `  ${m.home.name} recent games: ${diag.found.homeForm}`,
+      `  ${m.away.name} recent games: ${diag.found.awayForm}`,
+      `  earlier meetings: ${diag.found.meetings}`,
+      `  league table rows: ${diag.found.tableRows}`,
+      ``,
+      `Problems noticed: ${diag.notes.length ? "" : "none"}`,
+      ...diag.notes.map((n) => "  - " + n),
+      ``,
+      `Odds on this match: ${m.odds && m.odds.home_win ? "yes" : "NO"}`,
+      `Model prediction on this match: ${m.prediction ? "yes" : "NO"}`
+    ];
+    res.set("Cache-Control", "no-store").type("text").send(lines.join("\n"));
+  } catch (e) {
+    res.status(500).type("text").send("Check failed: " + e.message);
   }
 });
 

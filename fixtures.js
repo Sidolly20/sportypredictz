@@ -84,3 +84,26 @@ export async function getFixtureMatch(id) {
   const rows = await r.json();
   return rows[0] ? toMatch(rows[0]) : null;
 }
+
+// One club's finished games straight from our fixtures table, newest first. A window scan can miss a club
+// (row cap, slow answer), so this asks for the club by name instead. The caller checks the names again.
+const GENERIC = new Set(["united", "city", "town", "athletic", "atletico", "sporting", "real", "club", "football", "rovers", "wanderers", "albion", "hotspur", "county", "palace"]);
+const nameWord = (name) => {
+  const w = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z]+/).filter((t) => t.length >= 4 && !GENERIC.has(t));
+  return w.sort((a, b) => b.length - a.length)[0] || "";
+};
+const clubCache = new Map(); // "word|beforeDay" -> { at, list }
+export async function clubResults(name, beforeIso, limit = 30) {
+  const word = nameWord(name);
+  if (!BASE || !KEY || !word) return [];
+  const key = `${word}|${String(beforeIso).slice(0, 10)}`;
+  const hit = clubCache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.list;
+  const url = `${TABLE}?select=*&status=eq.FINISHED&utc_date=lt.${encodeURIComponent(beforeIso)}&or=(home_team.ilike.*${word}*,away_team.ilike.*${word}*)&order=utc_date.desc&limit=${limit}`;
+  const r = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw new Error(`fixtures answered ${r.status}`);
+  const list = (await r.json()).map(toMatch).filter((x) => x.score);
+  if (clubCache.size > 200) clubCache.clear();
+  clubCache.set(key, { at: Date.now(), list });
+  return list;
+}
