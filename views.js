@@ -23,7 +23,7 @@ import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTA
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca } from "./accas.js";
 import { whereOf } from "./league-country.js";
-import { matchStory, leagueStoryLines, teamStoryLines } from "./writeups.js";
+import { matchStory, leagueStoryLines, teamStoryLines, sameClub } from "./writeups.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
 const ADSENSE_CLIENT = (() => { let v = String(process.env.ADSENSE_CLIENT || "").trim().replace(/^["']+|["']+$/g, "").trim().toLowerCase(); if (/^pub-\d{10,20}$/.test(v)) v = "ca-" + v; return /^ca-pub-\d{10,20}$/.test(v) ? v : ""; })();
@@ -1856,7 +1856,7 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
   else paras.push(`No upcoming ${team.name} match is on our list right now. New fixtures appear as the feed adds them.`);
   const overview = paras.length ? paras.map((t) => `<p>${esc(t)}</p>`).join("") : `<p>${esc(team.name)} is on our list of popular clubs. Fixtures, results and model picks appear here as the feed adds them.</p>`;
 
-  const lines = teamStoryLines(team.name, recent, next, row, sameTeam);
+  const lines = teamStoryLines(team.name, recent, next, row, (n) => isClub(n, team));
   const notes = lines.length ? `<section class="prose"><h2>${esc(team.name)} right now</h2>${lines.map((t) => `<p>${esc(t)}</p>`).join("")}</section>` : "";
   const tableBlock = tableInfo ? `<section class="block"><div class="block-head"><h2>${esc(tableInfo.league.name)} table</h2></div>
     <div class="catgrid small">${[above, row, below].filter(Boolean).map((r) => `<div class="catcard"><b>${esc(r.team)}</b><span>${r.pts} pts from ${r.p} games</span></div>`).join("")}</div>
@@ -1944,7 +1944,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
     const cells = list.filter((d) => num(d.odd) && d.odd > 1).map((d) => `<div class="mkcell">${oddBtn(m, d)}${num(d.pct) !== null ? `<small>Model ${Math.round(d.pct)}%</small>` : ""}</div>`).join("");
     return cells ? `<div class="mkgroup"><h3>${title}</h3><div class="mkgrid">${cells}</div></div>` : "";
   };
-  const story = matchStory(m, past, standings, topPick(m), { same: sameTeam, ordinal, fmtOdd });
+  const story = matchStory(m, past, standings, topPick(m), { same: sameClub, ordinal, fmtOdd });
   let storyHtml = (story.paras.length ? story.paras : analysis(m)).map((t) => `<p>${esc(t)}</p>`).join("");
   // Link each club's first mention to its own page.
   for (const t of TEAMS) for (const n of [m.home.name, m.away.name]) if (isClub(n, t)) storyHtml = storyHtml.replace(esc(n), () => `<a href="/team/${t.slug}">${esc(n)}</a>`);

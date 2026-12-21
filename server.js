@@ -30,6 +30,7 @@ import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
 import { pickRecovered } from "./recover.js";
 import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores } from "./fixtures.js";
+import { sameClub } from "./writeups.js";
 import { knowHowIndexPage, knowHowGuidePage, loadGuides } from "./knowHow.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -379,7 +380,12 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
       const related = board.matches.filter((x) => x.league.id === m.league.id && x.id !== m.id).slice(0, 5);
       const doneRes = await withTimeout(getResults(), 6000, { results: [] });
       const storedRes = await withTimeout(loadMatchesBetween(dayKey(Date.now() - 60 * 864e5), todayKey()).catch(() => []), 5000, []);
-      const pool = dedupeFixtures([...(doneRes.results || []), ...(storedRes || [])]).filter((x) => x.score && x.score.home != null && x.score.away != null);
+      // Also use the football-data results table, which goes back further than the live feed.
+      const fxDone = await withTimeout(fixtureMatches(dayKey(Date.now() - 90 * 864e5) + "T00:00:00Z", dayKey(Date.now() + 864e5) + "T00:00:00Z").catch(() => []), 6000, []);
+      // Give both clubs one spelling ("Chelsea FC" becomes "Chelsea") before matching.
+      const named = (t) => ({ ...t, name: [m.home.name, m.away.name].find((n) => sameClub(n, t.name)) || t.name });
+      const pool = dedupeFixtures([...(doneRes.results || []), ...(storedRes || []), ...fxDone]).filter((x) => x.score && x.score.home != null && x.score.away != null && x.ts < m.ts && x.id !== m.id)
+        .map((x) => ({ ...x, home: named(x.home), away: named(x.away) }));
       const formOf = (name) => pool.filter((x) => x.home.name === name || x.away.name === name).sort((a, b) => b.ts - a.ts).slice(0, 5);
       const past = {
         homeForm: formOf(m.home.name),
@@ -387,7 +393,7 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
         meetings: pool.filter((x) => (x.home.name === m.home.name && x.away.name === m.away.name) || (x.home.name === m.away.name && x.away.name === m.home.name)).sort((a, b) => b.ts - a.ts).slice(0, 5),
       };
       let standings = null;
-      for (const g of groupOf(m.league.id)) { standings = await withTimeout(getStandings(g), 4000, null); if (standings) break; }
+      for (const g of groupOf(m.league.id)) { standings = await withTimeout(getStandings(g), 8000, null); if (standings) break; }
       const later = board.matches.filter((x) => x.ts > m.ts && x.id !== m.id).sort((x, y) => x.ts - y.ts);
       const nextFor = {
         home: later.find((x) => x.home.name === m.home.name || x.away.name === m.home.name) || null,

@@ -1,6 +1,9 @@
 // Page writing built only from the data each page holds. A sentence appears only when its facts exist.
 const pick = (seed, list) => { let h = 2166136261; for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return list[h % list.length]; };
 const pl = (n, w) => `${n} ${w}${n === 1 ? "" : w.endsWith("ch") ? "es" : "s"}`;
+// Strict club matching: "Chelsea FC" is Chelsea, but Manchester City is never Manchester United.
+const words = (n) => String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t && !["fc", "afc", "cf", "sc", "ac"].includes(t));
+export const sameClub = (a, b) => { const x = words(a), y = words(b); return x.length > 0 && y.length > 0 && (x.every((t) => y.includes(t)) || y.every((t) => x.includes(t))); };
 const rowsOf = (s) => ((s && s.groups && s.groups[0] && s.groups[0].rows) || []).filter((r) => r.p && r.pts != null);
 const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
 
@@ -62,6 +65,14 @@ export function matchStory(m, past, standings, tp, { same, ordinal, fmtOdd }) {
     const x = meet[0], level = x.score.home === x.score.away, won = x.score.home > x.score.away ? x.home.name : x.away.name;
     out.push(level ? `The last meeting we hold ended level, ${x.score.home}-${x.score.away}, so there is an argument still to settle.`
       : `The last meeting we hold finished ${x.home.name} ${x.score.home}-${x.score.away} ${x.away.name}. ${done ? "" : `${won} had the better of it, though one result only tells so much.`}`.trim());
+  }
+  const xg = m.prediction?.expected_goals, x1 = Number(xg?.home), x2 = Number(xg?.away);
+  if (!done && x1 > 0 && x2 > 0) {
+    const total = x1 + x2, edge = x1 - x2;
+    const shape = total >= 3 ? "points towards an open game" : total <= 2.2 ? "points towards a tight, low-scoring game" : "suggests an ordinary scoring match";
+    const split = Math.abs(edge) < 0.25 ? "with neither attack expected to do much more than the other" : `with ${edge > 0 ? h : a} expected to create the more dangerous chances`;
+    const use = total >= 3 ? "If the result feels too close to call, the goals markets may be the clearer angle." : total <= 2.2 ? "One goal could settle it, so backing a big winning margin looks risky." : "Neither a goal rush nor a stalemate stands out.";
+    out.push(`The model expects about ${total.toFixed(1)} goals, which ${shape}, ${split}. ${use}`);
   }
   if (tp && !done) {
     const tail = tp.pct >= 70 ? "That is a strong lean, but it still fails often enough to matter."
