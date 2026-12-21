@@ -183,7 +183,7 @@ const mkHeader = () => `<span class="mkh">${Object.entries(MK_LABELS).map(([id, 
 
 
 // ---------- live SEO copy: rewritten from the real data on every page load ----------
-const plural = (n, w) => `${n} ${n === 1 ? w : w === "match" ? "matches" : w + "s"}`;
+const plural = (n, w) => `${n} ${n === 1 ? w : /match$/.test(w) ? w + "es" : w + "s"}`;
 const avgPct = (items) => items.length ? Math.round(items.reduce((a, b) => a + b.pct, 0) / items.length) : null;
 function leagueFacts(league, matches, ctx, standings) {
   const name = league.name;
