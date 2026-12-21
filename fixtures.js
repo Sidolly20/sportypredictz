@@ -30,7 +30,7 @@ export function toMatch(r) {
     home: { id: r.home_team_id ?? null, name: r.home_team || "Home", logo: r.home_crest || null },
     away: { id: r.away_team_id ?? null, name: r.away_team || "Away", logo: r.away_crest || null },
     score: finished ? { home: Number(r.home_score), away: Number(r.away_score) } : null,
-    res: finished ? { state: "post", h: Number(r.home_score), a: Number(r.away_score), label: "FT" } : { state: "pre" },
+    res: finished ? { state: "ft", h: Number(r.home_score), a: Number(r.away_score), label: "FT" } : { state: "pre" },
     odds: null,
     prediction: null,
     fromFixtures: true
@@ -69,7 +69,7 @@ export function codeForLeague(name) {
 export function attachFixtureScores(list, fixtures) {
   const done = (fixtures || []).filter((f) => f.score);
   return list.map((m) => {
-    if (m.res && m.res.state === "post" && Number.isFinite(Number(m.res.h)) && Number.isFinite(Number(m.res.a))) return m;
+    if (m.res && m.res.state === "ft" && Number.isFinite(Number(m.res.h)) && Number.isFinite(Number(m.res.a))) return m;
     if (!m.ts || !m.home || !m.away) return m;
     const f = done.find((x) => Math.abs(x.ts - m.ts) < 6 * 36e5 && sameTeam(x.home.name, m.home.name) && sameTeam(x.away.name, m.away.name));
     return f ? { ...m, score: f.score, res: f.res } : m;

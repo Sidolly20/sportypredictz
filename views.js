@@ -1104,7 +1104,7 @@ function leagueFeedItem(m) {
   return `<a class="lgb-fx" ${rowAttrs(m, pk)} href="${matchPath(m)}">
     ${when}
     <span class="lgb-teams"><span>${crest(m.home)}<span class="nm">${esc(m.home.name)}</span>${scEl(m, "h")}</span><span>${crest(m.away)}<span class="nm">${esc(m.away.name)}</span>${scEl(m, "a")}</span></span>
-    <span class="lgb-read">${splitBar(mk) || ""}${tp ? `<span class="lgb-pick"><small>Model</small>${esc(tp.label)} <b>${pct}%</b>${pstEl(m, pk)}</span>` : `<span class="lgb-pick none">No clear pick</span>`}</span>
+    <span class="lgb-read">${splitBar(mk) || ""}${tp ? `<span class="lgb-pick"><small>Model</small>${esc(tp.label)} <b>${pct}%</b>${pstEl(m, pk)}</span>` : r.state !== "pre" ? "" : `<span class="lgb-pick none">${m.odds && m.prediction ? "No clear pick" : "Odds not in yet"}</span>`}</span>
     <span class="lgb-go" aria-hidden="true">›</span>
   </a>`;
 }
@@ -1192,7 +1192,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   const nextKo = matches.filter((x) => x.ts > Date.now()).sort((a, b) => a.ts - b.ts)[0];
   const lgPicks = matches.map((m) => ({ m, tp: topPick(m) })).filter((x) => x.tp).sort((x, y) => y.tp.pct - x.tp.pct);
   const faq = [
-    [`What are the upcoming ${league.name} predictions?`, matches.length ? `${plural(matches.length, "upcoming match")} in the ${league.name} carry odds and model chances on this page, and ${lgPicks.length} of them have a clear pick.` : `There are no upcoming ${league.name} matches on our list right now. This page fills in when the next fixtures are added.`],
+    [`What are the upcoming ${league.name} predictions?`, matches.length ? `${plural(matches.length, "upcoming match")} in the ${league.name} ${matches.length === 1 ? "is" : "are"} listed on this page. Odds and model chances are in for ${matches.filter((m) => m.odds && m.prediction).length} so far, and ${lgPicks.length} ${lgPicks.length === 1 ? "has" : "have"} a clear pick.` : `There are no upcoming ${league.name} matches on our list right now. This page fills in when the next fixtures are added.`],
     ...(lgPicks[0] ? [[`Which ${league.name} match has the strongest pick?`, `${lgPicks[0].m.home.name} vs ${lgPicks[0].m.away.name}: "${lgPicks[0].tp.label}" at ${Math.round(lgPicks[0].tp.pct)}%${lgPicks[0].tp.odd ? ` and odds of ${fmtOdd(lgPicks[0].tp.odd)}` : ""}. It is an estimate, not a guarantee.`]] : []),
     ...(nextKo ? [[`When is the next ${league.name} match?`, `${nextKo.home.name} vs ${nextKo.away.name} on ${longDate(nextKo.ts)} at ${clock(nextKo.ts)} (${TZ_LABEL} time). Your device shows the time in your own zone.`]] : []),
     [`Are ${league.name} predictions on GoalDossier free?`, "Yes. Every prediction, odds table and the league table are free to read. The site does not take bets."]

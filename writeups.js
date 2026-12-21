@@ -102,7 +102,7 @@ export function leagueStoryLines(name, matches, recent, standings, topPickOf) {
   if (r.length >= 6) {
     const avg = sum(r, (x) => x.score.home + x.score.away) / r.length;
     const home = r.filter((x) => x.score.home > x.score.away).length, draw = r.filter((x) => x.score.home === x.score.away).length;
-    out.push(`The ${r.length} recent results we hold averaged ${avg.toFixed(1)} goals. Home sides won ${home}, away sides ${r.length - home - draw} and ${draw} were drawn.${avg >= 3 ? " It has been an open spell." : avg <= 2.1 ? " Matches have been tight and low on goals." : ""}`);
+    out.push(`Looking only at the last ${r.length} results, games averaged ${avg.toFixed(1)} goals. Home sides won ${home}, away sides ${r.length - home - draw} and ${draw} were drawn.${avg >= 3 ? " It has been an open spell." : avg <= 2.1 ? " Matches have been tight and low on goals." : ""}`);
   }
   const p = matches.map((m) => ({ m, t: topPickOf(m) })).filter((x) => x.t).sort((x, y) => x.t.pct - y.t.pct);
   if (p.length >= 2) out.push(`Looking ahead, ${p[0].m.home.name} v ${p[0].m.away.name} is the hardest to call on our numbers, while ${p[p.length - 1].m.home.name} v ${p[p.length - 1].m.away.name} has the clearest lean.`);
