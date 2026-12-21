@@ -1742,7 +1742,10 @@ function modelVsMarket(m) {
 const clubKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/\b(fc|afc|sc|cf|ac|as|us|ss|rc)\b/g, "").replace(/[^a-z0-9]/g, "");
 export const isClub = (name, team) => team.aliases.some((a) => clubKey(a) === clubKey(name));
-export const teamMatches = (matches, team) => matches.filter((m) => isClub(m.home.name, team) || isClub(m.away.name, team));
+// Women's sides often carry the same club name, so they are told apart by the competition or the team name.
+export const isWomens = (m) => /women|frauen|f[eé]min|femenin|femmin|\bn?wsl\b|liga f\b|damallsvenskan|toppserien/i.test((m.league && m.league.name) || "")
+  || [m.home, m.away].some((t) => /\b(wfc|women|ladies|femen[ií]|f[eé]minines?)\b|\(w\)/i.test((t && t.name) || ""));
+export const teamMatches = (matches, team) => matches.filter((m) => !isWomens(m) && (isClub(m.home.name, team) || isClub(m.away.name, team)));
 
 const ordinal = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 // ---- data blocks: built from results and details we already hold, no generated prose ----
@@ -1947,12 +1950,12 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   const story = matchStory(m, past, standings, topPick(m), { same: sameClub, ordinal, fmtOdd });
   let storyHtml = (story.paras.length ? story.paras : analysis(m)).map((t) => `<p>${esc(t)}</p>`).join("");
   // Link each club's first mention to its own page.
-  for (const t of TEAMS) for (const n of [m.home.name, m.away.name]) if (isClub(n, t)) storyHtml = storyHtml.replace(esc(n), () => `<a href="/team/${t.slug}">${esc(n)}</a>`);
+  for (const t of isWomens(m) ? [] : TEAMS) for (const n of [m.home.name, m.away.name]) if (isClub(n, t)) storyHtml = storyHtml.replace(esc(n), () => `<a href="/team/${t.slug}">${esc(n)}</a>`);
   const keepIndex = String(process.env.MATCH_KEEP_INDEX || "").split(",").map(Number).includes(m.id);
   const thin = !keepIndex && (!m.odds?.home_win || story.facts < 2);
   const faq = [];
   const keep = [...(m.res && (m.res.state === "ft" || m.res.state === "post") ? [["Results archive", `/results/archive/${dayKey(m.ts)}`, "Every match played that day"]] : []), ["Today's predictions", "/football-predictions-today", "Every match on today's list"], ["Tomorrow's predictions", "/football-predictions-tomorrow", "Every match on tomorrow's list"], ["Results", "/results", "Finished matches and how picks landed"], ["Track record", "/track-record", "Every settled pick the site keeps"], ["How we predict", "/how-we-predict", "How the model works and what it cannot do"]];
-  const clubs = TEAMS.filter((t) => isClub(m.home.name, t) || isClub(m.away.name, t));
+  const clubs = isWomens(m) ? [] : TEAMS.filter((t) => isClub(m.home.name, t) || isClub(m.away.name, t));
   const body = `${crumbs([["Home", "/"], [m.league.name, lgHref], [`${m.home.name} vs ${m.away.name}`, path]])}
   <header class="mh5">
     <p class="mh5-l"><a href="${lgHref}">${lgIcon(m.league)}<span>${esc(m.league.name)}</span></a><time datetime="${esc(m.kickoff || "")}">${esc(nice)}</time>${waShare(ctx, (() => { const tpk = topPick(m); return `${m.home.name} v ${m.away.name}${tpk ? ` - our pick: ${tpk.label} (${Math.round(tpk.pct)}%)` : ""}`; })(), path, "Share this match on WhatsApp")}</p>

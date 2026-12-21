@@ -385,7 +385,7 @@ async function loadMatchContext(m, board) {
     // Keep one copy of each game. Two games are the same only when both clubs match exactly (strict names), within an hour.
     const kept = [];
     for (const x of [...(doneRes.results || []), ...(storedRes || []), ...fxDone, ...extra]) {
-      if (!x || !x.home || !x.away || !hasScore(x) || !(x.ts < m.ts) || x.id === m.id) continue;
+      if (!x || !x.home || !x.away || !hasScore(x) || !(x.ts < m.ts) || x.id === m.id || V.isWomens(x) !== V.isWomens(m)) continue;
       if (!involves(x, m.home.name) && !involves(x, m.away.name)) continue;
       const y = { ...x, home: named(x.home), away: named(x.away) };
       if (!kept.some((k) => Math.abs(k.ts - y.ts) < 36e5 && k.home.name === y.home.name && k.away.name === y.away.name)) kept.push(y);
@@ -415,7 +415,7 @@ async function loadMatchContext(m, board) {
   let standings = null;
   for (const g of groupOf(m.league.id)) { standings = await withTimeout(getStandings(g), 8000, null); if (standings) break; }
   if (!standings) diag.notes.push("no league table found for " + m.league.name + " (id " + m.league.id + ")");
-  const later = board.matches.filter((x) => x.ts > m.ts && x.id !== m.id).sort((x, y) => x.ts - y.ts);
+  const later = board.matches.filter((x) => x.ts > m.ts && x.id !== m.id && V.isWomens(x) === V.isWomens(m)).sort((x, y) => x.ts - y.ts);
   const nextFor = {
     home: later.find((x) => x.home.name === m.home.name || x.away.name === m.home.name) || null,
     away: later.find((x) => x.home.name === m.away.name || x.away.name === m.away.name) || null
