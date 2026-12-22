@@ -5,7 +5,7 @@ import { SITE_URL } from "./siteUrl.js";
 //
 // Environment variables (put them on Northflank, never in the code or in chat):
 //   TELEGRAM_BOT_TOKEN       the token from @BotFather (required, nothing is posted without it)
-//   TELEGRAM_CHAT_ID         the channel, default @goaldossierr (the bot must be an admin there)
+//   TELEGRAM_CHAT_ID         the channel, default @zurepicks (the shared channel for all sites) (the bot must be an admin there)
 //   TELEGRAM_BANKER_COUNT    how many banker picks to post, default 3
 //   TELEGRAM_MORNING_TIME    HH:MM in site time, default 07:30
 //   TELEGRAM_RESULTS_AFTER   HH:MM in site time, default 20:00 (results wait until every posted match has finished)
@@ -25,13 +25,14 @@ import { SITE_TZ, dayKey, todayKey, clock, longDate, esc, fmtOdd, judge, singleS
 import { broadcast, stripHtml } from "./social.mjs";
 
 const TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
-const CHAT = (process.env.TELEGRAM_CHAT_ID || "@goaldossierr").trim();
+const CHAT = (process.env.TELEGRAM_CHAT_ID || "@zurepicks").trim();
 const BANKERS = Math.max(1, Math.min(8, Number(process.env.TELEGRAM_BANKER_COUNT) || 3));
 const hm = (s, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || "").trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : d; };
 const MORNING = hm(process.env.TELEGRAM_MORNING_TIME, 7 * 60 + 30);
 const MORNING_END = 11 * 60; // after 11:00 a missed morning post is skipped for the day
 const RESULTS_AFTER = hm(process.env.TELEGRAM_RESULTS_AFTER, 20 * 60);
 const DEADLINE = hm(process.env.TELEGRAM_DEADLINE, 23 * 60 + 45);
+const WAIT_UNTIL = hm(process.env.TELEGRAM_RESULTS_WAIT_UNTIL, 11 * 60); // how long (next morning) to wait for a missing score before posting without it
 const SITE = SITE_URL;
 const API = (process.env.TELEGRAM_API_BASE || "https://api.telegram.org").replace(/\/+$/, "");
 
@@ -492,10 +493,10 @@ export async function postNotes(upcoming, { force = false } = {}) {
   await loadState();
   const today = todayKey();
   if (!force && state.notesDay === today) return { skipped: "already posted today" };
-  const rows = potdRank((upcoming || []).filter((m) => dayKey(m.ts) === today && m.ts > Date.now())).slice(0, 4);
+  const rows = potdRank((upcoming || []).filter((m) => dayKey(m.ts) === today && m.ts > Date.now())).filter((r) => Number(r.x.odd) >= 1.15).slice(0, 4); // skip near-certain picks priced 1.03 and the like
   if (!rows.length) return { skipped: "no games to write about" };
   state.notesDay = today; await saveState();
-  const lines = rows.map(({ m, x }) => { const { h, a } = gameName(m); return `⚽ <b>${esc(h)} v ${esc(a)}</b> · ${esc(clock(m.ts))}\n    Model leans: ${esc(x.pick)} (${Number(x.pct) || 0}%)${Number(x.odd) > 1 ? ` · odds ${esc(fmtOdd(x.odd))}` : ""}`; });
+  const lines = rows.map(({ m, x }) => { const { h, a } = gameName(m); return `⚽ <b>${esc(h)} v ${esc(a)}</b> · ${esc(clock(m.ts))}\n    Model leans: ${esc(x.label)} (${Number(x.pct) || 0}%)${Number(x.odd) > 1 ? ` · odds ${esc(fmtOdd(x.odd))}` : ""}`; });
   const text = `<b>📝 GoalDossier match notes · ${esc(longDate(Date.now()))}</b>\n\n${lines.join("\n\n")}\n\nFull previews: ${SITE}\n\n<i>${esc(FOOT)}</i>`;
   try { await sendText(text); return { posted: true }; } catch (e) { state.notesDay = null; await saveState(); throw e; }
 }
@@ -531,9 +532,12 @@ export async function tgTick(matches, upcoming, build, now = Date.now()) {
     if ((state.cards || []).some((c) => !c.resultsPosted)) await postCardResults(matches, { now });
     const posted = state.morningDay && state.resultsDay !== state.morningDay && (state.banker.length || state.acca);
     if (posted) {
+      // Post once every game has its score. If a score is still missing at midnight, keep waiting (it used to post at 00:00 with an
+      // hourglass); at TELEGRAM_RESULTS_WAIT_UNTIL the next morning (default 11:00) post anyway, with whatever is known.
       const pastDay = state.morningDay < today;
-      const ready = allSettled(state, matches) && mins >= RESULTS_AFTER;
-      if (pastDay || ready || (mins >= DEADLINE && allDue(state, matches, now))) await postResults(matches);
+      const settled = allSettled(state, matches);
+      const giveUp = pastDay && (mins >= WAIT_UNTIL || state.morningDay < dayKey(now - 864e5));
+      if ((settled && (pastDay || mins >= RESULTS_AFTER)) || giveUp) await postResults(matches);
     }
   } catch (e) { tgStatus.lastError = e.message; console.error("Telegram:", e.message); }
   finally { busy = false; }

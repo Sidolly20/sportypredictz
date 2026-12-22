@@ -444,14 +444,16 @@ export const cIcon = (kind, size = 20) => CI[kind] ? `<svg class="ci ci-${kind}"
 
 // ---------- static pages ----------
 // Contact details. Change them here only.
+const CENTRAL_CHANNEL = "zurepicks"; // the part after t.me/
 export const CONTACT = {
   whatsapp: "+234 915 469 7507",
   phoneIntl: "+2349154697507", // international format (E.164), used in the structured data Google reads
   whatsappLink: "https://wa.me/2349154697507",
   telegramPersonal: "@Aiam_B",
   telegramPersonalLink: "https://t.me/Aiam_B",
-  channel: "t.me/goaldossierr",
-  channelLink: "https://t.me/goaldossierr",
+  // The one shared Telegram channel for all the sites (it is ZurePick's channel). When it gets its neutral business name, change CENTRAL_CHANNEL below.
+  channel: `t.me/${CENTRAL_CHANNEL}`,
+  channelLink: `https://t.me/${CENTRAL_CHANNEL}`,
   email: "goaldossier.official@gmail.com",
   emailLink: "mailto:goaldossier.official@gmail.com",
   // X (Twitter): fill both lines and the X logo appears everywhere. Example: x: "@yourname", xLink: "https://x.com/yourname"
