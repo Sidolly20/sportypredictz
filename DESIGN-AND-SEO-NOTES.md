@@ -26,4 +26,4 @@
 ## Honest limits
 No file can guarantee rankings or indexing. These changes remove the things that hurt (hidden text, thin repeated copy, bad markup) and add real content and structure. Rankings still depend on your site's age, links and how Google judges the pages over weeks.
 Fonts load from Google Fonts. My screenshots used fallback fonts, so check the real typography once deployed.
-`index.html` in the project root is an old file the server does not serve. It can be deleted.
+The old static-build pages (`index.html`, `ai-betting-assistant.html`) and their generator were removed from the repo, because the live server does not serve them.

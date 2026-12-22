@@ -182,7 +182,7 @@ export function shell({ title, active, body, flash, slips = [] }) {
   const link = (href, label, key, extra = "") => `<a href="${href}" class="${active === key ? "on" : ""}">${label}${extra}</a>`;
   const nav = `<div class="nav-h">Overview</div>${link("/admin", "Dashboard", "dash")}
     <div class="nav-h">Accumulators</div>${slips.map((s) => link(`/admin/slips/${esc(s.slug)}`, esc(s.name), s.slug, s.manual ? "<em>manual</em>" : "<em>auto</em>")).join("")}
-    <div class="nav-h">Blog</div>${link("/admin/blog/ideas", "Today's ideas", "blogi")}${link("/admin/blog", "Posts", "blog")}${link("/admin/blog/edit", "Write new article", "blogw")}${link("/admin/blog/feeds", "Raw news feeds", "blogf")}
+    <div class="nav-h">Blog</div>${link("/admin/blog/ideas", "Today's ideas", "blogi")}${link("/admin/blog", "Posts", "blog")}${link("/admin/blog/edit", "Write new article", "blogw")}${link("/admin/blog/review", "Weekend review", "blogr")}${link("/admin/blog/feeds", "Raw news feeds", "blogf")}
     <div class="nav-h">Site content</div>${link("/admin/potd", "Pick of the day", "potd")}${link("/admin/notice", "Notice bar", "notice")}
     <div class="nav-h">Channels</div>${link("/admin/ai-card", "AI card", "aic")}${link("/admin/telegram", "Telegram and X", "tg")}
     <div class="nav-h">Site</div><a href="/" target="_blank" rel="noopener">View website ↗</a><a href="/track-record" target="_blank" rel="noopener">Track record ↗</a>
@@ -397,4 +397,18 @@ export function aiCardPage({ draft, today = [], tg, flash, v = 0 }) {
       <div class="row" style="margin-top:12px"><form class="inl" method="post" action="/admin/ai-card/results"><button class="btn" type="submit">Post results now</button></form></div>
       <p class="sub">Results are posted by themselves tonight once every game has finished. Use this button only if you want them sooner.</p></div></div>
     <div class="card" style="margin-top:16px"><div class="card-h"><h2>2. Card</h2></div>${preview}</div>` };
+}
+
+// ---------- blog: weekend review builder ----------
+export function reviewPage({ leagues = [], flash = "", defaultFrom = "" }) {
+  const opts = leagues.length
+    ? leagues.map((l) => `<option value="${esc(l.id ?? "")}|${esc(l.name)}">${esc(l.name)}</option>`).join("")
+    : `<option value="">No finished matches in the feed yet</option>`;
+  return { title: "Weekend review", active: "blogr", flash, body: `<div class="top"><div><h1>Weekend review</h1><p class="sub">Pick a league and the Friday that starts the weekend. We gather every finished match from Friday to Monday, add the league table, and write a draft with the results, the numbers and a take. You check the take, then publish.</p></div></div>
+    <div class="card" style="max-width:640px"><div class="card-h"><h2>Build a review</h2></div>
+    <form method="post" action="/admin/blog/review/build" class="f">
+      <label class="f">League<small>Only leagues with finished matches in the feed appear here.</small><select name="league" required>${opts}</select></label>
+      <label class="f">Weekend starts on (Friday)<small>We read Friday to Monday, so Monday's games are included.</small><input type="date" name="from" value="${esc(defaultFrom)}" required></label>
+      <div class="row"><button class="btn" type="submit">Build the draft</button></div>
+    </form></div>` };
 }

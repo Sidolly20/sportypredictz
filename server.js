@@ -21,7 +21,8 @@ import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, 
 import { publicCard, ideasDue, dmIdeas, ownerChatId } from "./telegram.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchStubs, rememberDraft } from "./telegram.js";
 import { buildCase, totalsOf, riskName } from "./slip-engine.js";
-import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, blogListPage, blogEditPage, blogFeedsPage, blogIdeasPage, ADMIN_JS } from "./adminUi.js";
+import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, blogListPage, blogEditPage, blogFeedsPage, blogIdeasPage, reviewPage, ADMIN_JS } from "./adminUi.js";
+import { reviewDraft } from "./review.js";
 import { loadPosts, allPosts, publishedPosts, getPost, savePost, unpublishPost, deletePost, wordCount, renderMarkdown, getFeeds, matchOutline, adminSheets, adminMatchOptions, newsIndexPage, newsPostPage, blogStatus } from "./blog.js";
 import { bannerPng, bannerTag, renderBanner, matchArt, labelArt } from "./banner.js";
 import { buildIdeas, notesText, ideasDigest } from "./ideas.js";
@@ -910,6 +911,37 @@ app.get("/admin/blog/banner.png", async (req, res) => {
     res.set("Cache-Control", "no-store").type("png").send(renderBanner({ title, tag: String(req.query.tag || bannerTag(post)), slug: post.slug, art, width: 600 }));
   } catch (e) { res.status(500).send("Banner error"); }
 });
+app.get("/admin/blog/review", async (req, res) => {
+  try {
+    const d = await adminGate(req, res); if (!d) return;
+    const r = await getResults();
+    const seen = new Map();
+    for (const x of r.results || []) if (x.league?.name && x.score?.home != null || x.sc) seen.set(String(x.league?.id ?? x.league?.name), x.league);
+    const leagues = [...seen.values()].filter((l) => l && l.name).sort((a, b) => a.name.localeCompare(b.name));
+    const today = new Date(); const back = (today.getUTCDay() + 2) % 7; // most recent Friday
+    const friday = new Date(today.getTime() - back * 864e5).toISOString().slice(0, 10);
+    adminPage(res, reviewPage({ leagues, flash: flashOf(req), defaultFrom: friday }));
+  } catch (e) { res.status(500).send("Could not open the review builder: " + e.message); }
+});
+
+app.post("/admin/blog/review/build", blogForm, async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
+  const back = (msg) => res.redirect(303, "/admin/blog/review?r=" + encodeURIComponent(msg));
+  try {
+    const [lid, ...rest] = String(req.body.league || "").split("|");
+    const league = { id: lid === "" || lid === "undefined" ? null : Number(lid), name: rest.join("|") };
+    if (!league.name) return back("Pick a league first.");
+    const from = Date.parse(`${String(req.body.from || "")}T00:00:00+01:00`);
+    if (Number.isNaN(from)) return back("Pick the Friday that starts the weekend.");
+    const r = await getResults();
+    const standings = await getStandings(league).catch(() => null);
+    const draft = reviewDraft({ league, from, to: from + 3 * 864e5, results: r.results || [], standings });
+    if (draft.error) return back(draft.error);
+    const out = await savePost({ title: draft.title, summary: draft.summary, body: draft.body, sources: "", notes: draft.notes }, "draft");
+    res.redirect(303, "/admin/blog/edit?slug=" + encodeURIComponent(out.post.slug) + "&r=" + encodeURIComponent("Draft built from the weekend. Check the takes, then publish."));
+  } catch (e) { back("Could not build the review: " + e.message); }
+});
+
 app.get("/admin/blog/feeds", async (req, res) => {
   try {
     const d = await adminGate(req, res); if (!d) return;
