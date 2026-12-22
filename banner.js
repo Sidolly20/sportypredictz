@@ -47,6 +47,11 @@ export function labelArt(label) {
   const p = t.split(/\s+vs\.?\s+/i);
   return p.length === 2 && p[0] && p[1] ? { home: { name: p[0].trim(), img: null }, away: { name: p[1].trim(), img: null }, league: "", when: "" } : null;
 }
+// League review art: the league name and its logo (initials if the logo cannot be loaded).
+export async function leagueArt(league) {
+  const url = league.logo || (league.id != null ? `https://sports.bzzoiro.com/img/league/${league.id}/` : null);
+  return { league: league.name, emblem: await loadLogo(url) };
+}
 const initials = (n) => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 function crest(x, img, name, cx, cy, r, ring = false) {
   x.save();
@@ -115,11 +120,12 @@ export function renderBanner({ title, tag, slug, art = null, width = 1200 }) {
   const label = String(tag || "FOOTBALL NEWS").toUpperCase();
   x.font = `bold 22px ${SANS}`;
   const tw = x.measureText(label).width + 40;
-  const cxp = art ? 1128 - tw : 72, cyp = art ? 60 : 150;
+  const two = !!art?.home;
+  const cxp = two ? 1128 - tw : 72, cyp = two ? 60 : 150;
   x.fillStyle = GOLD; x.beginPath(); x.roundRect(cxp, cyp, tw, 44, 22); x.fill();
   x.fillStyle = NAVY; x.fillText(label, cxp + 20, cyp + 31);
 
-  if (art) {
+  if (two) {
     // two big badges at the top, the second one overlapping the first, then the names underneath
     const r = 118, cy2 = 262, gap = 78;
     crest(x, art.home.img, art.home.name, 600 - gap, cy2, r);
@@ -140,9 +146,12 @@ export function renderBanner({ title, tag, slug, art = null, width = 1200 }) {
     if (info) { x.fillStyle = MUTE; x.font = `600 26px ${SANS}`; x.textAlign = "center"; x.fillText(info, 600, sz >= 40 ? 512 : 538); }
     x.textAlign = "left";
   } else {
+    // league review: the league logo sits to the right of the title
+    if (art) crest(x, art.emblem, art.league, 1000, 320, 118);
+    const maxW = art ? 750 : 880;
     // title: biggest size that fits in at most 3 lines (4 at the smallest size)
     let lines = null, size = 66;
-    for (const [s, max] of [[66, 3], [58, 3], [50, 3], [44, 4], [38, 4]]) { x.font = `bold ${s}px ${SANS}`; lines = wrap(x, title, 880, max); size = s; if (lines) break; }
+    for (const [s, max] of [[66, 3], [58, 3], [50, 3], [44, 4], [38, 4]]) { x.font = `bold ${s}px ${SANS}`; lines = wrap(x, title, maxW, max); size = s; if (lines) break; }
     if (!lines) { x.font = `bold 38px ${SANS}`; lines = wrap(x, String(title).slice(0, 110) + "…", 880, 4) || [String(title).slice(0, 40)]; size = 38; }
     x.fillStyle = IVORY; x.font = `bold ${size}px ${SANS}`;
     lines.forEach((l, i) => x.fillText(l, 72, 292 + i * Math.round(size * 1.2)));
@@ -158,7 +167,7 @@ export function renderBanner({ title, tag, slug, art = null, width = 1200 }) {
 const cache = new Map();
 export function bannerPng(post, width = 1200, art = null) {
   const w = Number(width) >= 900 ? 1200 : 600;
-  const key = `v3|${post.slug}|${post.title}|${bannerTag(post)}|${w}|${art ? art.home.name + art.away.name + art.league + art.when + (art.home.img ? 1 : 0) + (art.away.img ? 1 : 0) : ""}`;
+  const key = `v3|${post.slug}|${post.title}|${bannerTag(post)}|${w}|${art && !art.home ? `L${art.league}${art.emblem ? 1 : 0}` : art ? art.home.name + art.away.name + art.league + art.when + (art.home.img ? 1 : 0) + (art.away.img ? 1 : 0) : ""}`;
   if (!cache.has(key)) {
     if (cache.size > 300) cache.delete(cache.keys().next().value);
     cache.set(key, renderBanner({ title: post.title, tag: bannerTag(post), slug: post.slug, art, width: w }));

@@ -76,6 +76,7 @@ router.get('/', async (req, res) => {
         ...S.sides(e, names),
         kickoff: S.kickoffOf(e) || null,
         status: e.status ?? null,
+        round: e.round_label ?? null,
         period: e.period || null,
         score: { home: e.home_score ?? null, away: e.away_score ?? null },
         halftime: { home: e.home_score_ht ?? null, away: e.away_score_ht ?? null },

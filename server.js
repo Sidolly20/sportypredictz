@@ -10,7 +10,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { createRequire } from "module";
 
-import { API_BASE, EMBEDDED_API, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
+import { API_BASE, EMBEDDED_API, DEMO, status, upstreamBackoff, boardInfo, getBoard, getLive, getResults, getLeagueResults, getMatch, getStandings, standingsShape, startBoardLoop, UpstreamError, rememberFinished, getRecord, getWeekend, weekendKeys, dayKeyOf } from "./data.js";
 import { dayKey, keyToTs, todayKey, addDays, matchPath, leaguePath, parseLeagueSlug, byLeague, slugify, annotate, scoreMap, rankPicks, marketsOf, topPick, potdRank, potdChoice, esc, dedupeFixtures } from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
 import { groupLeagues, canonLeagueKey, countryOf } from "./league-country.js";
@@ -24,7 +24,7 @@ import { buildCase, totalsOf, riskName } from "./slip-engine.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, blogListPage, blogEditPage, blogFeedsPage, blogIdeasPage, reviewPage, ADMIN_JS } from "./adminUi.js";
 import { reviewDraft } from "./review.js";
 import { loadPosts, allPosts, publishedPosts, getPost, savePost, unpublishPost, deletePost, wordCount, renderMarkdown, getFeeds, matchOutline, adminSheets, adminMatchOptions, newsIndexPage, newsPostPage, blogStatus } from "./blog.js";
-import { bannerPng, bannerTag, renderBanner, matchArt, labelArt } from "./banner.js";
+import { bannerPng, bannerTag, renderBanner, matchArt, labelArt, leagueArt } from "./banner.js";
 import { buildIdeas, notesText, ideasDigest } from "./ideas.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
@@ -95,6 +95,7 @@ if (oddsApi) app.use("/odds-api", oddsApi.app);
 const ASSET_V = crypto.createHash("md5")
   .update(fs.readFileSync(path.join(__dirname, "styles.css")))
   .update(fs.readFileSync(path.join(__dirname, "app.js")))
+  .update(fs.readFileSync(path.join(__dirname, "festive.js")))
   .update(fs.readFileSync(path.join(__dirname, "case.css")))
   .update(fs.readFileSync(path.join(__dirname, "slip.js")))
   .update(fs.readFileSync(path.join(__dirname, "slip-engine.js")))
@@ -430,7 +431,7 @@ app.get("/match/:id/:slug?", async (req, res, next) => {
   if (!Number.isInteger(id) || id <= 0) return next();
   try {
     await getBoard(); // on a cold start, load the board first so the match can be found
-    const m = id >= FIXTURE_ID_OFFSET ? await getFixtureMatch(id) : await getMatch(id);
+    const m = id >= FIXTURE_ID_OFFSET && !DEMO ? await getFixtureMatch(id) : await getMatch(id);
     if (!m) { const alt = await recoverMatch(req.params.slug); if (alt) return res.redirect(302, matchPath(alt)); }
     if (m && req.params.slug !== slugify(`${m.home.name} vs ${m.away.name}`)) return res.redirect(301, matchPath(m));
     return route(async ({ ctx, board }) => {
@@ -454,7 +455,7 @@ app.get("/admin/match-check/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
     const board = await getBoard();
-    const m = id >= FIXTURE_ID_OFFSET ? await getFixtureMatch(id) : await getMatch(id);
+    const m = id >= FIXTURE_ID_OFFSET && !DEMO ? await getFixtureMatch(id) : await getMatch(id);
     if (!m) return res.type("text").send("Match not found: " + id);
     const { past, diag } = await loadMatchContext(m, board);
     const lines = [
@@ -511,7 +512,16 @@ app.get("/news", route(({ req, ctx }) => newsIndexPage(ctx, req.query.page), { m
 // Team names, crests, league and kickoff for a match-preview banner. Falls back to the saved label if the match has left the board.
 async function bannerArtOf(post) {
   const id = String(post.matchPath || "").match(/^\/match\/(\d+)\//);
-  if (!id) return null;
+  if (!id) {
+    // "<League> Week 13 review" or "<League> weekend review": show that league's logo.
+    const name = String(post.title || "").match(/^(.+?)\s+(?:week\s+\d+|weekend)\s+review\b/i)?.[1];
+    if (!name) return null;
+    try {
+      const board = await getBoard();
+      const league = (await reviewLeagues(board || { matches: [] })).filter((l) => l.name.toLowerCase() === name.toLowerCase()).sort((a, b) => a.id - b.id)[0];
+      return league ? await leagueArt(league) : null;
+    } catch { return null; }
+  }
   try {
     const board = await getBoard(), m = board && board.matches.find((x) => String(x.id) === id[1]);
     if (m) {
@@ -907,39 +917,56 @@ app.get("/admin/blog/banner.png", async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   try {
     const title = String(req.query.title || "Your article title").slice(0, 120), mp = String(req.query.mp || ""), post = { slug: String(req.query.slug || "preview"), title, matchPath: /^\/match\/\d+\//.test(mp) ? mp : "", matchLabel: String(req.query.ml || "").slice(0, 120) };
-    const art = post.matchPath ? await bannerArtOf(post) : null;
+    const art = await bannerArtOf(post);
     res.set("Cache-Control", "no-store").type("png").send(renderBanner({ title, tag: String(req.query.tag || bannerTag(post)), slug: post.slug, art, width: 600 }));
   } catch (e) { res.status(500).send("Banner error"); }
 });
+// Weekend review: pick a league at the top, then write it in the normal editor. Title and banner are filled in.
+const lastFriday = () => { const t = new Date(Date.now() + 3600e3); const d = new Date(t.getTime() - ((t.getUTCDay() + 2) % 7) * 864e5); return Date.parse(`${d.toISOString().slice(0, 10)}T00:00:00+01:00`); };
+async function reviewLeagues(board) {
+  const r = await getResults().catch(() => ({ results: [] }));
+  const seen = new Map();
+  for (const m of [...(r.results || []), ...(board.matches || [])]) if (m.league?.name && m.league.id != null) seen.set(String(m.league.id), m.league);
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+// "Week N" comes from the feed's round label; if it has none, from the most games any club has played. The title stays editable.
+const roundNo = (v) => Number(String(v ?? "").trim().match(/^(?:(?:matchday|match day|round|week|gameweek|regular season)[\s-]*)?(\d{1,2})$/i)?.[1] || 0);
+async function reviewInfo(league) {
+  const standings = await withTimeout(getStandings(league).catch(() => null), 8000, null);
+  const from = lastFriday(), to = from + 4 * 864e5; // Friday to Monday
+  const results = await withTimeout(getLeagueResults(league, from, to).catch(() => []), 8000, []);
+  const rounds = results.filter((m) => String(m.league?.id) === String(league.id) && m.ts >= from && m.ts < to).map((m) => roundNo(m.round)).filter(Boolean);
+  // The round most of the weekend's games belong to, so one rearranged match does not change it.
+  const times = (n) => rounds.filter((x) => x === n).length;
+  const common = [...rounds].sort((a, b) => times(b) - times(a))[0];
+  const groups = standings?.groups || [];
+  const week = common || (groups.length === 1 ? Math.max(0, ...(groups[0].rows || []).map((r) => Number(r.p ?? r.played) || 0)) : 0);
+  return { standings, results, from, to, week, title: week ? `${league.name} Week ${week} review` : `${league.name} weekend review` };
+}
+// Who moved since the last table saved before this weekend.
+async function tableMovement(league, standings, from) {
+  const rows = standings?.groups?.length === 1 ? standings.groups[0].rows || [] : [];
+  const old = rows.length ? await loadSnapshotNear(league.id, Math.floor((Date.now() - from) / 864e5) + 1) : null;
+  if (!old) return "## Table movement\n\nNo earlier table is saved yet, so there is nothing to compare.";
+  const was = new Map(old.rows.map((r) => [r.team, r.pos]));
+  const moved = rows.map((r) => ({ team: r.team, now: r.pos, was: was.get(r.team) })).filter((r) => r.was && r.was !== r.now).sort((a, b) => Math.abs(b.was - b.now) - Math.abs(a.was - a.now));
+  return `## Table movement (since ${old.day})\n\n${moved.length ? moved.map((r) => `- ${r.team}: ${r.was} to ${r.now} (${r.now < r.was ? "up" : "down"} ${Math.abs(r.was - r.now)})`).join("\n") : "No club changed position."}`;
+}
+
 app.get("/admin/blog/review", async (req, res) => {
   try {
     const d = await adminGate(req, res); if (!d) return;
-    const r = await getResults();
-    const seen = new Map();
-    for (const x of r.results || []) if (x.league?.name && x.score?.home != null || x.sc) seen.set(String(x.league?.id ?? x.league?.name), x.league);
-    const leagues = [...seen.values()].filter((l) => l && l.name).sort((a, b) => a.name.localeCompare(b.name));
-    const today = new Date(); const back = (today.getUTCDay() + 2) % 7; // most recent Friday
-    const friday = new Date(today.getTime() - back * 864e5).toISOString().slice(0, 10);
-    adminPage(res, reviewPage({ leagues, flash: flashOf(req), defaultFrom: friday }));
-  } catch (e) { res.status(500).send("Could not open the review builder: " + e.message); }
-});
-
-app.post("/admin/blog/review/build", blogForm, async (req, res) => {
-  if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
-  const back = (msg) => res.redirect(303, "/admin/blog/review?r=" + encodeURIComponent(msg));
-  try {
-    const [lid, ...rest] = String(req.body.league || "").split("|");
-    const league = { id: lid === "" || lid === "undefined" ? null : Number(lid), name: rest.join("|") };
-    if (!league.name) return back("Pick a league first.");
-    const from = Date.parse(`${String(req.body.from || "")}T00:00:00+01:00`);
-    if (Number.isNaN(from)) return back("Pick the Friday that starts the weekend.");
-    const r = await getResults();
-    const standings = await getStandings(league).catch(() => null);
-    const draft = reviewDraft({ league, from, to: from + 3 * 864e5, results: r.results || [], standings });
-    if (draft.error) return back(draft.error);
-    const out = await savePost({ title: draft.title, summary: draft.summary, body: draft.body, sources: "", notes: draft.notes }, "draft");
-    res.redirect(303, "/admin/blog/edit?slug=" + encodeURIComponent(out.post.slug) + "&r=" + encodeURIComponent("Draft built from the weekend. Check the takes, then publish."));
-  } catch (e) { back("Could not build the review: " + e.message); }
+    if (!blogStatus.loaded) await loadPosts();
+    const leagues = await reviewLeagues(d.board);
+    const league = leagues.find((l) => String(l.id) === String(req.query.l || "")) || leagues[0];
+    let card = null;
+    if (league) {
+      const { title, week } = await reviewInfo(league);
+      const done = allPosts().find((p) => p.title === title);
+      card = { id: String(league.id), title, week, slug: done?.slug || "" };
+    }
+    adminPage(res, reviewPage({ leagues, card, flash: flashOf(req) }), slipSummaries(d.upcoming));
+  } catch (e) { console.error("Admin review:", e.message); res.status(500).send("Admin page error"); }
 });
 
 app.get("/admin/blog/feeds", async (req, res) => {
@@ -964,6 +991,17 @@ app.get("/admin/blog/edit", async (req, res) => {
       return editPageOf(res, d, { post: post.pending ? { ...post, ...post.pending } : post, isNew: false, flash: flashOf(req) });
     }
     const post = newPost();
+    const reviewId = String(req.query.review || "");
+    if (reviewId) {
+      const league = (await reviewLeagues(d.board)).find((l) => String(l.id) === reviewId);
+      if (!league) return res.redirect(303, "/admin/blog/review?r=" + encodeURIComponent("That league is not listed now. Pick one from the top."));
+      const { title, standings, results, from, to } = await reviewInfo(league);
+      const facts = reviewDraft({ league, from, to, standings, results });
+      post.title = title;
+      // Results and table go in the private notes only. The article itself is the writer's.
+      post.notes = facts.error || `${facts.body.split("## Our take")[0].trim()}\n\n${await tableMovement(league, standings, from)}`;
+      return editPageOf(res, d, { post, isNew: true, flash: "Title and banner are ready. Write your review. This weekend's results are in Research notes." });
+    }
     const ideaId = String(req.query.idea || "");
     if (ideaId) {
       const g = await gatherIdeas(d.upcoming), idea = g.ideas.find((x) => x.id === ideaId);
@@ -1141,6 +1179,7 @@ const sendAsset = (file, type) => (req, res) => {
 };
 app.get("/styles.css", sendAsset("styles.css", "text/css"));
 app.get("/app.js", sendAsset("app.js", "application/javascript"));
+app.get("/festive.js", sendAsset("festive.js", "application/javascript"));
 app.get("/scout.js", sendAsset("scout.js", "application/javascript"));
 app.get("/case.css", sendAsset("case.css", "text/css"));
 app.get("/slip.js", sendAsset("slip.js", "application/javascript"));

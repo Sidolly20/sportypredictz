@@ -399,16 +399,14 @@ export function aiCardPage({ draft, today = [], tg, flash, v = 0 }) {
     <div class="card" style="margin-top:16px"><div class="card-h"><h2>2. Card</h2></div>${preview}</div>` };
 }
 
-// ---------- blog: weekend review builder ----------
-export function reviewPage({ leagues = [], flash = "", defaultFrom = "" }) {
-  const opts = leagues.length
-    ? leagues.map((l) => `<option value="${esc(l.id ?? "")}|${esc(l.name)}">${esc(l.name)}</option>`).join("")
-    : `<option value="">No finished matches in the feed yet</option>`;
-  return { title: "Weekend review", active: "blogr", flash, body: `<div class="top"><div><h1>Weekend review</h1><p class="sub">Pick a league and the Friday that starts the weekend. We gather every finished match from Friday to Monday, add the league table, and write a draft with the results, the numbers and a take. You check the take, then publish.</p></div></div>
-    <div class="card" style="max-width:640px"><div class="card-h"><h2>Build a review</h2></div>
-    <form method="post" action="/admin/blog/review/build" class="f">
-      <label class="f">League<small>Only leagues with finished matches in the feed appear here.</small><select name="league" required>${opts}</select></label>
-      <label class="f">Weekend starts on (Friday)<small>We read Friday to Monday, so Monday's games are included.</small><input type="date" name="from" value="${esc(defaultFrom)}" required></label>
-      <div class="row"><button class="btn" type="submit">Build the draft</button></div>
-    </form></div>` };
+// ---------- blog: weekend review ----------
+export function reviewPage({ leagues = [], card = null, flash = "" }) {
+  const pills = leagues.map((l) => `<a class="pill ${card && String(l.id) === card.id ? "on" : ""}" href="/admin/blog/review?l=${encodeURIComponent(l.id)}">${esc(l.name)}${l.country ? ` (${esc(l.country)})` : ""}</a>`).join("");
+  const main = card
+    ? `<div class="card" style="max-width:640px"><img alt="Banner preview" style="width:100%;border-radius:12px;display:block" src="/admin/blog/banner.png?title=${encodeURIComponent(card.title)}&tag=REVIEW">
+      <div class="card-h" style="margin-top:14px"><h2>${esc(card.title)}</h2><a class="btn sm gold" href="/admin/blog/edit?${card.slug ? `slug=${encodeURIComponent(card.slug)}` : `review=${encodeURIComponent(card.id)}`}">${card.slug ? "Open it" : "Write this review"}</a></div>
+      ${card.week ? "" : `<p class="sub">No week number for this one. You can type it into the title.</p>`}</div>`
+    : `<div class="card"><div class="empty">No leagues to show yet.</div></div>`;
+  return { title: "Weekend review", active: "blogr", flash, body: `<div class="top"><div><h1>Weekend review</h1><p class="sub">Pick a league, then write your review. The title and banner are ready.</p></div></div>
+    <div class="pills" style="margin-bottom:14px">${pills}</div>${main}` };
 }

@@ -63,6 +63,7 @@ export function normMatch(m) {
     id: Number(m.id),
     ts: k ? k.getTime() : 0,
     kickoff: k ? k.toISOString() : m.kickoff || null,
+    round: m.round ?? null,
     league: { id: m.league?.id ?? null, name: m.league?.name || "Other football", logo: m.league?.logo || null },
     home: { id: m.home?.id ?? null, name: m.home?.name || "Home", logo: m.home?.logo || null },
     away: { id: m.away?.id ?? null, name: m.away?.name || "Away", logo: m.away?.logo || null }

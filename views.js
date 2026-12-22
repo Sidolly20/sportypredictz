@@ -641,6 +641,7 @@ ${o.body}
   </div>
 </div>
 <script src="/app.js?v=${ctx.v}" defer></script>
+<script src="/festive.js?v=${ctx.v}" defer></script>
 <script type="module" src="/scout.js?v=${ctx.v}"></script>
 ${GC_CODE ? `<script data-goatcounter="https://${GC_CODE}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>` : ""}
 </body>
@@ -1226,7 +1227,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   return {
     title: fitTitle([`${league.name} Predictions Today: Odds & Tips | ${SITE_NAME}`, `${league.name} Predictions & Odds | ${SITE_NAME}`, `${league.name} Predictions`]),
     desc: `${league.name} predictions for ${longDate(Date.now())}: ${st.f.now.length ? `${st.f.now.length} live now, ` : ""}${st.f.today.length || st.f.ahead.length} to play${st.f.best ? `, top pick ${st.f.best.label} (${Math.round(st.f.best.pct)}%)` : ""}. Odds, model chances and the league table.`,
-    path, body, noindex: !(rows.length >= 4 || matches.length + recent.length >= 4), ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"], [league.name, path]]), pageLd(ctx, { name: `${league.name} predictions`, desc: `${league.name} predictions, odds and table`, path }), faqLd(faq), ...(matches.length ? [itemListLd(ctx, `${league.name} fixtures`, matches.slice(0, 20))] : [])]
+    path, body, noindex: [rows.length >= 4, recent.length >= 4, matches.length >= 3].filter(Boolean).length < 2, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"], [league.name, path]]), pageLd(ctx, { name: `${league.name} predictions`, desc: `${league.name} predictions, odds and table`, path }), faqLd(faq), ...(matches.length ? [itemListLd(ctx, `${league.name} fixtures`, matches.slice(0, 20))] : [])]
   };
 }
 
@@ -1859,7 +1860,7 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
   else paras.push(`No upcoming ${team.name} match is on our list right now. New fixtures appear as the feed adds them.`);
   const overview = paras.length ? paras.map((t) => `<p>${esc(t)}</p>`).join("") : `<p>${esc(team.name)} is on our list of popular clubs. Fixtures, results and model picks appear here as the feed adds them.</p>`;
 
-  const lines = teamStoryLines(team.name, recent, next, row, (n) => isClub(n, team));
+  const lines = teamStoryLines(team.name, recent, next, row, (n) => isClub(n, team), tableInfo ? tableInfo.rows : []);
   const notes = lines.length ? `<section class="prose"><h2>${esc(team.name)} right now</h2>${lines.map((t) => `<p>${esc(t)}</p>`).join("")}</section>` : "";
   const tableBlock = tableInfo ? `<section class="block"><div class="block-head"><h2>${esc(tableInfo.league.name)} table</h2></div>
     <div class="catgrid small">${[above, row, below].filter(Boolean).map((r) => `<div class="catcard"><b>${esc(r.team)}</b><span>${r.pts} pts from ${r.p} games</span></div>`).join("")}</div>
@@ -1892,8 +1893,7 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
   ${faqHtml(faq, `${team.name}: frequently asked questions`)}
   ${matesBlock}
   <section class="block"><div class="block-head"><h2>Keep browsing</h2></div><div class="catgrid small"><a class="catcard" href="/football-predictions-today"><b>Today's predictions</b><span>Every match on today's list</span></a><a class="catcard" href="/football-predictions-tomorrow"><b>Tomorrow's predictions</b><span>Every match on tomorrow's list</span></a><a class="catcard" href="/results"><b>Results</b><span>Finished matches and final scores</span></a><a class="catcard" href="/teams"><b>All club pages</b><span>Every popular club we cover</span></a></div></section>`;
-  const infoOk = !!(info && info.stadium && info.description);
-  const indexable = upcoming.length + playedCount >= 2 || !!tableInfo || !!(team.city && knownLeague) || infoOk;
+  const indexable = [!!tableInfo, playedCount >= 3, upcoming.length > 0].filter(Boolean).length >= 2;
   return {
     title: `${team.name} Predictions, Fixtures and Results | ${SITE_NAME}`,
     desc: `${team.name} football predictions: ${tableInfo ? `${ordinal(tableInfo.idx + 1)} in the ${tableInfo.league.name}, ` : ""}${next ? `next match ${next.home.name} vs ${next.away.name}, ` : ""}recent results, form and model picks.`,

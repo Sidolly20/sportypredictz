@@ -59,12 +59,42 @@ export function matchStory(m, past, standings, tp, { same, ordinal, fmtOdd }) {
         : ar.blank >= 2 ? ` One concern for ${a}: they failed to score in ${ar.blank} of those games.` : "") : "";
     out.push(`${formLine(h, hr, id)} ${formLine(a, ar, id + 1)}${goals}`.trim());
   }
+  if (hr.n >= 3 && ar.n >= 3) {
+    const per = (v, n) => (v / n).toFixed(1);
+    out.push(`Goals tell their own story: ${h} have scored ${per(hr.gf, hr.n)} and conceded ${per(hr.ga, hr.n)} a game over their last ${hr.n}, against ${per(ar.gf, ar.n)} scored and ${per(ar.ga, ar.n)} conceded for ${a} over their last ${ar.n}.`);
+    const hh = hr.g.filter((x) => x.home), aa = ar.g.filter((x) => !x.home), won = (l) => l.filter((x) => x.f > x.a).length, lost = (l) => l.filter((x) => x.f < x.a).length;
+    if (hh.length >= 2 && aa.length >= 2) out.push(`By venue, ${h} have won ${won(hh)} and lost ${lost(hh)} of ${hh.length} recent home games, while ${a} have won ${won(aa)} and lost ${lost(aa)} of ${aa.length} on the road.`);
+  }
   const meet = past?.meetings || [];
+  if (meet.length >= 2) {
+    const r = record(meet, h, same);
+    out.push(`Across the ${r.n} meetings we hold, ${h} have won ${r.w}, ${a} ${r.l} and ${r.d} ${r.d === 1 ? "was" : "were"} drawn, with ${((r.gf + r.ga) / r.n).toFixed(1)} goals a game. Both sides scored in ${r.both} of them.`);
+  }
   if (meet.length) {
     facts++;
     const x = meet[0], level = x.score.home === x.score.away, won = x.score.home > x.score.away ? x.home.name : x.away.name;
     out.push(level ? `The last meeting we hold ended level, ${x.score.home}-${x.score.away}, so there is an argument still to settle.`
       : `The last meeting we hold finished ${x.home.name} ${x.score.home}-${x.score.away} ${x.away.name}. ${done ? "" : `${won} had the better of it, though one result only tells so much.`}`.trim());
+  }
+  const o = [m.odds?.home_win, m.odds?.draw, m.odds?.away_win].map(Number);
+  if (!done && o.every((v) => v > 1)) {
+    const total = sum(o, (v) => 1 / v), pc = o.map((v) => Math.round(100 / v / total));
+    const fav = o[0] <= o[2] ? 0 : 2, side = fav === 0 ? h : a, other = fav === 0 ? a : h;
+    const why = [], against = [];
+    if (hi >= 0 && ai >= 0 && hi !== ai) ((fav === 0 ? hi < ai : ai < hi) ? why : against).push("the league table");
+    if (hr.n >= 3 && ar.n >= 3) {
+      const ppg = (r) => (r.w * 3 + r.d) / r.n, diff = fav === 0 ? ppg(hr) - ppg(ar) : ppg(ar) - ppg(hr);
+      if (Math.abs(diff) >= 0.3) (diff > 0 ? why : against).push("recent form");
+    }
+    let t = `The odds make ${side} favourites at ${fmtOdd(o[fav])}. With the bookmaker margin removed, that is about ${pc[fav]}% for ${side}, ${pc[1]}% for the draw and ${pc[2 - fav]}% for ${other}.`;
+    if (why.length) t += ` ${why.join(" and ").replace(/^./, (c) => c.toUpperCase())} ${why.length > 1 ? "point" : "points"} the same way.`;
+    if (against.length) t += ` ${against.join(" and ").replace(/^./, (c) => c.toUpperCase())} ${against.length > 1 ? "favour" : "favours"} ${other} instead, so the price is not explained by ${against.length > 1 ? "those" : "that"}.`;
+    if (fav === 0) t += " Home advantage is also on their side.";
+    out.push(t);
+  }
+  if (done && o.every((v) => v > 1)) {
+    const res = m.res.h > m.res.a ? 0 : m.res.h < m.res.a ? 2 : 1, fav = o[0] <= o[2] ? 0 : 2;
+    out.push(`The odds we hold had ${fav === 0 ? h : a} as favourites at ${fmtOdd(o[fav])}. ${res === fav ? "The result went with the market." : res === 1 ? "The draw went against the market." : `${res === 0 ? h : a} won at ${fmtOdd(o[res])}, against the market.`}`);
   }
   const xg = m.prediction?.expected_goals, x1 = Number(xg?.home), x2 = Number(xg?.away);
   if (!done && x1 > 0 && x2 > 0) {
@@ -98,6 +128,10 @@ export function leagueStoryLines(name, matches, recent, standings, topPickOf) {
         : `${att.team} have the most goals with ${att.gf}, while ${def.team} have been the hardest to score against, conceding ${def.ga}.`);
     }
   }
+  if (rows.length >= 8 && rows[0].p >= 3) {
+    const low = rows.slice(-4), safe = low[0];
+    out.push(`Fourth place belongs to ${rows[3].team} on ${rows[3].pts} points, ${pl(rows[0].pts - rows[3].pts, "point")} off the top. At the other end, ${low.slice(1).map((x) => `${x.team} (${x.pts})`).join(", ")} fill the bottom three, with ${safe.team} just above on ${safe.pts}.`);
+  }
   const r = recent.filter((x) => x.score?.home != null && x.score?.away != null);
   if (r.length >= 6) {
     const avg = sum(r, (x) => x.score.home + x.score.away) / r.length;
@@ -109,8 +143,17 @@ export function leagueStoryLines(name, matches, recent, standings, topPickOf) {
   return out;
 }
 
-export function teamStoryLines(name, past, next, row, same) {
+export function teamStoryLines(name, past, next, row, same, rows = []) {
   const r = record(past.slice(0, 10), name, same), out = [];
+  // Latest result first: a specific note that changes after every match.
+  const last = past.find((m) => m.score && m.score.home != null && m.score.away != null);
+  if (last) {
+    const home = same(last.home.name, name), f = Number(home ? last.score.home : last.score.away), a = Number(home ? last.score.away : last.score.home);
+    const other = home ? last.away.name : last.home.name, where = home ? "at home to" : "away to";
+    const when = last.ts ? ` on ${new Date(last.ts).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Lagos" })}` : "";
+    const what = f > a ? `won ${f}-${a} ${where} ${other}` : f < a ? `lost ${a}-${f} ${where} ${other}` : `drew ${f}-${a} ${where} ${other}`;
+    out.push(`Last time out${when}, ${name} ${what}.${(row?.pos ?? row?.position) ? ` They are number ${row.pos ?? row.position} in the table with ${row.pts ?? row.points} points.` : ""}`);
+  }
   if (r.n >= 3) {
     out.push(formLine(name, r, name));
     const home = r.g.filter((x) => x.home), away = r.g.filter((x) => !x.home);
@@ -121,6 +164,16 @@ export function teamStoryLines(name, past, next, row, same) {
     }
     out.push(`${r.both} of those ${r.n} games saw both sides score and ${r.over} went over 2.5 goals. ${r.clean ? `There ${r.clean === 1 ? "was" : "were"} ${pl(r.clean, "clean sheet")}` : "They did not keep a clean sheet"}${r.blank ? `, and ${pl(r.blank, "match")} without scoring.` : ", and they scored every time."}`);
   }
-  if (row && next) out.push(`Next up is ${same(next.home.name, name) ? `a home game against ${next.away.name}` : `a trip to ${next.home.name}`}, a chance to add to their ${row.pts} points.`);
+  if (row && next && (row.pts ?? row.points) != null) out.push(`Next up is ${same(next.home.name, name) ? `a home game against ${next.away.name}` : `a trip to ${next.home.name}`}, a chance to add to their ${row.pts ?? row.points} points.`);
+  if (next) {
+    const atHome = same(next.home.name, name), opp = atHome ? next.away.name : next.home.name;
+    const k = rows.findIndex((x) => same(x.team, opp)), bits = [];
+    if (k >= 0 && (rows[k].pts ?? rows[k].points) != null) bits.push(`${opp} are number ${k + 1} in the table with ${rows[k].pts ?? rows[k].points} points.`);
+    const x = past.find((m) => m.score?.home != null && (same(m.home.name, opp) || same(m.away.name, opp)));
+    if (x) bits.push(`The last meeting we hold finished ${x.home.name} ${x.score.home}-${x.score.away} ${x.away.name}.`);
+    const own = Number(atHome ? next.odds?.home_win : next.odds?.away_win), theirs = Number(atHome ? next.odds?.away_win : next.odds?.home_win);
+    if (own > 1 && theirs > 1) bits.push(`The odds are ${own.toFixed(2)} for ${name} and ${theirs.toFixed(2)} for ${opp}.`);
+    out.push(...(bits.length ? [bits.join(" ")] : []));
+  }
   return out;
 }

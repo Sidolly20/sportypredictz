@@ -247,6 +247,20 @@ export async function getResults() {
   }
 }
 
+// Every finished match of one league between two dates (the normal feed only reaches back 2 days).
+export async function getLeagueResults(league, from, to) {
+  const all = (await getResults()).results || [];
+  const day = (t) => new Date(t).toISOString().slice(0, 10);
+  if (!DEMO && league.id != null) {
+    try {
+      const d = await callOddsApi(`/v1/results?league_id=${league.id}&date_from=${day(from)}&date_to=${day(to)}&limit=50`, 600);
+      const have = new Set(all.map((m) => String(m.id)));
+      for (const m of (d.results || []).map(normMatch).map(matchToBoard)) if (!have.has(String(m.id))) all.push(m);
+    } catch { /* keep what we already have */ }
+  }
+  return all;
+}
+
 // Fresh results first, then anything finished we saved earlier that odds-api no longer lists.
 async function withStoredResults(fresh) {
   const byId = new Map((await loadFinished(3)).map((m) => [Number(m.id), m]));
