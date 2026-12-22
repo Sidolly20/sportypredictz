@@ -1926,7 +1926,7 @@ function formBlockHtml(m, past) {
     ? `<div class="tablewrap"><table class="numtbl"><tbody>${past.meetings.map((x) => `<tr><th>${esc(shortDate(x.ts))}</th><td>${esc(x.home.name)} ${x.score.home}-${x.score.away} ${esc(x.away.name)}</td></tr>`).join("")}</tbody></table></div>`
     : `<p class="mut">No earlier meetings between these two clubs in our data.</p>`;
   if (!formRows && !(past.meetings || []).length) return "";
-  return `<section class="block form-block"><div class="block-head"><h2>Recent form and last meetings</h2></div>${formRows ? `<div class="fm-wrap">${formRows}</div>` : `<p class="mut">Recent results are not in our data yet.</p>`}<h3>Last meetings</h3>${meet}</section>`;
+  return `<section class="block form-block"><div class="block-head"><h2>Recent form and last meetings</h2></div>${formRows ? `<div class="fm-wrap">${formRows}</div>` : `<p class="mut">Recent results are not in our data yet.</p>`}${(past.meetings || []).length ? `<h3>Last meetings</h3>${meet}` : ""}</section>`;
 }
 
 export function matchPage(ctx, { m, related, standings = null, nextFor = null, past = null }) {
@@ -1952,7 +1952,9 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   // Link each club's first mention to its own page.
   for (const t of isWomens(m) ? [] : TEAMS) for (const n of [m.home.name, m.away.name]) if (isClub(n, t)) storyHtml = storyHtml.replace(esc(n), () => `<a href="/team/${t.slug}">${esc(n)}</a>`);
   const keepIndex = String(process.env.MATCH_KEEP_INDEX || "").split(",").map(Number).includes(m.id);
-  const thin = !keepIndex && (!m.odds?.home_win || story.facts < 2);
+  // A match page is indexed only when it carries at least three real data blocks: odds, recent form, earlier meetings, and a league table.
+  const dataBlocks = [!!m.odds?.home_win, !!((past?.homeForm || []).length || (past?.awayForm || []).length), !!(past?.meetings || []).length, !!standings].filter(Boolean).length;
+  const thin = !keepIndex && (dataBlocks < 3 || story.facts < 2);
   const faq = [];
   const keep = [...(m.res && (m.res.state === "ft" || m.res.state === "post") ? [["Results archive", `/results/archive/${dayKey(m.ts)}`, "Every match played that day"]] : []), ["Today's predictions", "/football-predictions-today", "Every match on today's list"], ["Tomorrow's predictions", "/football-predictions-tomorrow", "Every match on tomorrow's list"], ["Results", "/results", "Finished matches and how picks landed"], ["Track record", "/track-record", "Every settled pick the site keeps"], ["How we predict", "/how-we-predict", "How the model works and what it cannot do"]];
   const clubs = isWomens(m) ? [] : TEAMS.filter((t) => isClub(m.home.name, t) || isClub(m.away.name, t));
@@ -1976,7 +1978,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   ${formBlockHtml(m, past)}${compareTable(m) ? `<section class="block"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: head-to-head numbers</h2><div class="tablewrap">${compareTable(m)}</div><p class="mnote show">The brighter side leads on that line. Edge is model chance × odds − 1.</p></section>` : ""}
   ${matchStageHtml(m, standings, nextFor)}
   ${matchLayoutHtml(m, standings)}
-  ${venueHtml(m)}<section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${storyHtml}<p class="an5-u">Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
+  ${venueHtml(m)}<section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${storyHtml}<p class="an5-u">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
   ${articleLinkFor(m, ctx)}
   ${faq.length ? faqHtml(faq, `${m.home.name} vs ${m.away.name}: questions and answers`) : ""}
   ${joinBlock()}
@@ -2069,7 +2071,7 @@ export function archivePage(ctx, { days }) {
   const body = `${crumbs([["Home", "/"], ["Results", "/results"], ["Archive", "/results/archive"]])}
   ${pageHead("Football results archive", "Every match we have covered, day by day, with the final score and how our pick did.")}
   ${days.length ? [...byMonth].map(([month, list]) => `<section class="block"><div class="block-head"><h2>${esc(month)}</h2></div><div class="catgrid small">${list.map((d) => `<a class="catcard" href="/results/archive/${d.day}"><b>${esc(longDate(keyToTs(d.day)))}</b><span>${d.count} ${d.count === 1 ? "match" : "matches"}</span></a>`).join("")}</div></section>`).join("") : `<div class="empty">The archive fills up as matches are played.</div>`}`;
-  return { title: `Football Results Archive: Scores and Our Picks | ${SITE_NAME}`, desc: "Browse football results day by day: final scores from every match we covered and whether our pick won.", path: "/results/archive", body, noindex: !days.length, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Results", "/results"], ["Archive", "/results/archive"]])] };
+  return { title: `Football Results Archive: Scores and Our Picks | ${SITE_NAME}`, desc: "Browse football results day by day: final scores from every match we covered and whether our pick won.", path: "/results/archive", body, noindex: days.length < 7, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Results", "/results"], ["Archive", "/results/archive"]])] };
 }
 
 export function archiveDayPage(ctx, { day, matches, prev, next }) {
