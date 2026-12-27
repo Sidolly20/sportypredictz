@@ -90,10 +90,12 @@ export function summarise(list) {
 
 export async function fetchRecord(days = 14) {
   if (!LOG_ON) return null;
-  if (cached.v && Date.now() - cached.at < 60 * 1000) return cached.v;
+  if (cached.v && Date.now() - cached.at < 10 * 60 * 1000) return cached.v;
   try {
     const since = new Date(Date.now() - days * 864e5).toISOString();
-    const rows = await sb(`${TABLE}?kickoff=gte.${since}&result=not.is.null&select=*&order=kickoff.desc&limit=500`);
+    // Only the columns the summary reads (select=* was pulling every column on every refresh).
+    const cols = "match_id,kickoff,league,home,away,pick_k,pick_label,pick_pct,pick_odd,home_goals,away_goals,result";
+    const rows = await sb(`${TABLE}?kickoff=gte.${since}&result=not.is.null&select=${cols}&order=kickoff.desc&limit=500`);
     const list = (rows || []).map((r) => ({
       m: { id: Number(r.match_id), ts: Date.parse(r.kickoff), kickoff: r.kickoff, league: { name: r.league }, home: { name: r.home }, away: { name: r.away } },
       pick: { k: r.pick_k, label: r.pick_label, pct: Number(r.pick_pct), odd: r.pick_odd === null ? null : Number(r.pick_odd) },

@@ -15,8 +15,37 @@ const isFinished = (m) => !!m && !!m.res && (m.res.state === "ft" || m.res.state
 
 export const storeStatus = { on: STORE_ON, saved: 0, loaded: 0, lastSaved: null, lastError: null };
 
+// Caches a read for ttlMs. A load that hit an error is not cached, so a short outage never sticks.
+const memo = new Map();
+async function memoized(key, ttlMs, load) {
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.v;
+  const e0 = errCount;
+  const v = await load();
+  if (errCount === e0) {
+    memo.set(key, { at: Date.now(), v });
+    if (memo.size > 400) memo.delete(memo.keys().next().value);
+  }
+  return v;
+}
+
 // Once a match's full-time score is saved, a later pre-match copy must never overwrite it.
 const finalSaved = new Set();
+
+// Egress counter: bytes and rows returned by Supabase, grouped by table and selected columns.
+// Shown in /api/status as "egress", so the biggest source can be seen and narrowed.
+const egress = new Map();
+let errCount = 0;
+const fail = (e) => { errCount++; storeStatus.lastError = e.message; };
+export function egressStats() {
+  return [...egress].map(([label, v]) => ({ label, calls: v.calls, rows: v.rows, kb: Math.round(v.bytes / 1024) }))
+    .sort((a, b) => b.kb - a.kb).slice(0, 15);
+}
+function tagOf(url) {
+  const path = url.split("?")[0].split("/rest/v1/")[1] || url;
+  const sel = (url.match(/[?&]select=([^&]*)/) || [])[1] || "";
+  return `${path} select=${decodeURIComponent(sel).slice(0, 60)}`;
+}
 
 async function sb(url, opt = {}) {
   const r = await fetch(url, {
@@ -26,7 +55,12 @@ async function sb(url, opt = {}) {
   });
   if (!r.ok) throw new Error(`supabase answered ${r.status}`);
   const t = await r.text();
-  return t ? JSON.parse(t) : null;
+  const out = t ? JSON.parse(t) : null;
+  const tag = tagOf(url), e = egress.get(tag) || { calls: 0, rows: 0, bytes: 0 };
+  e.calls++; e.bytes += t.length; e.rows += Array.isArray(out) ? out.length : 0;
+  egress.set(tag, e);
+  if (egress.size > 200) egress.delete(egress.keys().next().value);
+  return out;
 }
 
 const rowOf = (m, final) => ({
@@ -54,17 +88,21 @@ async function upsert(list, final) {
 
 // A finished match from the results feed has no prediction or odds. Carry them over from the copy we saved before kick-off,
 // so the played match page keeps "our pick vs the result".
+const earlier = new Map(); // id -> { prediction, odds }, kept for this process
 async function withEarlierPicks(list) {
   const need = list.filter((m) => !m.prediction || !m.odds).map((m) => Number(m.id)).filter(Number.isFinite);
-  if (!need.length) return list;
-  const prev = new Map();
-  try {
-    for (let i = 0; i < need.length; i += 100) {
-      const rows = await sb(`${TABLE}?id=in.(${need.slice(i, i + 100).join(",")})&select=id,data`);
-      for (const r of rows || []) if (r && r.data) prev.set(Number(r.id), r.data);
-    }
-  } catch (e) { storeStatus.lastError = e.message; }
-  return list.map((m) => { const o = prev.get(Number(m.id)); return o ? { ...m, prediction: m.prediction ?? o.prediction ?? null, odds: m.odds ?? o.odds ?? null } : m; });
+  const missing = need.filter((id) => !earlier.has(id));
+  if (missing.length) {
+    try {
+      for (let i = 0; i < missing.length; i += 100) {
+        // Only the two fields used here, not the whole match.
+        const rows = await sb(`${TABLE}?id=in.(${missing.slice(i, i + 100).join(",")})&select=id,prediction:data->prediction,odds:data->odds`);
+        for (const r of rows || []) if (r) earlier.set(Number(r.id), { prediction: r.prediction ?? null, odds: r.odds ?? null });
+      }
+    } catch (e) { fail(e); }
+    if (earlier.size > 3000) earlier.clear();
+  }
+  return list.map((m) => { const o = earlier.get(Number(m.id)); return o ? { ...m, prediction: m.prediction ?? o.prediction ?? null, odds: m.odds ?? o.odds ?? null } : m; });
 }
 
 // Upcoming and live matches (the board, and single matches fetched from odds-api).
@@ -75,7 +113,7 @@ export async function saveMatches(list) {
     const done = todo.filter(isFinished), rest = todo.filter((m) => !isFinished(m));
     if (rest.length) await upsert(rest, false);
     if (done.length) { await upsert(await withEarlierPicks(done), true); done.forEach((m) => finalSaved.add(Number(m.id))); }
-  } catch (e) { storeStatus.lastError = e.message; console.error("Store save:", e.message); }
+  } catch (e) { fail(e); console.error("Store save:", e.message); }
 }
 
 // Finished matches with their full-time score (odds-api /v1/results).
@@ -86,7 +124,7 @@ export async function saveResults(list) {
   try {
     await upsert(await withEarlierPicks(done), true);
     done.forEach((m) => finalSaved.add(Number(m.id)));
-  } catch (e) { storeStatus.lastError = e.message; console.error("Store save results:", e.message); }
+  } catch (e) { fail(e); console.error("Store save results:", e.message); }
 }
 
 const rowsToMatches = (rows) => (rows || []).map((r) => r.data).filter(Boolean);
@@ -95,7 +133,7 @@ const rowsToMatches = (rows) => (rows || []).map((r) => r.data).filter(Boolean);
 // Past windows are reused for an hour (saves database traffic). Concurrent requests share one load.
 const windows = new Map();
 export async function loadMatchesBetween(fromKey, toKey) {
-  if (toKey > new Date().toISOString().slice(0, 10)) return loadWindow(fromKey, toKey);
+  if (toKey > new Date().toISOString().slice(0, 10)) return memoized(`win:${fromKey}|${toKey}`, 10 * 60 * 1000, () => loadWindow(fromKey, toKey));
   const key = `${fromKey}|${toKey}`, hit = windows.get(key);
   if (hit && Date.now() - hit.at < 36e5) return [...(await hit.p)];
   if (windows.size > 8) windows.clear();
@@ -111,29 +149,31 @@ async function loadWindow(fromKey, toKey) {
     const list = rowsToMatches(rows.reverse());
     storeStatus.loaded += list.length;
     return list;
-  } catch (e) { storeStatus.lastError = e.message; return []; }
+  } catch (e) { fail(e); return []; }
 }
 
 // One match by id, used when odds-api no longer knows it.
 export async function loadMatch(id) {
   if (!STORE_ON) return null;
-  try {
-    const rows = await sb(`${TABLE}?id=eq.${Number(id)}&select=data&limit=1`);
-    return rowsToMatches(rows)[0] || null;
-  } catch (e) { storeStatus.lastError = e.message; return null; }
+  return memoized(`m:${Number(id)}`, 10 * 60 * 1000, async () => {
+    try {
+      const rows = await sb(`${TABLE}?id=eq.${Number(id)}&select=data&limit=1`);
+      return rowsToMatches(rows)[0] || null;
+    } catch (e) { fail(e); return null; }
+  });
 }
 
 // Finished matches from the last few days. Cached for a minute, and the old copy is kept if Supabase is slow.
 let finCache = { at: 0, v: [] };
 export async function loadFinished(days = 3) {
   if (!STORE_ON) return [];
-  if (Date.now() - finCache.at < 60 * 1000) return finCache.v;
+  if (Date.now() - finCache.at < 5 * 60 * 1000) return finCache.v;
   try {
     const from = dayKey(Date.now() - days * 864e5);
     const rows = await sb(`${TABLE}?final=eq.true&day=gte.${from}&select=data&order=kickoff.desc&limit=200`);
     finCache = { at: Date.now(), v: rowsToMatches(rows) };
     return finCache.v;
-  } catch (e) { storeStatus.lastError = e.message; return finCache.v; }
+  } catch (e) { fail(e); return finCache.v; }
 }
 
 // Removes rows older than STORE_KEEP_DAYS so the table stays small.
@@ -144,7 +184,7 @@ export async function pruneStore() {
     await sb(`${TABLE}?day=lt.${cut}&final=eq.false`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     if (KEEP_FINAL_DAYS > 0) await sb(`${TABLE}?day=lt.${dayKey(Date.now() - KEEP_FINAL_DAYS * 864e5)}&final=eq.true`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
     await sb(`${BASE}/rest/v1/standings_snapshot?snap_day=lt.${dayKey(Date.now() - 60 * 864e5)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-  } catch (e) { storeStatus.lastError = e.message; }
+  } catch (e) { fail(e); }
 }
 
 export function startStoreJanitor() {
@@ -169,17 +209,19 @@ export async function saveSnapshot(leagueId, groups) {
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify([{ league_id: Number(leagueId), snap_day: day, rows }])
     });
-  } catch (e) { storeStatus.lastError = e.message; }
+  } catch (e) { fail(e); }
 }
 
 // The most recent snapshot on or before (today minus daysAgo). Returns null if none exists yet.
 export async function loadSnapshotNear(leagueId, daysAgo = 7) {
   if (!STORE_ON || leagueId == null) return null;
-  try {
-    const target = dayKey(Date.now() - daysAgo * 864e5);
-    const rows = await sb(`${BASE}/rest/v1/standings_snapshot?league_id=eq.${Number(leagueId)}&snap_day=lte.${target}&select=snap_day,rows&order=snap_day.desc&limit=1`);
-    return rows && rows[0] ? { day: rows[0].snap_day, rows: rows[0].rows } : null;
-  } catch (e) { storeStatus.lastError = e.message; return null; }
+  const target = dayKey(Date.now() - daysAgo * 864e5);
+  return memoized(`snap:${Number(leagueId)}:${target}`, 6 * 3600 * 1000, async () => {
+    try {
+      const rows = await sb(`${BASE}/rest/v1/standings_snapshot?league_id=eq.${Number(leagueId)}&snap_day=lte.${target}&select=snap_day,rows&order=snap_day.desc&limit=1`);
+      return rows && rows[0] ? { day: rows[0].snap_day, rows: rows[0].rows } : null;
+    } catch (e) { fail(e); return null; }
+  });
 }
 
 // ---------- Weekend snapshot: saved once per week, never refreshed until the weekend is over ----------
@@ -193,33 +235,53 @@ export async function saveWeekend(weekKey, matches) {
       body: JSON.stringify([{ week_key: weekKey, payload: matches }])
     });
     return true;
-  } catch (e) { storeStatus.lastError = e.message; return false; }
+  } catch (e) { fail(e); return false; }
 }
 export async function loadWeekend(weekKey) {
   if (!STORE_ON) return null;
-  try {
-    const rows = await sb(`${BASE}/rest/v1/weekend_snapshot?week_key=eq.${encodeURIComponent(weekKey)}&select=payload&limit=1`);
-    return rows && rows[0] && Array.isArray(rows[0].payload) ? rows[0].payload : null;
-  } catch (e) { storeStatus.lastError = e.message; return null; }
+  return memoized(`wk:${weekKey}`, 60 * 60 * 1000, async () => {
+    try {
+      const rows = await sb(`${BASE}/rest/v1/weekend_snapshot?week_key=eq.${encodeURIComponent(weekKey)}&select=payload&limit=1`);
+      return rows && rows[0] && Array.isArray(rows[0].payload) ? rows[0].payload : null;
+    } catch (e) { fail(e); return null; }
+  });
 }
 
 // ---------- results archive ----------
 // Days (newest first) that have finished matches, with how many: [{ day: "2026-12-13", count: 24 }].
 export async function loadFinishedDays(days = 90) {
   if (!STORE_ON) return [];
-  try {
-    const rows = await sb(`${TABLE}?final=eq.true&day=gte.${dayKey(Date.now() - days * 864e5)}&select=day&order=day.desc&limit=6000`);
-    const n = new Map();
-    for (const r of rows || []) n.set(r.day, (n.get(r.day) || 0) + 1);
-    return [...n].map(([day, count]) => ({ day, count }));
-  } catch (e) { storeStatus.lastError = e.message; return []; }
+  return memoized(`fd:${days}:${dayKey(Date.now())}`, 60 * 60 * 1000, async () => {
+    try {
+      const rows = await sb(`${TABLE}?final=eq.true&day=gte.${dayKey(Date.now() - days * 864e5)}&select=day&order=day.desc&limit=6000`);
+      const n = new Map();
+      for (const r of rows || []) n.set(r.day, (n.get(r.day) || 0) + 1);
+      return [...n].map(([day, count]) => ({ day, count }));
+    } catch (e) { fail(e); return []; }
+  });
 }
 
 // Every finished match whose kick-off day is `day`.
 export async function loadFinishedOnDay(day) {
   if (!STORE_ON) return [];
-  try {
-    const rows = await sb(`${TABLE}?final=eq.true&day=eq.${encodeURIComponent(day)}&select=data&order=kickoff.asc&limit=500`);
-    return rowsToMatches(rows);
-  } catch (e) { storeStatus.lastError = e.message; return []; }
+  return memoized(`fod:${day}`, 30 * 60 * 1000, async () => {
+    try {
+      const rows = await sb(`${TABLE}?final=eq.true&day=eq.${encodeURIComponent(day)}&select=data&order=kickoff.asc&limit=500`);
+      return rowsToMatches(rows);
+    } catch (e) { fail(e); return []; }
+  });
+}
+
+// ---------- head-to-head history (every finished match in the last ~2.5 seasons, compact columns) ----------
+// Only the fields needed to list meetings are read, so one daily load stays small.
+export async function loadFinishedPairRows(days = 900) {
+  if (!STORE_ON) return [];
+  return memoized(`pairs:${dayKey(Date.now())}`, 24 * 3600 * 1000, async () => {
+    try {
+      const from = dayKey(Date.now() - days * 864e5);
+      const cols = "id,kickoff,hn:data->home->>name,an:data->away->>name,ln:data->league->>name,sh:data->score->>home,sa:data->score->>away,rh:data->res->>h,ra:data->res->>a";
+      const rows = await sb(`${TABLE}?final=eq.true&day=gte.${from}&select=${cols}&order=kickoff.desc&limit=20000`);
+      return rows || [];
+    } catch (e) { fail(e); return []; }
+  });
 }

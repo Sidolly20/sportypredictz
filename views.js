@@ -20,6 +20,7 @@ import {
   matchPath, leaguePath, marketsOf, fairOf, MARKET_TABS, groupByLeague, bestSide, edgeOf, rankPicks, buildAcca, byLeague, leagueRank, pickState, PICK_TXT, topPick, judge, potdChoice, PLAY_MS, sameTeam
 , kickLabel} from "./logic.js";
 import { CATEGORIES, CAT_BY_SLUG, HOME, PAGES, SITE_NAME, analysis, TEAMS, CONTACT, cIcon } from "./content.js";
+import { voiceParas } from "./pageVoice.js";
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca } from "./accas.js";
 import { whereOf } from "./league-country.js";
@@ -1948,7 +1949,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
     return cells ? `<div class="mkgroup"><h3>${title}</h3><div class="mkgrid">${cells}</div></div>` : "";
   };
   const story = matchStory(m, past, standings, topPick(m), { same: sameClub, ordinal, fmtOdd });
-  let storyHtml = (story.paras.length ? story.paras : analysis(m)).map((t) => `<p>${esc(t)}</p>`).join("");
+  let storyHtml = voiceParas(m, past, story, analysis, resOf).map((t) => `<p>${esc(t)}</p>`).join("");
   // Link each club's first mention to its own page.
   for (const t of isWomens(m) ? [] : TEAMS) for (const n of [m.home.name, m.away.name]) if (isClub(n, t)) storyHtml = storyHtml.replace(esc(n), () => `<a href="/team/${t.slug}">${esc(n)}</a>`);
   const keepIndex = String(process.env.MATCH_KEEP_INDEX || "").split(",").map(Number).includes(m.id);

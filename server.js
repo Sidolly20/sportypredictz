@@ -16,7 +16,7 @@ import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.j
 import { groupLeagues, canonLeagueKey, countryOf } from "./league-country.js";
 import * as V from "./views.js";
 import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
-import { storeStatus, startStoreJanitor, loadSnapshotNear, loadMatchesBetween, loadFinishedDays, loadFinishedOnDay } from "./store.js";
+import { storeStatus, egressStats, startStoreJanitor, loadSnapshotNear, loadMatchesBetween, loadFinishedDays, loadFinishedOnDay } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { publicCard, ideasDue, dmIdeas, ownerChatId } from "./telegram.js";
 import { tgEnabled, tgStatus, tgTick, postMorning, postResults, sendTest, connectOwner, tgSnapshot, xMorningText, xResultsText, xIntent, aiCardPng, postAiCard, postCardResults, aiCardsToday, aiCardX, tgWatchStubs, rememberDraft } from "./telegram.js";
@@ -30,6 +30,7 @@ import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
 import { pickRecovered } from "./recover.js";
+import { meetingsFor } from "./h2h.js";
 import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores, clubResults } from "./fixtures.js";
 import { sameClub } from "./writeups.js";
 import { knowHowIndexPage, knowHowGuidePage, loadGuides } from "./knowHow.js";
@@ -412,7 +413,8 @@ async function loadMatchContext(m, board) {
   const past = {
     homeForm: formOf(m.home.name),
     awayForm: formOf(m.away.name),
-    meetings: pool.filter((x) => (x.home.name === m.home.name && x.away.name === m.away.name) || (x.home.name === m.away.name && x.away.name === m.home.name)).sort((a, b) => b.ts - a.ts).slice(0, 5),
+    // Full history first (every stored finished match, up to ~2.5 seasons). Fall back to the recent pool if that is empty.
+    meetings: await withTimeout(meetingsFor(m.home.name, m.away.name, m.ts, 5).catch(() => []), 3000, []).then((full) => full.length ? full : pool.filter((x) => (x.home.name === m.home.name && x.away.name === m.away.name) || (x.home.name === m.away.name && x.away.name === m.home.name)).sort((a, b) => b.ts - a.ts).slice(0, 5)),
   };
   let standings = null;
   for (const g of groupOf(m.league.id)) { standings = await withTimeout(getStandings(g), 8000, null); if (standings) break; }
@@ -560,7 +562,7 @@ app.get("/api/live", async (req, res) => {
 });
 
 app.get("/api/status", (req, res) => {
-  res.json({ mode: DEMO ? "demo" : "live", upstream: API_BASE.replace(/^https?:\/\//, ""), assets: ASSET_V, board: boardInfo(), store: storeStatus, teamInfo: teamInfoStatus, accas: accaStatus, pickLog: LOG_ON ? logStatus : "off (set SUPABASE_URL and SUPABASE_SERVICE_KEY to turn on)", ...status });
+  res.json({ mode: DEMO ? "demo" : "live", upstream: API_BASE.replace(/^https?:\/\//, ""), assets: ASSET_V, board: boardInfo(), store: storeStatus, egress: egressStats(), teamInfo: teamInfoStatus, accas: accaStatus, pickLog: LOG_ON ? logStatus : "off (set SUPABASE_URL and SUPABASE_SERVICE_KEY to turn on)", ...status });
 });
 
 // Debug: shows the SHAPE of a league table from odds-api (no keys, no secrets). Handy if a table looks empty.
@@ -1102,6 +1104,8 @@ app.get("/ads.txt", (req, res) => {
   res.set("Cache-Control", "public, max-age=3600").type("text/plain").send(`google.com, ${ADSENSE.replace("ca-", "")}, DIRECT, f08c47fec0942fa0\n`);
 });
 
+app.use("/tools", express.static(path.join(__dirname, "tools"), { maxAge: "1d" }));
+app.get("/odds-converter", (req, res) => res.sendFile(path.join(__dirname, "tools", "odds-converter.html")));
 app.get("/sitemap.xml", async (req, res) => {
   const origin = SITE_URL || `${req.protocol}://${req.get("host")}`;
   const board = await getBoard();
@@ -1110,7 +1114,7 @@ app.get("/sitemap.xml", async (req, res) => {
     ["/", 1.0], ["/build-slip", 0.9], ["/football-predictions-today", 0.9], ["/football-predictions-tomorrow", 0.9], ["/predictions", 0.8],
     ...CATEGORIES.filter((c) => c.kind === "acca" || c.kind === "acca-hub" || rankPicks(c.slug, board.matches.filter((m) => !m.res || m.res.state === "pre")).length >= 3).map((c) => [`/predictions/${c.slug}`, 0.8]),
     ["/predictions/weekend-match-predictions", 0.9],
-    ["/leagues", 0.7], ["/results", 0.5], ["/results/archive", 0.5], ["/track-record", 0.6], ["/advertise", 0.3],
+    ["/leagues", 0.7], ["/results", 0.5], ["/results/archive", 0.5], ["/track-record", 0.6], ["/odds-converter", 0.6], ["/advertise", 0.3],
     ...Object.keys(PAGES).map((s) => [`/${s}`, 0.3]),
     ...shownLeagues().map((l) => [leaguePath(l), 0.6]),
     ["/teams", 0.6], ["/african-football-predictions", 0.7],
