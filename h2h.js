@@ -39,3 +39,11 @@ export async function meetingsFor(homeName, awayName, beforeTs, n = 5) {
   const list = map.get(keyOf(homeName, awayName)) || [];
   return list.filter((x) => x.ts < beforeTs).slice(0, n);
 }
+
+// Every stored finished match, oldest first, with duplicates removed. Used by the trend articles.
+export async function allFinished() {
+  const map = await index();
+  const out = [];
+  for (const list of map.values()) out.push(...list);
+  return out.sort((a, b) => a.ts - b.ts);
+}

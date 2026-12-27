@@ -14,12 +14,67 @@ const NAVY = "#0a1020", NAVY2 = "#121c32", GOLD = "#d8b467", IVORY = "#eeeae0", 
 
 // The small label above the title.
 export function bannerTag(post) {
+  const auto = autoArt(post);
+  if (auto) return { review: "THE WEEKEND", shock: "WHERE WE GOT IT WRONG", preview: "WORTH WATCHING", streak: "THE RUN", report: "REPORT CARD" }[auto.kind] || "ANALYSIS";
   if (post.matchPath) return "MATCH PREVIEW";
   if (/\breview\b/i.test(post.title || "")) return "REVIEW";
   if (/\b(guide|explained|explainer|how to|what is|what are|why)\b/i.test(post.title || "")) return "EXPLAINER";
   return "ANALYSIS";
 }
 
+
+// Automatic articles keep their banner data in the post's private notes.
+export function autoArt(post) {
+  const m = String(post?.notes || "").match(/^gd-auto:(\{.*\})/);
+  try { const d = m && JSON.parse(m[1]); return d?.art ? { ...d.art, kind: d.kind } : null; } catch { return null; }
+}
+function fit(x, text, max, size, weight = "bold") { for (; size > 18; size -= 2) { x.font = `${weight} ${size}px ${SANS}`; if (x.measureText(text).width <= max) break; } return text; }
+function say(x, text, px, py, { size = 30, color = IVORY, align = "left", max = 1000, weight = "bold" } = {}) {
+  x.textAlign = align; x.fillStyle = color; x.fillText(fit(x, String(text), max, size, weight), px, py); x.textAlign = "left";
+}
+// One layout per kind of article, drawn from that article's own numbers. Drawing area: y 130 to 530.
+function drawAuto(x, a) {
+  if (a.kind === "review") {
+    say(x, a.league, 72, 168, { size: 46, color: GOLD });
+    const rows = a.scores.slice(0, 10), col = Math.ceil(rows.length / 2);
+    rows.forEach((s, i) => {
+      const left = i < col ? 72 : 624, y = 226 + (i % col) * 52;
+      say(x, s.home, left + 205, y, { size: 26, align: "right", max: 205 });
+      say(x, `${s.h} - ${s.a}`, left + 252, y, { size: 30, color: GOLD, align: "center" });
+      say(x, s.away, left + 299, y, { size: 26, max: 205 });
+    });
+    (a.moved || []).forEach((m, i) => {
+      const px = 72 + i * 264, up = m.d > 0;
+      x.fillStyle = up ? "#5fbf8a" : "#e0707a"; x.beginPath();
+      x.moveTo(px, up ? 516 : 498); x.lineTo(px + 20, up ? 516 : 498); x.lineTo(px + 10, up ? 498 : 516); x.closePath(); x.fill();
+      say(x, `${m.team} ${Math.abs(m.d)}`, px + 30, 515, { size: 22, max: 220 });
+    });
+  } else if (a.kind === "shock") {
+    say(x, `${a.h} - ${a.a}`, 600, 320, { size: 170, color: GOLD, align: "center" });
+    say(x, a.home, 330, 400, { size: 44, align: "center", max: 480 });
+    say(x, a.away, 870, 400, { size: 44, align: "center", max: 480 });
+    say(x, `We had "${a.label}" at ${a.pct}%`, 600, 500, { size: 36, color: MUTE, align: "center" });
+  } else if (a.kind === "streak") {
+    say(x, a.team, 72, 230, { size: 64, max: 1050 });
+    say(x, a.type === "ended" ? `${a.n}-match unbeaten run over` : a.type === "losing" ? `${a.n} straight defeats` : `${a.n} matches unbeaten`, 72, 300, { size: 40, color: GOLD });
+    a.form.forEach((r, i) => {
+      const px = 112 + i * 108;
+      x.fillStyle = r === "W" ? "#5fbf8a" : r === "D" ? MUTE : "#e0707a"; x.beginPath(); x.arc(px, 420, 42, 0, Math.PI * 2); x.fill();
+      say(x, r, px, 434, { size: 40, color: NAVY, align: "center" });
+    });
+  } else if (a.kind === "report") {
+    say(x, `${a.rate}%`, 600, 340, { size: 200, color: GOLD, align: "center" });
+    say(x, `${a.won} of ${a.total} picks won`, 600, 430, { size: 44, align: "center" });
+    say(x, a.month, 600, 500, { size: 34, color: MUTE, align: "center" });
+  } else {
+    a.games.forEach((g, i) => {
+      const y = 236 + i * 110;
+      say(x, `${g.home}  v  ${g.away}`, 72, y, { size: 44, max: 880 });
+      say(x, `${g.pct}%`, 1128, y, { size: 44, color: GOLD, align: "right" });
+      x.fillStyle = "rgba(216,180,103,0.3)"; x.fillRect(72, y + 24, 1056, 2);
+    });
+  }
+}
 
 // ---- match art: team names, crests, league and kickoff for match previews ----
 const logoCache = new Map();
@@ -120,12 +175,13 @@ export function renderBanner({ title, tag, slug, art = null, width = 1200 }) {
   const label = String(tag || "FOOTBALL NEWS").toUpperCase();
   x.font = `bold 22px ${SANS}`;
   const tw = x.measureText(label).width + 40;
-  const two = !!art?.home;
+  const two = !!(art?.home || art?.kind);
   const cxp = two ? 1128 - tw : 72, cyp = two ? 60 : 150;
   x.fillStyle = GOLD; x.beginPath(); x.roundRect(cxp, cyp, tw, 44, 22); x.fill();
   x.fillStyle = NAVY; x.fillText(label, cxp + 20, cyp + 31);
 
-  if (two) {
+  if (art?.kind) drawAuto(x, art);
+  else if (two) {
     // two big badges at the top, the second one overlapping the first, then the names underneath
     const r = 118, cy2 = 262, gap = 78;
     crest(x, art.home.img, art.home.name, 600 - gap, cy2, r);
@@ -167,7 +223,7 @@ export function renderBanner({ title, tag, slug, art = null, width = 1200 }) {
 const cache = new Map();
 export function bannerPng(post, width = 1200, art = null) {
   const w = Number(width) >= 900 ? 1200 : 600;
-  const key = `v3|${post.slug}|${post.title}|${bannerTag(post)}|${w}|${art && !art.home ? `L${art.league}${art.emblem ? 1 : 0}` : art ? art.home.name + art.away.name + art.league + art.when + (art.home.img ? 1 : 0) + (art.away.img ? 1 : 0) : ""}`;
+  const key = `v3|${post.slug}|${post.title}|${bannerTag(post)}|${w}|${art?.kind ? JSON.stringify(art) : art && !art.home ? `L${art.league}${art.emblem ? 1 : 0}` : art ? art.home.name + art.away.name + art.league + art.when + (art.home.img ? 1 : 0) + (art.away.img ? 1 : 0) : ""}`;
   if (!cache.has(key)) {
     if (cache.size > 300) cache.delete(cache.keys().next().value);
     cache.set(key, renderBanner({ title: post.title, tag: bannerTag(post), slug: post.slug, art, width: w }));

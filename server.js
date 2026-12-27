@@ -24,7 +24,7 @@ import { buildCase, totalsOf, riskName } from "./slip-engine.js";
 import { shell, loginPage, offPage, dashboardPage, slipPage, telegramPage, aiCardPage, potdPage, noticePage, blogListPage, blogEditPage, blogFeedsPage, blogIdeasPage, reviewPage, ADMIN_JS } from "./adminUi.js";
 import { reviewDraft } from "./review.js";
 import { loadPosts, allPosts, publishedPosts, getPost, savePost, unpublishPost, deletePost, wordCount, renderMarkdown, getFeeds, matchOutline, adminSheets, adminMatchOptions, newsIndexPage, newsPostPage, blogStatus } from "./blog.js";
-import { bannerPng, bannerTag, renderBanner, matchArt, labelArt, leagueArt } from "./banner.js";
+import { bannerPng, bannerTag, renderBanner, matchArt, labelArt, leagueArt , autoArt } from "./banner.js";
 import { buildIdeas, notesText, ideasDigest } from "./ideas.js";
 import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd, setNotice, setPotd, clearPotd } from "./siteSettings.js";
 import { SITE_URL } from "./siteUrl.js";
@@ -513,6 +513,8 @@ app.get("/news", route(({ req, ctx }) => newsIndexPage(ctx, req.query.page), { m
 // The branded banner picture of each published article (also its share picture on social sites).
 // Team names, crests, league and kickoff for a match-preview banner. Falls back to the saved label if the match has left the board.
 async function bannerArtOf(post) {
+  const auto = autoArt(post);
+  if (auto) return auto;
   const id = String(post.matchPath || "").match(/^\/match\/(\d+)\//);
   if (!id) {
     // "<League> Week 13 review" or "<League> weekend review": show that league's logo.
@@ -562,7 +564,7 @@ app.get("/api/live", async (req, res) => {
 });
 
 app.get("/api/status", (req, res) => {
-  res.json({ mode: DEMO ? "demo" : "live", upstream: API_BASE.replace(/^https?:\/\//, ""), assets: ASSET_V, board: boardInfo(), store: storeStatus, egress: egressStats(), teamInfo: teamInfoStatus, accas: accaStatus, pickLog: LOG_ON ? logStatus : "off (set SUPABASE_URL and SUPABASE_SERVICE_KEY to turn on)", ...status });
+  res.json({ mode: DEMO ? "demo" : "live", upstream: API_BASE.replace(/^https?:\/\//, ""), assets: ASSET_V, board: boardInfo(), store: storeStatus, egress: egressStats(), articles: autoStatus, teamInfo: teamInfoStatus, accas: accaStatus, pickLog: LOG_ON ? logStatus : "off (set SUPABASE_URL and SUPABASE_SERVICE_KEY to turn on)", ...status });
 });
 
 // Debug: shows the SHAPE of a league table from odds-api (no keys, no secrets). Handy if a table looks empty.
@@ -915,6 +917,19 @@ app.get("/admin/blog", async (req, res) => {
   } catch (e) { console.error("Admin blog:", e.message); res.status(500).send("Admin page error"); }
 });
 
+// /admin/auto shows what the writer has done. ?test=review|miss|preview|streak|report writes one sample and saves nothing. ?run=1 runs now.
+app.get("/admin/auto", async (req, res) => {
+  if (!isAdmin(req)) return res.status(401).type("text").send("Please log in at /admin first.");
+  res.set("Cache-Control", "no-store").type("text");
+  try {
+    if (req.query.test) {
+      const r = await testStory(String(req.query.test));
+      return res.send(r.article ? `${r.article.title}\n\n${r.article.body}\n\n--- facts used ---\n${r.facts.join("\n")}` : JSON.stringify(r, null, 2));
+    }
+    if (req.query.run === "1") await runStories();
+    res.send(JSON.stringify(autoStatus, null, 2));
+  } catch (e) { res.status(500).send(e.message); }
+});
 app.get("/admin/blog/banner.png", async (req, res) => {
   if (!isAdmin(req)) return res.status(401).send("Please log in at /admin first.");
   try {
@@ -1292,3 +1307,7 @@ app.listen(PORT, () => {
   setTimeout(tick, 15 * 1000);
   setInterval(tick, 3 * 60 * 1000).unref?.();
 });
+
+// Automatic articles (weekly reviews, misses, previews, streaks, monthly report). Needs GEMINI_API_KEY.
+import { startStories, runStories, testStory, autoStatus } from "./stories.js";
+startStories();

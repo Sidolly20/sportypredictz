@@ -105,3 +105,11 @@ export async function fetchRecord(days = 14) {
     return cached.v;
   } catch (e) { status.lastError = e.message; return null; }
 }
+
+// Picks (saved before kick-off) for matches between two times. Used by the automatic articles.
+export async function picksBetween(from, to) {
+  if (!LOG_ON) return [];
+  const cols = "match_id,kickoff,league,home,away,pick_label,pick_pct,pick_odd,home_goals,away_goals,result";
+  const rows = await sb(`${TABLE}?kickoff=gte.${new Date(from).toISOString()}&kickoff=lt.${new Date(to).toISOString()}&select=${cols}&order=kickoff.asc&limit=1000`);
+  return (rows || []).map((r) => ({ id: Number(r.match_id), ts: Date.parse(r.kickoff), league: r.league, home: r.home, away: r.away, label: r.pick_label, pct: Math.round(Number(r.pick_pct)), odd: r.pick_odd === null ? null : Number(r.pick_odd).toFixed(2), h: r.home_goals, a: r.away_goals, result: r.result }));
+}
