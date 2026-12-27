@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odds Converter: Decimal, Fractional, American and Implied Chance | GoalDossier</title>
+<meta name="description" content="Convert decimal, fractional and American odds, see the implied chance, remove a bookmaker margin and work out accumulator odds. Free, runs in your browser.">
+<link rel="canonical" href="https://goaldossier.com/odds-converter">
+<style>
+  :root { color-scheme: light dark; --ink:#1b2430; --paper:#fbfaf6; --brass:#8a6a2b; --line:#d9d4c7; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#eee9dc; --paper:#16191f; --line:#3a3f48; } }
+  body { margin:0; font-family: system-ui, sans-serif; color:var(--ink); background:var(--paper); line-height:1.6; }
+  main { max-width:760px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:1.7rem; margin:.2em 0 .4em; }
+  h2 { font-size:1.2rem; margin:1.6em 0 .4em; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:14px; margin:12px 0; }
+  label { display:block; font-size:.9rem; margin:.5em 0 .2em; }
+  input { width:100%; box-sizing:border-box; padding:10px; font-size:1rem; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); }
+  .out { font-variant-numeric: tabular-nums; }
+  .out div { padding:4px 0; border-bottom:1px dashed var(--line); }
+  .note { font-size:.9rem; opacity:.85; }
+  a { color:var(--brass); }
+</style>
+</head>
+<body>
+<main>
+<h1>Odds converter</h1>
+<p>Type one price and see it in every format. Figures are worked out in your browser and not stored. Probabilities are not guarantees.</p>
+
+<div class="card">
+  <label for="dec">Decimal odds (for example 2.10)</label>
+  <input id="dec" inputmode="decimal" value="2.10">
+  <div class="out" id="conv"></div>
+</div>
+
+<h2>Remove the bookmaker margin</h2>
+<p class="note">Enter the decimal odds for every outcome in one market (for example home, draw and away). The tool shows the total chance and each outcome's chance with the margin taken out.</p>
+<div class="card">
+  <label for="mk">Odds for each outcome, separated by commas (for example 2.10, 3.40, 3.60)</label>
+  <input id="mk" value="2.10, 3.40, 3.60">
+  <div class="out" id="margin"></div>
+</div>
+
+<h2>Accumulator odds</h2>
+<p class="note">Enter the decimal odds of each leg. The tool multiplies them and shows the combined price and the combined chance.</p>
+<div class="card">
+  <label for="acca">Leg odds, separated by commas (for example 1.60, 1.75, 2.00)</label>
+  <input id="acca" value="1.60, 1.75, 2.00">
+  <div class="out" id="accaOut"></div>
+</div>
+
+<h2>How these are worked out</h2>
+<p>Decimal odds of 2.10 mean a stake returns 2.10 in total, including the stake. The implied chance is 1 divided by the decimal odds, so 2.10 gives about 47.6%. Fractional odds of 11/10 are the same as decimal 2.10, and American odds of +110 are the same as decimal 2.10. A bookmaker's margin is the amount by which the implied chances of all outcomes add up to more than 100%. For a fuller explanation see <a href="/the-know-how/implied-probability-made-simple">implied probability made simple</a> and <a href="/bookmaker-margin-explained">bookmaker margin explained</a>.</p>
+
+<h2>Questions people ask</h2>
+<p><strong>What is the difference between decimal and fractional odds?</strong> Decimal odds show the total return for each unit staked, including the stake. Fractional odds show the profit only: 5/1 means a profit of five units for every one staked.</p>
+<p><strong>How do you convert American odds?</strong> Positive numbers (+150) give a profit of that amount per 100 staked, so decimal is 1 + 150/100 = 2.50. Negative numbers (-200) mean you must stake 200 to win 100, so decimal is 1 + 100/200 = 1.50.</p>
+<p><strong>Why do accumulator chances fall so fast?</strong> Each leg has to win, so the chances multiply. See <a href="/the-know-how/single-bet-vs-accumulator">single bet vs accumulator</a> for worked examples.</p>
+</main>
+<script src="/tools/odds-converter.js" defer></script>
+</body>
+</html>
