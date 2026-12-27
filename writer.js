@@ -52,7 +52,7 @@ export function problemsWith({ title, body }, { facts, min, previous = [], other
   const strangers = otherNames.filter((t) => { const k = flat(t); return k.length > 4 && lowAll.includes(` ${k} `) && !lowFacts.includes(k); });
   if (strangers.length) out.push(`these clubs are not in the facts: ${strangers.slice(0, 5).join(", ")}`);
   if (/^\W*(sometimes|football)\b/i.test(body) || /numbers[^.]{0,30}refuse/i.test(body.slice(0, 200))) out.push("write a fresher opening that starts with a specific match or club");
-  if ((body.match(/\bposition \d+/gi) || []).length > 5) out.push("too many table positions: keep only the ones that change the story");
+  if ((body.match(/\bposition \d+/gi) || []).length > 10) out.push("too many table positions: keep only the ones that change the story");
   const mine = shingles(body);
   for (const p of previous) {
     if (flat(p.title) === flat(title)) out.push("that title has been used before");
@@ -88,14 +88,14 @@ Rules:
 - Do not say a club climbed or moved unless the facts show a different earlier position.
 - A match with no result needs at most one short mention. Avoid openings like "Sometimes the numbers".
 - Plain paragraphs separated by blank lines. No headings, no lists, no bold.
-- At least ${min + 60} words if the facts support it. Never pad or repeat yourself.
+- Write between ${min + 100} and ${min + 220} words, if the facts support it. Never pad or repeat yourself.
 - Lead with the most surprising or important fact, not with a list in table order. You may skip minor facts.
 - First line: the title only (fresh, specific, under 90 characters). Then a blank line, then the article.
 ${openings ? `Recent articles. Do not reuse their angle, title shape or opening:\n${openings}\n` : ""}
 FACTS:
 ${facts.map((f) => `- ${f}`).join("\n")}`;
   let problems = [], prompt = base;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const article = parse(await ask(prompt, 0.9));
     problems = problemsWith(article, { facts, min, previous, otherNames });
     if (!problems.length) {

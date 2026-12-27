@@ -119,7 +119,7 @@ async function reviews(now, force) {
     if (settled.length) facts.push(`Our picks in this league this round: ${settled.filter((p) => p.result === "won").length} won out of ${settled.length} settled.`);
     const moved = rows.filter((r) => was.has(norm(r.team)) && was.get(norm(r.team)) !== r.pos).map((r) => ({ team: r.team, d: was.get(norm(r.team)) - r.pos })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 4);
     out.push({
-      key: `review:${rank}:${keyDay(from)}`, kind: "review", min: 450, facts,
+      key: `review:${rank}:${keyDay(from)}`, kind: "review", min: 400, facts,
       brief: `The weekend story of the ${league.name}. Open on whatever truly mattered most (a fall at the top, a surprise winner, or our pick being badly wrong), build the piece around two or three threads that connect matches (do not take the matches one by one), group the minor results in a sentence or two, and cover how the table moved, which team did better than we expected, and what to watch next.`,
       art: { league: league.name, scores: scores.slice(0, 10), moved }
     });
