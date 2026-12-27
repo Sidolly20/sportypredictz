@@ -39,3 +39,5 @@ Your estimate can also be wrong. Models, team news and motivation all change, an
 Walk away when your estimate depends on information you can't verify, such as an injury you heard about but can't confirm. Also walk away when the EV is small after the margin, because a small edge can disappear with a bad run or a slightly worse price. If you'd need a price you can't actually get, it isn't value.
 
 *Prices in this guide are illustrative. Value is only an estimate, not a guarantee. Always check the terms of the bookmaker you use. Bet responsibly.*
+
+See also: [Value betting explained](/the-know-how/value-betting-explained), which covers the same question from a different angle.

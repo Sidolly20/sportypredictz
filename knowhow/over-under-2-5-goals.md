@@ -33,3 +33,5 @@ Don't bet on a total because a match feels open or cagey. Bookmakers price total
 For the chance-quality measure behind most totals, read [expected goals for sports bettors](/the-know-how/expected-goals-for-sports-bettors). The basic full-time markets are in [1X2, BTTS and Draw No Bet explained](/the-know-how/1x2-btts-and-draw-no-bet-explained).
 
 *Prices in this guide are illustrative. Odds change constantly, and settlement rules vary between bookmakers. Always check the terms of the bookmaker you use. Bet responsibly.*
+
+See also: [Over under goals betting explained](/the-know-how/over-under-goals-betting-explained), which covers the same question from a different angle.

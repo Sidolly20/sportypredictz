@@ -41,3 +41,4 @@ Yes, it wins more often because it only needs two goals, but the price is shorte
 
 In most bookmakers’ standard goal markets only the 90 minutes plus stoppage time count. Always check the rules for cup games.
 
+See also: [Over under 2 5 goals](/the-know-how/over-under-2-5-goals), which covers the same question from a different angle.

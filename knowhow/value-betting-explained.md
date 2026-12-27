@@ -36,3 +36,4 @@ Divide 1 by the decimal odds. Odds of 2.50 need you to win 40% of the time to br
 
 No. A team can be very likely to win and still be priced too short to be worth backing.
 
+See also: [Value betting in football](/the-know-how/value-betting-in-football), which covers the same question from a different angle.

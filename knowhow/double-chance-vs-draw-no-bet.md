@@ -33,3 +33,5 @@ Settlement rules vary. Some bookmakers handle extra time, abandoned matches and 
 The probabilities behind these prices are explained in [implied probability made simple](/the-know-how/implied-probability-made-simple). For the three main full-time markets, read [1X2, BTTS and Draw No Bet explained](/the-know-how/1x2-btts-and-draw-no-bet-explained).
 
 *Prices in this guide are illustrative. Odds change constantly, and settlement rules vary between bookmakers. Always check the terms of the bookmaker you use. Bet responsibly.*
+
+See also: [What is draw no bet](/the-know-how/what-is-draw-no-bet), which covers the same question from a different angle.

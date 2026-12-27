@@ -38,3 +38,4 @@ No. Double chance wins if either of two results happens and pays no refund. Draw
 
 Yes. Because the draw is refunded, the price is shorter than the same team’s 1X2 win price.
 
+See also: [Double chance vs draw no bet](/the-know-how/double-chance-vs-draw-no-bet), which covers the same question from a different angle.
