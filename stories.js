@@ -6,7 +6,7 @@ import { allFinished, meetingsFor } from "./h2h.js";
 import { picksBetween } from "./pickLog.js";
 import { loadMatchesBetween, loadFinished, loadSnapshotNear } from "./store.js";
 import { getBoard, getLeagueResults, getStandings } from "./data.js";
-import { leagueRank, topPick } from "./logic.js";
+import { leagueRank, topPick, judge } from "./logic.js";
 
 const HOUR = 36e5, DAY = 864e5, LAGOS = HOUR; // Lagos is UTC+1 all year
 const PUBLISH = process.env.AUTO_PUBLISH !== "0";
@@ -44,6 +44,16 @@ const clubRun = (list, club) => list.filter((x) => norm(x.home.name) === norm(cl
   const home = norm(x.home.name) === norm(club), gf = home ? x.score.home : x.score.away, ga = home ? x.score.away : x.score.home;
   return { ts: x.ts, opp: home ? x.away.name : x.home.name, gf, ga, home, r: gf > ga ? "W" : gf === ga ? "D" : "L" };
 });
+// The pick log can lag behind the final score, so settle any open pick from the stored result here.
+async function settledPicks(from, to) {
+  const [picks, list] = await Promise.all([picksBetween(from, to), history()]);
+  return picks.map((p) => {
+    if (p.result) return p;
+    const g = list.find((x) => Math.abs(x.ts - p.ts) < 30 * HOUR && norm(x.home.name) === norm(p.home));
+    const result = g ? judge(p.k, g.score.home, g.score.away, true) : null;
+    return result ? { ...p, h: g.score.home, a: g.score.away, result } : p;
+  });
+}
 const pickLine = (p) => `Before kick-off our pick for ${p.home} v ${p.away} was "${p.label}" at ${p.pct}% model chance${p.odd ? `, price ${p.odd}` : ""}`;
 
 // ---------- story builders: each returns a list of { key, kind, brief, facts, min, art } ----------
@@ -57,7 +67,7 @@ async function reviews(now, force) {
   const board = await getBoard().catch(() => ({ matches: [] }));
   const stored = await loadMatchesBetween(keyDay(from), keyDay(to - DAY));
   const finished = (await history()).filter((x) => x.ts >= from && x.ts < to);
-  const picks = await picksBetween(from, to);
+  const picks = await settledPicks(from, to);
   const leagues = new Map();
   for (const m of [...stored, ...board.matches]) {
     const rank = leagueRank(m.league?.name);
@@ -91,17 +101,18 @@ async function reviews(now, force) {
     const scores = [];
     for (const m of done) {
       const [h, a] = scoreOf(m);
-      const p = picks.find((x) => norm(x.home) === norm(m.home.name) && Math.abs(x.ts - m.ts) < 30 * HOUR);
+      let p = picks.find((x) => norm(x.home) === norm(m.home.name) && Math.abs(x.ts - m.ts) < 30 * HOUR);
+      if (p && !p.result) { p.result = judge(p.k, h, a, true); if (p.result) Object.assign(p, { h, a }); }
       let line = `${m.home.name} ${h}-${a} ${m.away.name} (${dayText(m.ts)}).`;
       if (p) {
-        line += ` ${pickLine(p)}; the pick ${p.result === "won" ? "won" : p.result === "lost" ? "lost" : "is not settled yet"}.`;
+        line += ` ${pickLine(p)}; the pick ${p.result === "won" ? "won" : p.result === "lost" ? "lost" : "has no recorded outcome, so say nothing about how it did"}.`;
       }
       facts.push(line);
       scores.push({ home: m.home.name, away: m.away.name, h, a });
     }
     for (const m of done) for (const t of [m.home.name, m.away.name]) {
       const r = row.get(norm(t));
-      if (r) facts.push(`Table now: ${t} are in position ${r.pos} with ${r.pts} points from ${r.p ?? r.played} played${was.has(norm(t)) && was.get(norm(t)) !== r.pos ? `; before this round they were in position ${was.get(norm(t))}` : ""}.`);
+      if (r) facts.push(`Table now: ${t} are in position ${r.pos} with ${r.pts} points from ${r.p ?? r.played} played${was.has(norm(t)) && was.get(norm(t)) !== r.pos ? `; before this round they were in position ${was.get(norm(t))}` : was.has(norm(t)) ? "; their position did not change this round" : ""}.`);
     }
     for (const m of list.filter((x) => !isDone(x))) facts.push(`Not played or no result: ${m.home.name} v ${m.away.name}.`);
     const settled = picks.filter((p) => mine({ league: { name: p.league } }) && (p.result === "won" || p.result === "lost"));
@@ -121,7 +132,7 @@ async function misses(now, force) {
   const { dow, hour } = lagos(now);
   if (!force && !(dow !== 1 && hour >= 8 && hour < 13)) return []; // Monday belongs to the reviews
   const to = startOfDay(now), from = to - DAY * (force ? 7 : 1);
-  const picks = await picksBetween(from, to);
+  const picks = await settledPicks(from, to);
   const p = picks.filter((x) => x.result === "lost" && x.pct >= 65 && x.h != null).sort((a, b) => b.pct - a.pct)[0];
   if (!p) return [];
   const list = await history();
@@ -190,7 +201,7 @@ async function report(now, force) {
   const { date, hour } = lagos(now);
   if (!force && !(date <= 3 && hour >= 9)) return [];
   const d = new Date(now + LAGOS), start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1) - LAGOS, end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - LAGOS;
-  const picks = (await picksBetween(start, end)).filter((p) => p.result === "won" || p.result === "lost");
+  const picks = (await settledPicks(start, end)).filter((p) => p.result === "won" || p.result === "lost");
   if (picks.length < 20) return [];
   const won = picks.filter((p) => p.result === "won").length, rate = Math.round((won / picks.length) * 100), month = fmt(start, { month: "long", year: "numeric" });
   const facts = [`Month: ${month}. ${won} of ${picks.length} settled picks won, which is ${rate}%.`];

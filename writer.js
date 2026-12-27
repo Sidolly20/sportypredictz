@@ -26,7 +26,7 @@ async function ask(prompt, temperature) {
 
 const BANNED = /\b(sure|surest|safe(st)?|guaranteed?|fixed (match|game|odds)|100%|risk[- ]free|banker|can't lose|cannot lose|bet now|delve|testament|in the world of)\b/i;
 // Things the site's data does not record, so the article must not mention them.
-const UNKNOWABLE = /\b(injur\w+|suspen\w+|red card|sent off|penalt\w+|VAR|manager|head coach|sacked|hat[- ]trick|scorers?|netted|stoppage[- ]time|half[- ]time|transfer\w*|possession)\b/i;
+const UNKNOWABLE = /\b(injur\w+|suspen\w+|red card|sent off|penalt\w+|VAR|manager|head coach|sacked|hat[- ]trick|scorers?|netted|stoppage[- ]time|half[- ]time|transfer\w*|possession|stadium|park|arena|crowd|fans)\b/i;
 
 const words = (s) => String(s).split(/\s+/).filter(Boolean);
 const flat = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -78,6 +78,10 @@ Rules:
 - Use ONLY the facts below. Do not add players, goals timing, injuries, managers, history or anything else.
 - Write numbers as digits, and only numbers that appear in the facts. Never calculate new ones. Write scores like 2-1.
 - Never say or imply that a bet is safe or certain.
+- No stadium names, weather, crowds or any colour that is not in the facts.
+- Do not recite every table position or "from N played". Use a position only when it changes the story.
+- Do not say a club climbed or moved unless the facts show a different earlier position.
+- A match with no result needs at most one short mention. Avoid openings like "Sometimes the numbers".
 - Plain paragraphs separated by blank lines. No headings, no lists, no bold.
 - At least ${min + 60} words if the facts support it. Never pad or repeat yourself.
 - Lead with the most surprising or important fact, not with a list in table order. You may skip minor facts.
