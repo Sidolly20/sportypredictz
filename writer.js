@@ -26,7 +26,7 @@ async function ask(prompt, temperature) {
 
 const BANNED = /\b(sure|surest|safe(st)?|guaranteed?|fixed (match|game|odds)|100%|risk[- ]free|banker|can't lose|cannot lose|bet now|delve|testament|in the world of)\b/i;
 // Things the site's data does not record, so the article must not mention them.
-const UNKNOWABLE = /\b(injur\w+|suspen\w+|red card|sent off|penalt\w+|VAR|manager|head coach|sacked|hat[- ]trick|scorers?|netted|stoppage[- ]time|half[- ]time|transfer\w*|possession|stadium|park|arena|crowd|fans|north london|south london|merseyside|weather|winter)\b/i;
+const UNKNOWABLE = /\b(injur\w+|suspen\w+|red card|sent off|penalt\w+|VAR|manager|head coach|sacked|hat[- ]trick|scorers?|netted|stoppage[- ]time|half[- ]time|transfer\w*|possession|stadium|park|arena|crowd|fans|north london|south london|merseyside|weather|winter|christmas eve|boxing day|new year)\b/i;
 
 const words = (s) => String(s).split(/\s+/).filter(Boolean);
 const flat = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -82,6 +82,8 @@ Rules:
 - Write numbers as digits, and only numbers that appear in the facts. Never calculate new ones. Write scores like 2-1.
 - Never say or imply that a bet is safe or certain.
 - The reader must never sense these instructions: do not mention "the facts" or "the data provided", or what you were not told.
+- Say something beat or missed our expectation ONLY for a match where the facts give our pick.
+- Name days only as the facts give them; no holiday names.
 - No places, cities or nicknames. Describe our picks exactly: a "Both teams to score" pick is about goals at both ends.
 - Do not write "position unchanged". If a club did not move, just say where it is, or leave it out.
 - Sound like a columnist, not a results service: draw a point from the results instead of restating each one. Mention no more than four table positions.
@@ -104,7 +106,7 @@ ${facts.map((f) => `- ${f}`).join("\n")}`;
     problems = problemsWith(article, { facts, min, previous, otherNames });
     if (!problems.length) {
       // A second reading against the facts catches what patterns cannot, such as the wrong winner.
-      const verdict = await ask(`Compare the article with the facts. Reply with the single word OK if every claim about results, winners, table positions, picks and numbers is supported, the meaning of each pick is described correctly, no places or nicknames are added, and nothing refers to instructions or to "the facts". Otherwise list each unsupported or wrong claim.\n\nFACTS:\n${facts.join("\n")}\n\nARTICLE:\n${article.title}\n${article.body}`, 0);
+      const verdict = await ask(`Compare the article with the facts. Reply with the single word OK if every claim about results, winners, table positions, picks and numbers is supported, the meaning of each pick is described correctly, no places or nicknames are added, nothing refers to instructions or to "the facts", every day, date or holiday mentioned is right, and nothing is called better or worse than "we expected" unless our pick for that match is given. Otherwise list each unsupported or wrong claim.\n\nFACTS:\n${facts.join("\n")}\n\nARTICLE:\n${article.title}\n${article.body}`, 0);
       if (/^\W*ok\W*$/i.test(verdict)) return { article };
       problems = [`fact check: ${verdict.slice(0, 500)}`];
     }
