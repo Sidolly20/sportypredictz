@@ -26,7 +26,7 @@ async function ask(prompt, temperature) {
 
 const BANNED = /\b(sure|surest|safe(st)?|guaranteed?|fixed (match|game|odds)|100%|risk[- ]free|banker|can't lose|cannot lose|bet now|delve|testament|in the world of)\b/i;
 // Things the site's data does not record, so the article must not mention them.
-const UNKNOWABLE = /\b(injur\w+|suspen\w+|red card|sent off|penalt\w+|VAR|manager|head coach|sacked|hat[- ]trick|scorers?|netted|stoppage[- ]time|half[- ]time|transfer\w*|possession|stadium|park|arena|crowd|fans)\b/i;
+const UNKNOWABLE = /\b(injur\w+|suspen\w+|red card|sent off|penalt\w+|VAR|manager|head coach|sacked|hat[- ]trick|scorers?|netted|stoppage[- ]time|half[- ]time|transfer\w*|possession|stadium|park|arena|crowd|fans|north london|south london|merseyside|weather|winter)\b/i;
 
 const words = (s) => String(s).split(/\s+/).filter(Boolean);
 const flat = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -53,6 +53,7 @@ export function problemsWith({ title, body }, { facts, min, previous = [], other
   if (strangers.length) out.push(`these clubs are not in the facts: ${strangers.slice(0, 5).join(", ")}`);
   if (/^\W*(sometimes|football)\b/i.test(body) || /numbers[^.]{0,30}refuse/i.test(body.slice(0, 200))) out.push("write a fresher opening that starts with a specific match or club");
   if ((body.match(/\bposition \d+/gi) || []).length > 10) out.push("too many table positions: keep only the ones that change the story");
+  if (/\b(the facts|facts (provided|given)|provided data|position (was )?unchanged)\b/i.test(all)) out.push('do not mention "the facts" or write "position unchanged"');
   const mine = shingles(body);
   for (const p of previous) {
     if (flat(p.title) === flat(title)) out.push("that title has been used before");
@@ -80,6 +81,9 @@ Rules:
 - Use ONLY the facts below. Do not add players, goals timing, injuries, managers, history or anything else.
 - Write numbers as digits, and only numbers that appear in the facts. Never calculate new ones. Write scores like 2-1.
 - Never say or imply that a bet is safe or certain.
+- The reader must never sense these instructions: do not mention "the facts" or "the data provided", or what you were not told.
+- No places, cities or nicknames. Describe our picks exactly: a "Both teams to score" pick is about goals at both ends.
+- Do not write "position unchanged". If a club did not move, just say where it is, or leave it out.
 - Sound like a columnist, not a results service: draw a point from the results instead of restating each one. Mention no more than four table positions.
 - Do not claim momentum, form or a trend from a single result.
 - Never open with "Sometimes", "Football" or a line about numbers or models refusing to behave.
@@ -100,7 +104,7 @@ ${facts.map((f) => `- ${f}`).join("\n")}`;
     problems = problemsWith(article, { facts, min, previous, otherNames });
     if (!problems.length) {
       // A second reading against the facts catches what patterns cannot, such as the wrong winner.
-      const verdict = await ask(`Compare the article with the facts. Reply with the single word OK if every claim about results, winners, table positions, picks and numbers is supported. Otherwise list each unsupported or wrong claim.\n\nFACTS:\n${facts.join("\n")}\n\nARTICLE:\n${article.title}\n${article.body}`, 0);
+      const verdict = await ask(`Compare the article with the facts. Reply with the single word OK if every claim about results, winners, table positions, picks and numbers is supported, the meaning of each pick is described correctly, no places or nicknames are added, and nothing refers to instructions or to "the facts". Otherwise list each unsupported or wrong claim.\n\nFACTS:\n${facts.join("\n")}\n\nARTICLE:\n${article.title}\n${article.body}`, 0);
       if (/^\W*ok\W*$/i.test(verdict)) return { article };
       problems = [`fact check: ${verdict.slice(0, 500)}`];
     }
