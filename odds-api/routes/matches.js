@@ -83,13 +83,27 @@ function ttlFor(e, near, mid, far) {
   return hrs <= 24 ? mid : far;
 }
 
+const savedCache = new Map(); // id -> { at, row } for 5 minutes, so repeat page views do not re-read the same rows
+const SAVED_TTL = 5 * 60 * 1000;
 async function loadSaved(ids) {
-  try {
-    const { data } = await supabase.from('match_extras').select('*').in('id', ids);
-    return new Map((data || []).map((r) => [r.id, r]));
-  } catch (err) {
-    return new Map(); // table missing or database down: carry on without it
+  const now = Date.now();
+  const out = new Map();
+  const need = [];
+  for (const id of ids) {
+    const c = savedCache.get(id);
+    if (c && now - c.at < SAVED_TTL) { if (c.row) out.set(id, c.row); } else need.push(id);
   }
+  if (!need.length) return out;
+  try {
+    const { data } = await supabase.from('match_extras').select('*').in('id', need);
+    const got = new Map((data || []).map((r) => [r.id, r]));
+    for (const id of need) savedCache.set(id, { at: now, row: got.get(id) || null });
+    for (const [id, r] of got) out.set(id, r);
+  } catch (err) {
+    // table missing or database down: carry on without it
+  }
+  if (savedCache.size > 5000) savedCache.clear();
+  return out;
 }
 
 async function enrich(events) {

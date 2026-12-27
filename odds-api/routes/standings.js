@@ -6,19 +6,23 @@ const express = require('express');
 const router = express.Router();
 const supabase = require('../lib/supabase');
 const { bzzGet } = require('../lib/bzz');
+const memo = require('../lib/memo');
 
 // GET /v1/standings — which competitions have a table
 router.get('/', async (req, res) => {
-  const { data, error } = await supabase
-    .from('standings')
-    .select('competition_code, competition_name, season, updated_at')
-    .order('competition_code', { ascending: true });
+  const out = await memo('standings:list', 30 * 60 * 1000, async () => {
+    const { data, error } = await supabase
+      .from('standings')
+      .select('competition_code, competition_name, season, updated_at')
+      .order('competition_code', { ascending: true });
+    if (error) return { error: error.message };
+    return { count: data.length, competitions: data };
+  });
 
-  if (error) {
-    return res.status(500).json({ error: error.message });
+  if (out.error) {
+    return res.status(500).json({ error: out.error });
   }
-
-  res.json({ count: data.length, competitions: data });
+  res.json(out);
 });
 
 // GET /v1/standings/league/98 — table for ANY Bzzoiro league (current season)
@@ -72,23 +76,26 @@ router.get('/league/:id', async (req, res) => {
 router.get('/:code', async (req, res) => {
   const code = req.params.code.toUpperCase();
 
-  const { data, error } = await supabase
-    .from('standings')
-    .select('*')
-    .eq('competition_code', code)
-    .single();
+  const out = await memo(`standings:${code}`, 30 * 60 * 1000, async () => {
+    const { data, error } = await supabase
+      .from('standings')
+      .select('*')
+      .eq('competition_code', code)
+      .single();
+    if (error || !data) return { notFound: true };
+    return {
+      competition_code: data.competition_code,
+      competition: data.competition_name,
+      season: data.season,
+      updated_at: data.updated_at,
+      tables: data.tables
+    };
+  });
 
-  if (error || !data) {
+  if (!out || out.notFound) {
     return res.status(404).json({ error: 'No standings found for that competition code.' });
   }
-
-  res.json({
-    competition_code: data.competition_code,
-    competition: data.competition_name,
-    season: data.season,
-    updated_at: data.updated_at,
-    tables: data.tables
-  });
+  res.json(out);
 });
 
 module.exports = router;
