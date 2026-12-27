@@ -51,6 +51,8 @@ export function problemsWith({ title, body }, { facts, min, previous = [], other
   const lowFacts = ` ${flat(factText)} `, lowAll = ` ${flat(all)} `;
   const strangers = otherNames.filter((t) => { const k = flat(t); return k.length > 4 && lowAll.includes(` ${k} `) && !lowFacts.includes(k); });
   if (strangers.length) out.push(`these clubs are not in the facts: ${strangers.slice(0, 5).join(", ")}`);
+  if (/^\W*(sometimes|football)\b/i.test(body) || /numbers[^.]{0,30}refuse/i.test(body.slice(0, 200))) out.push("write a fresher opening that starts with a specific match or club");
+  if ((body.match(/\bposition \d+/gi) || []).length > 5) out.push("too many table positions: keep only the ones that change the story");
   const mine = shingles(body);
   for (const p of previous) {
     if (flat(p.title) === flat(title)) out.push("that title has been used before");
@@ -78,6 +80,9 @@ Rules:
 - Use ONLY the facts below. Do not add players, goals timing, injuries, managers, history or anything else.
 - Write numbers as digits, and only numbers that appear in the facts. Never calculate new ones. Write scores like 2-1.
 - Never say or imply that a bet is safe or certain.
+- Sound like a columnist, not a results service: draw a point from the results instead of restating each one. Mention no more than four table positions.
+- Do not claim momentum, form or a trend from a single result.
+- Never open with "Sometimes", "Football" or a line about numbers or models refusing to behave.
 - No stadium names, weather, crowds or any colour that is not in the facts.
 - Do not recite every table position or "from N played". Use a position only when it changes the story.
 - Do not say a club climbed or moved unless the facts show a different earlier position.

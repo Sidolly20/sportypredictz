@@ -112,7 +112,7 @@ async function reviews(now, force) {
     }
     for (const m of done) for (const t of [m.home.name, m.away.name]) {
       const r = row.get(norm(t));
-      if (r) facts.push(`Table now: ${t} are in position ${r.pos} with ${r.pts} points from ${r.p ?? r.played} played${was.has(norm(t)) && was.get(norm(t)) !== r.pos ? `; before this round they were in position ${was.get(norm(t))}` : was.has(norm(t)) ? "; their position did not change this round" : ""}.`);
+      if (r && (r.pos <= 3 || (was.has(norm(t)) && Math.abs(was.get(norm(t)) - r.pos) >= 2))) facts.push(`Table now: ${t} are in position ${r.pos} with ${r.pts} points${was.has(norm(t)) && was.get(norm(t)) !== r.pos ? `; before this round they were in position ${was.get(norm(t))}` : was.has(norm(t)) ? "; their position did not change this round" : ""}.`);
     }
     for (const m of list.filter((x) => !isDone(x))) facts.push(`Not played or no result: ${m.home.name} v ${m.away.name}.`);
     const settled = picks.filter((p) => mine({ league: { name: p.league } }) && (p.result === "won" || p.result === "lost"));
@@ -120,7 +120,7 @@ async function reviews(now, force) {
     const moved = rows.filter((r) => was.has(norm(r.team)) && was.get(norm(r.team)) !== r.pos).map((r) => ({ team: r.team, d: was.get(norm(r.team)) - r.pos })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 4);
     out.push({
       key: `review:${rank}:${keyDay(from)}`, kind: "review", min: 450, facts,
-      brief: `The weekend story of the ${league.name}. Open on whatever truly mattered most (a fall at the top, a surprise winner, or our pick being badly wrong), then work through the other matches by importance, how the table moved, which team did better than we expected, and what to watch next.`,
+      brief: `The weekend story of the ${league.name}. Open on whatever truly mattered most (a fall at the top, a surprise winner, or our pick being badly wrong), build the piece around two or three threads that connect matches (do not take the matches one by one), group the minor results in a sentence or two, and cover how the table moved, which team did better than we expected, and what to watch next.`,
       art: { league: league.name, scores: scores.slice(0, 10), moved }
     });
   }
