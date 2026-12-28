@@ -180,14 +180,16 @@ async function streaks(now, force) {
     const last = run[run.length - 1];
     if (!last) continue;
     const before = run.slice(0, -1), ended = count(before, (g) => g.r !== "L");
-    const unbeaten = count(run, (g) => g.r !== "L"), losing = count(run, (g) => g.r === "L");
+    const unbeaten = count(run, (g) => g.r !== "L"), losing = count(run, (g) => g.r === "L"), winning = count(run, (g) => g.r === "W");
     const next = board.matches.find((m) => m.ts > now && m.ts < now + 4 * DAY && (norm(m.home.name) === norm(club) || norm(m.away.name) === norm(club)));
     let type, n, games;
     if (last.r === "L" && ended >= 5 && now - last.ts < 2 * DAY) { type = "ended"; n = ended; games = run.slice(-(ended + 1)); }
     else if (next && unbeaten >= 5) { type = "unbeaten"; n = unbeaten; games = run.slice(-unbeaten); }
     else if (next && losing >= 4) { type = "losing"; n = losing; games = run.slice(-losing); }
+    else if (next && winning >= 4) { type = "winning"; n = winning; games = run.slice(-winning); }
     else continue;
-    const facts = [type === "ended" ? `${club}'s run of ${n} matches without defeat has just ended.` : `${club} have gone ${n} matches ${type === "unbeaten" ? "without defeat" : "losing every time"} in our stored results.`];
+    const runText = { unbeaten: "without defeat", losing: "losing every time", winning: "winning every time" }[type];
+    const facts = [type === "ended" ? `${club}'s run of ${n} matches without defeat has just ended.` : `${club} have gone ${n} matches ${runText} in our stored results.`];
     for (const g of games.slice(-10)) facts.push(`${club} ${g.gf}-${g.ga} v ${g.opp}, ${g.home ? "at home" : "away"} (${dayText(g.ts)}).`);
     if (next && type !== "ended") { const p = topPick(next); facts.push(`Next: ${next.home.name} v ${next.away.name} on ${dayText(next.ts)}.${p ? ` Our pick is "${p.label}" at ${Math.round(p.pct)}% model chance.` : ""}`); }
     facts.push("Our records are only the matches this site has stored, not a full league history.");
@@ -213,7 +215,36 @@ async function report(now, force) {
   return [{ key: `report:${keyDay(start).slice(0, 7)}`, kind: "report", min: 300, facts, brief: "Our monthly report card: what worked, what did not, and what a reader should trust less. Be frank.", art: { month, won, total: picks.length, rate } }];
 }
 
-const BUILDERS = { review: reviews, miss: misses, preview, report, streak: streaks };
+// Big clubs for head-to-head articles. Set BIG_CLUBS in the environment to change the list.
+const BIG = (process.env.BIG_CLUBS || "Arsenal,Chelsea,Liverpool,Manchester City,Manchester United,Tottenham,Real Madrid,Barcelona,Atletico Madrid,Bayern Munich,Borussia Dortmund,Juventus,AC Milan,Inter Milan,Paris Saint-Germain,Napoli")
+  .split(",").map((x) => norm(x.trim())).filter(Boolean);
+
+// Rivalry preview: an upcoming match between two big clubs that have met at least three times in our records.
+async function rivalries(now, force) {
+  if (!force && lagos(now).hour < 10) return [];
+  const board = await getBoard().catch(() => ({ matches: [] }));
+  const out = [];
+  for (const m of board.matches) {
+    if (!(m.ts > now && m.ts < now + 4 * DAY)) continue;
+    const a = norm(m.home.name), b = norm(m.away.name);
+    if (!BIG.includes(a) || !BIG.includes(b) || a === b) continue;
+    const meets = await meetingsFor(m.home.name, m.away.name, m.ts, 8);
+    if (meets.length < 3) continue;
+    const homeWins = meets.filter((x) => norm(x.home.name) === a ? x.score.home > x.score.away : x.score.away > x.score.home).length;
+    const awayWins = meets.filter((x) => norm(x.home.name) === b ? x.score.home > x.score.away : x.score.away > x.score.home).length;
+    const facts = [`${m.home.name} v ${m.away.name} in the ${m.league.name} on ${dayText(m.ts)}.`,
+      `In our last ${meets.length} stored meetings, ${m.home.name} have won ${homeWins}, ${m.away.name} ${awayWins}, and ${meets.length - homeWins - awayWins} ended level.`];
+    for (const x of meets.slice(-6)) facts.push(`Earlier meeting: ${x.home.name} ${x.score.home}-${x.score.away} ${x.away.name} (${fmt(x.ts, { month: "long", year: "numeric" })}).`);
+    const p = topPick(m);
+    if (p) facts.push(`Our pick is "${p.label}" at ${Math.round(p.pct)}% model chance.`);
+    facts.push("Our records are only the matches this site has stored, not a full league history.");
+    out.push({ key: `rivalry:${[a, b].sort().join("|")}:${keyDay(m.ts)}`, kind: "rivalry", min: 300, facts,
+      brief: "A meeting between two big clubs. Say what their recent meetings show, using only the scores, and what this match could decide. Do not predict a winner beyond the model's own view." });
+  }
+  return out.sort((x, y) => y.facts.length - x.facts.length).slice(0, 1);
+}
+
+const BUILDERS = { review: reviews, miss: misses, preview, report, streak: streaks, rivalry: rivalries };
 const meta = (p) => { const m = String(p.notes || "").match(/^gd-auto:(\{.*\})/); try { return m ? JSON.parse(m[1]) : null; } catch { return null; } };
 const tries = new Map();
 let running = false;
@@ -270,5 +301,5 @@ export async function runStories() {
 export function startStories() {
   autoStatus.key = writerOn();
   setTimeout(runStories, 4 * 60 * 1000).unref?.();
-  setInterval(runStories, 30 * 60 * 1000).unref?.();
+  setInterval(runStories, 2 * 60 * 60 * 1000).unref?.();
 }

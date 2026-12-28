@@ -133,14 +133,10 @@ const rowsToMatches = (rows) => (rows || []).map((r) => r.data).filter(Boolean);
 // Past windows are reused for an hour (saves database traffic). Concurrent requests share one load.
 const windows = new Map();
 export async function loadMatchesBetween(fromKey, toKey) {
-  if (toKey > new Date().toISOString().slice(0, 10)) return memoized(`win:${fromKey}|${toKey}`, 10 * 60 * 1000, () => loadWindow(fromKey, toKey));
-  const key = `${fromKey}|${toKey}`, hit = windows.get(key);
-  if (hit && Date.now() - hit.at < 36e5) return [...(await hit.p)];
-  if (windows.size > 8) windows.clear();
-  const entry = { at: Date.now() };
-  entry.p = loadWindow(fromKey, toKey).then((list) => { if (list.length) return list; entry.at = 0; return hit ? hit.p : list; });
-  windows.set(key, entry);
-  return [...(await entry.p)];
+  // Future windows: 10 minutes. Past windows: 1 hour. Empty results are kept too, so a window with
+  // no matches is not queried again on every run (this was causing repeated full reads).
+  const isFuture = toKey > new Date().toISOString().slice(0, 10);
+  return memoized(`win:${fromKey}|${toKey}`, isFuture ? 10 * 60 * 1000 : 60 * 60 * 1000, () => loadWindow(fromKey, toKey));
 }
 async function loadWindow(fromKey, toKey) {
   if (!STORE_ON) return [];
