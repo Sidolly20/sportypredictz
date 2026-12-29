@@ -2,7 +2,7 @@
 // Same match -> same wording (deterministic). Different matches -> different wording.
 // Only uses facts the match actually has. Missing facts are skipped, never invented.
 
-import { criticalRead } from "./critical.js";
+import { criticalRead, connectedRead } from "./critical.js";
 import { topPick } from "./logic.js";
 
 const hash = (s) => {
@@ -140,7 +140,7 @@ export function matchIntro(f) {
           `${fav} are our pick at ${pct(favPct)}, though not by much.`,
           `On the numbers, ${fav} have the edge, with a ${pct(favPct)} chance of winning.`,
           `${fav} hold a modest lead on our numbers, at ${pct(favPct)}.`,
-          `If we is right, ${fav} come out on top, though ${pct(favPct)} is far from certain.`,
+          `If our numbers are right, ${fav} come out on top, though ${pct(favPct)} is far from certain.`,
         ], seedL)
       : pick([
           `We strongly favour ${fav}, at ${pct(favPct)}, with ${other} the less likely side.`,
@@ -256,7 +256,7 @@ function riskLine(f) {
   }
   if (f.h2h && f.h2h.avgGoals >= 3) lines.push(`Their meetings average ${num(f.h2h.avgGoals)} goals, so a cagey first half would break any over read.`);
   if (f.h2h && f.h2h.draws >= 2) lines.push(`${f.h2h.draws} of the last ${f.h2h.n} meetings ended level, so a stalemate is the realistic way this goes wrong.`);
-  if (ok(f.modelDraw) && f.modelDraw >= 28) lines.push(`With the draw at ${Math.round(f.modelDraw)}%, a late equaliser would undo the read.`);
+  
   if (!lines.length) {
     lines.push(pick([
       `An early goal for ${f.away} would change the picture quickly.`,
@@ -273,31 +273,19 @@ function riskLine(f) {
 }
 
 export function matchAnalysis(f) {
-  // When the draw price is known, the critical read carries the market comparison, so the older line is left out.
-  const base = [formLine(f), h2hLine(f), drawLine(f), f.draw ? null : marketLine(f), riskLine(f)].filter(Boolean);
-  // Critical read from numbers on this page only (see critical.js). Sentences are added only when the figures exist.
-  let crit = [];
-  if (f.goals) {
-    // Margin-free market chances need all three prices. Without the draw, the market check is left out.
-    let mkt = null;
-    if (f.odds && f.odds.home && f.odds.away && f.draw) {
-      const ih = 1 / f.odds.home, id = 1 / f.draw, ia = 1 / f.odds.away, t = ih + id + ia;
-      mkt = { home: (ih / t) * 100, away: (ia / t) * 100 };
-    }
-    try {
-      crit = criticalRead({
-        home: f.home, away: f.away,
-        homePct: f.modelHome, drawPct: f.modelDraw, awayPct: f.modelAway,
-        marketHome: mkt ? { pct: mkt.home } : undefined,
-        marketAway: mkt ? { pct: mkt.away } : undefined,
-        pick: f.pick ? { label: f.pick.label, price: f.pick.odd, pct: f.pick.pct } : null,
-        expectedGoals: f.expectedGoals,
-        goalsScoredHome: f.goals.homeScored, goalsConcededHome: f.goals.homeConceded,
-        goalsScoredAway: f.goals.awayScored, goalsConcededAway: f.goals.awayConceded,
-      });
-    } catch (e) { crit = []; }
-  }
-  return [...base, ...crit].filter(Boolean).join(" ");
+  // One connected read: each fact, what it means, and how sure we are (see critical.js).
+  // Head-to-head is kept as its own line because it stands on its own.
+  let read = "";
+  try {
+    read = connectedRead({
+      home: f.home, away: f.away,
+      formHome: f.form?.home, formAway: f.form?.away,
+      goalsScoredHome: f.goals?.homeScored, goalsScoredAway: f.goals?.awayScored,
+      expectedGoals: f.expectedGoals,
+      pick: f.pick ? { label: f.pick.label, price: f.pick.odd, pct: f.pick.pct } : null,
+    });
+  } catch (e) { read = ""; }
+  return [h2hLine(f), read].filter(Boolean).join(" ");
 }
 
 // Used by views.js: intro, the existing story (or fallback), then analysis.

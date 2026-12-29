@@ -299,7 +299,7 @@ function leagueStory(league, matches, ctx, standings) {
     const sharp = [...read].sort((a, b) => b.pct - a.pct)[0];
     const close = [...read].sort((a, b) => a.pct - b.pct)[0];
     add("model", strong >= 2 || toss >= 2 ? 6 : 3,
-      `Still to come, we sees ${plural(strong, "game")} where one side is at 60% or better, and ${plural(toss, "game")} that look like a coin toss (no side above 45%). The most one-sided on our numbers is ${vs(sharp.m)}, and the closest is ${vs(close.m)}.`);
+      `Still to come, we see ${plural(strong, "game")} where one side is at 60% or better, and ${plural(toss, "game")} that look like a coin toss (no side above 45%). The most one-sided on our numbers is ${vs(sharp.m)}, and the closest is ${vs(close.m)}.`);
   }
 
   if (f.recs.length >= 3) {
@@ -996,7 +996,7 @@ export function categoryPage(ctx, { cat, matches }) {
     const today = todayKey();
     let n = 0, placed = false;
     list = items.length
-      ? (weak ? `<p class="mnote show">Nothing beats the market price by a clear margin right now, so these are the closest: the matches where we is furthest above the market's own chance. Treat them as a watch list, not a recommendation.</p>` : "")
+      ? (weak ? `<p class="mnote show">Nothing beats the market price by a clear margin right now, so these are the closest: the matches where our numbers are furthest above the market's own chance. Treat them as a watch list, not a recommendation.</p>` : "")
         + `<div class="toolbar single"><label class="search"><span class="sr">Search teams or leagues</span><input type="search" data-search placeholder="Search a team or league" autocomplete="off"></label></div>`
         + [...byDay.entries()].map(([k, arr]) => {
           n += arr.length;
@@ -1595,7 +1595,7 @@ const MATCH_LAYOUTS = [
       const p = m.prediction, h = num(p.home_win_pct) || 0, a = num(p.away_win_pct) || 0, d = num(p.draw_pct) || 0;
       const angle = (-90 + ((h - a) / 100) * 90).toFixed(1);
       return `<div class="v4-gauge"><svg viewBox="0 0 200 110" role="img" aria-label="Win balance"><path d="M10 100 A90 90 0 0 1 190 100" class="v4-arc"/><line x1="100" y1="100" x2="100" y2="22" class="v4-needle" style="transform-origin:100px 100px;transform:rotate(${angle}deg)"/><circle cx="100" cy="100" r="6" class="v4-hub"/></svg><div class="v4-gl"><span>${esc(abbr(m.home.name))} ${Math.round(h)}%</span><span>Draw ${Math.round(d)}%</span><span>${esc(abbr(m.away.name))} ${Math.round(a)}%</span></div></div>
-      <p class="v4-cap">${Math.max(h, d, a) < 45 ? "No side clears 45%, so we sees this as close to even." : `The most likely result is ${Math.max(h, d, a) === h ? esc(m.home.name) + " to win" : Math.max(h, d, a) === a ? esc(m.away.name) + " to win" : "a draw"} at ${Math.round(Math.max(h, d, a))}%.`}</p>`;
+      <p class="v4-cap">${Math.max(h, d, a) < 45 ? "No side clears 45%, so we see this as close to even." : `The most likely result is ${Math.max(h, d, a) === h ? esc(m.home.name) + " to win" : Math.max(h, d, a) === a ? esc(m.away.name) + " to win" : "a draw"} at ${Math.round(Math.max(h, d, a))}%.`}</p>`;
     } },
 ];
 

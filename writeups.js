@@ -61,7 +61,6 @@ export function matchStory(m, past, standings, tp, { same, ordinal, fmtOdd }) {
   }
   if (hr.n >= 3 && ar.n >= 3) {
     const per = (v, n) => (v / n).toFixed(1);
-    out.push(`Goals tell their own story: ${h} have scored ${per(hr.gf, hr.n)} and conceded ${per(hr.ga, hr.n)} a game over their last ${hr.n}, against ${per(ar.gf, ar.n)} scored and ${per(ar.ga, ar.n)} conceded for ${a} over their last ${ar.n}.`);
     const hh = hr.g.filter((x) => x.home), aa = ar.g.filter((x) => !x.home), won = (l) => l.filter((x) => x.f > x.a).length, lost = (l) => l.filter((x) => x.f < x.a).length;
     if (hh.length >= 2 && aa.length >= 2) out.push(`By venue, ${h} have won ${won(hh)} and lost ${lost(hh)} of ${hh.length} recent home games, while ${a} have won ${won(aa)} and lost ${lost(aa)} of ${aa.length} on the road.`);
   }
@@ -102,14 +101,12 @@ export function matchStory(m, past, standings, tp, { same, ordinal, fmtOdd }) {
     const shape = total >= 3 ? "points towards an open game" : total <= 2.2 ? "points towards a tight, low-scoring game" : "suggests an ordinary scoring match";
     const split = Math.abs(edge) < 0.25 ? "with neither attack expected to do much more than the other" : `with ${edge > 0 ? h : a} expected to create the more dangerous chances`;
     const use = total >= 3 ? "If the result feels too close to call, the goals markets may be the clearer angle." : total <= 2.2 ? "One goal could settle it, so backing a big winning margin looks risky." : "Neither a goal rush nor a stalemate stands out.";
-    out.push(`We expect about ${total.toFixed(1)} goals, which ${shape}, ${split}. ${use}`);
   }
   if (tp && !done) {
     const tail = tp.pct >= 70 ? "That is a strong lean, but it still fails often enough to matter."
       : tp.pct >= 55 ? "It is a fair lean rather than a sure thing."
       : "The margin is thin, so this is one to treat with caution.";
     const price = tp.odd ? ` at ${fmtOdd(tp.odd)}` : "";
-    out.push(pick(id, [`Our pick is ${tp.label}${price}, which we puts at ${Math.round(tp.pct)}%. ${tail}`, `We lands on ${tp.label}${price}, with a ${Math.round(tp.pct)}% chance. ${tail}`]));
   }
   return { paras: out, facts };
 }

@@ -11,37 +11,37 @@ export const CATEGORIES = [
     slug: "banker-picks",
     group: "Match result", featured: true,
     name: "Banker picks",
-    short: "The matches where our model is most sure of the result.",
+    short: "The matches where we are most confident of the result.",
     title: "Banker Football Predictions Today: Most Likely Results",
-    desc: "Today's banker football predictions: matches where the model gives one side a 62% chance or better, with odds and a quick breakdown for each.",
+    desc: "Today's banker football predictions: matches where we gives one side a 62% chance or better, with odds and a quick breakdown for each.",
     h1: "Banker football predictions",
     intro: [
-      "A banker is the pick you feel safest about: the match where one team is clearly ahead on the numbers. Here we list every upcoming match where the model rates one side at 62% or higher to win, strongest first.",
+      "A banker is the pick you feel safest about: the match where one team is clearly ahead on the numbers. Here we list every upcoming match where we rates one side at 62% or higher to win, strongest first.",
       "Safe does not mean certain. A 70% pick still loses three times in ten, and short odds mean a small return when it lands. Use this list to find the matches worth a closer look, then open the match page to see the full picture before you decide.",
-      "A banker pick is a result the model rates at 62% or better. That is an estimate of probability, not a promise. The useful question is whether the price already reflects that chance. A 62% pick at odds of 1.45 implies about 69%, so the bookmaker is more confident than the model. The same 62% pick at 2.00 implies 50%, which may leave value. Our odds explainer shows the working.",
-      "Bankers work best when read alongside the rest of the match: team news, injuries, and whether a side has anything to play for. The model cannot see a late change to the line-up, so check it before you decide anything."
+      "A banker pick is a result we rates at 62% or better. That is an estimate of probability, not a promise. The useful question is whether the price already reflects that chance. A 62% pick at odds of 1.45 implies about 69%, so the bookmaker is more confident than we. The same 62% pick at 2.00 implies 50%, which may leave value. Our odds explainer shows the working.",
+      "Bankers work best when read alongside the rest of the match: team news, injuries, and whether a side has anything to play for. We cannot see a late change to the line-up, so check it before you decide anything."
     ],
     faq: [
-      ["How is a banker pick chosen?", "We take the model's win probability for each side. If one side is at 62% or more, the match shows up here, ranked from highest to lowest."],
+      ["How is a banker pick chosen?", "We take our win probability for each side. If one side is at 62% or more, the match shows up here, ranked from highest to lowest."],
       ["Are banker picks guaranteed?", "No. Nothing in football is. Favourites lose all the time, which is why the odds next to each pick matter as much as the percentage."],
-      ["Why are the odds so low on some bankers?", "Because the bookmaker market agrees with the model. When both think a team is a strong favourite, the price drops."],
-      ["What does 62% mean on a banker?", "It is the model's estimated chance that the named result happens. Over many similar picks it should land about that often, but any single match can go either way."]
+      ["Why are the odds so low on some bankers?", "Because the bookmaker market agrees with we. When both think a team is a strong favourite, the price drops."],
+      ["What does 62% mean on a banker?", "It is our estimated chance that the named result happens. Over many similar picks it should land about that often, but any single match can go either way."]
     ]
   },
   {
     slug: "home-wins",
     group: "Match result",
     name: "Home wins",
-    short: "Teams the model backs to win in front of their own fans.",
+    short: "Teams we back to win in front of their own fans.",
     title: "Home Win Predictions Today: Best Home Team Tips",
     desc: "Home win football predictions for today and the next two days. Teams rated at 50% or higher to win at home, with market odds.",
     h1: "Home win predictions",
     intro: [
-      "Home advantage is real, and it shows in the numbers: home teams win more often than away teams in almost every league. This page lists the upcoming matches where the model gives the home side a 50% chance or better.",
-      "Look at the odds as well as the percentage. When the model rates a home team higher than the market price suggests, that match also appears in our value bets list."
+      "Home advantage is real, and it shows in the numbers: home teams win more often than away teams in almost every league. This page lists the upcoming matches where we gives the home side a 50% chance or better.",
+      "Look at the odds as well as the percentage. When we rates a home team higher than the market price suggests, that match also appears in our value bets list."
     ],
     faq: [
-      ["What counts as a home win prediction here?", "Any match where the model gives the home team at least a 50% chance of winning in 90 minutes."],
+      ["What counts as a home win prediction here?", "Any match where we gives the home team at least a 50% chance of winning in 90 minutes."],
       ["Does this include extra time or penalties?", "No. The 1X2 market covers the 90 minutes plus stoppage time only."],
       ["Where do the odds come from?", "They are a single market consensus price from our data provider, not a comparison across bookmakers."]
     ]
@@ -50,17 +50,17 @@ export const CATEGORIES = [
     slug: "away-wins",
     group: "Match result",
     name: "Away wins",
-    short: "Visitors the model thinks can win on the road.",
+    short: "Visitors we think can win on the road.",
     title: "Away Win Predictions Today: Best Away Team Tips",
     desc: "Away win football predictions: road teams rated at 42% or higher to win, with odds. Updated through the day.",
     h1: "Away win predictions",
     intro: [
-      "Away wins are harder to find, so the bar here is lower: we list visiting teams the model gives a 42% chance or better. That is still a strong number for a team playing in someone else's stadium.",
+      "Away wins are harder to find, so the bar here is lower: we list visiting teams we gives a 42% chance or better. That is still a strong number for a team playing in someone else's stadium.",
       "Away favourites usually pay better than home favourites. That can be a good thing, but check the match page first and see whether the gap in strength is real or just a weak home side having a bad run."
     ],
     faq: [
       ["Why is the cut-off lower than for home wins?", "Away teams win less often overall, so a 42% chance on the road is already a strong signal."],
-      ["Can an away pick also appear in value bets?", "Yes. If the odds are higher than the model thinks they should be, the match appears in both lists."]
+      ["Can an away pick also appear in value bets?", "Yes. If the odds are higher than we think they should be, the match appears in both lists."]
     ]
   },
   {
@@ -69,10 +69,10 @@ export const CATEGORIES = [
     name: "Draw predictions",
     short: "Evenly matched games where a draw is the live option.",
     title: "Draw Predictions Today: Matches Likely to End Level",
-    desc: "Football draw predictions: matches where the model gives the draw 28% or more, with draw odds for each game.",
+    desc: "Football draw predictions: matches where we gives the draw 28% or more, with draw odds for each game.",
     h1: "Draw predictions",
     intro: [
-      "A draw almost never looks like the obvious result, yet roughly one match in four ends level. The model flags matches where the draw sits at 28% or higher, which usually means two evenly matched sides or two cautious ones.",
+      "A draw almost never looks like the obvious result, yet roughly one match in four ends level. We flags matches where the draw sits at 28% or higher, which usually means two evenly matched sides or two cautious ones.",
       "Draw odds tend to be generous, often above 3.00. That is the appeal and the risk: you will be wrong more often than right, so treat it as a small-stakes pick."
     ],
     faq: [
@@ -86,18 +86,18 @@ export const CATEGORIES = [
     name: "Over 2.5 goals",
     short: "Matches likely to see three goals or more.",
     title: "Over 2.5 Goals Predictions Today: High-Scoring Matches",
-    desc: "Over 2.5 goals football predictions: matches where the model gives a 55% chance or better of three or more goals.",
+    desc: "Over 2.5 goals football predictions: matches where we gives a 55% chance or better of three or more goals.",
     h1: "Over 2.5 goals predictions",
     intro: [
-      "Over 2.5 goals simply means three goals or more in the match, by either team. We list every upcoming match where the model rates that at 55% or higher, with the highest chances first.",
+      "Over 2.5 goals simply means three goals or more in the match, by either team. We list every upcoming match where we rates that at 55% or higher, with the highest chances first.",
       "Goals markets are less about who wins and more about how the game is likely to be played. Open a match page to see the expected goals for each side and the most likely scoreline.",
-      "Over 2.5 goals wins when a match has three or more goals in total, counting both teams. Leagues differ a lot here. Some produce open, high-scoring games, while others are tighter. The model estimates the chance of over 2.5 from each team's scoring and conceding patterns, and that estimate sits next to the market price.",
-      "Compare the two. If the model gives over 2.5 a 60% chance and the price is 2.00 (50% implied), the model rates the bet higher than the market does. If the price is 1.50 (about 67% implied), the market already expects more goals than the model. The bookmaker margin explainer shows how to measure the margin in a price."
+      "Over 2.5 goals wins when a match has three or more goals in total, counting both teams. Leagues differ a lot here. Some produce open, high-scoring games, while others are tighter. We estimates the chance of over 2.5 from each team's scoring and conceding patterns, and that estimate sits next to the market price.",
+      "Compare the two. If we gives over 2.5 a 60% chance and the price is 2.00 (50% implied), we rates the bet higher than the market does. If the price is 1.50 (about 67% implied), the market already expects more goals than we. The bookmaker margin explainer shows how to measure the margin in a price."
     ],
     faq: [
       ["What does over 2.5 goals mean?", "Three or more goals in total in normal time. A 2-1 result is over 2.5. A 1-1 draw is under."],
       ["Does stoppage time count?", "Yes. Goals in added time count. Extra time in a cup match does not."],
-      ["How do I find the matching under pick?", "Open the Under 2.5 goals page. It is the same model with the percentage the other way round."],
+      ["How do I find the matching under pick?", "Open the Under 2.5 goals page. It is the same numbers with the percentage the other way round."],
       ["What is an over 2.5 goals bet?", "It wins if the match has three or more goals in total. A 2-1 result wins, and a 1-1 result loses."]
     ]
   },
@@ -107,15 +107,15 @@ export const CATEGORIES = [
     name: "Under 2.5 goals",
     short: "Tighter games where two goals or fewer is the likely outcome.",
     title: "Under 2.5 Goals Predictions Today: Low-Scoring Matches",
-    desc: "Under 2.5 goals football predictions: matches where the model gives a 55% chance or better of two goals or fewer.",
+    desc: "Under 2.5 goals football predictions: matches where we gives a 55% chance or better of two goals or fewer.",
     h1: "Under 2.5 goals predictions",
     intro: [
-      "Under 2.5 means two goals or fewer. These are the games the model expects to be tight, cagey or defensive: matches where a single goal could decide the whole thing.",
+      "Under 2.5 means two goals or fewer. These are the games we expects to be tight, cagey or defensive: matches where a single goal could decide the whole thing.",
       "Low-scoring picks are often priced close to even money, so the return is modest. They also tend to be nervous to sit through, since one early goal can change everything."
     ],
     faq: [
       ["Is under 2.5 the same as both teams not scoring?", "No. A 2-0 result is under 2.5 even though one team scored twice. Both teams to score is a different market."],
-      ["How is the percentage worked out?", "It is 100% minus the model's chance of over 2.5 goals."]
+      ["How is the percentage worked out?", "It is 100% minus our chance of over 2.5 goals."]
     ]
   },
   {
@@ -124,12 +124,12 @@ export const CATEGORIES = [
     name: "Both teams to score",
     short: "Matches where each side is expected to find the net.",
     title: "Both Teams to Score (BTTS) Predictions Today",
-    desc: "BTTS football predictions today: matches where the model gives both teams a 55% chance or better of scoring.",
+    desc: "BTTS football predictions today: matches where we gives both teams a 55% chance or better of scoring.",
     h1: "Both teams to score predictions",
     intro: [
-      "Both teams to score, often called BTTS or GG, wins if each side scores at least once, whatever the final result. We list matches where the model puts that at 55% or higher.",
+      "Both teams to score, often called BTTS or GG, wins if each side scores at least once, whatever the final result. We list matches where we puts that at 55% or higher.",
       "It is a popular market because you do not need to pick a winner. It helps to check the team news, though: a missing striker or a changed goalkeeper can swing it either way.",
-      "Both teams to score, often shortened to BTTS, wins if each side scores at least once, whatever the final result. A 3-0 win loses, and so does a 2-0 win. The model estimates the chance of BTTS from how often each team scores and how often it concedes.",
+      "Both teams to score, often shortened to BTTS, wins if each side scores at least once, whatever the final result. A 3-0 win loses, and so does a 2-0 win. We estimates the chance of BTTS from how often each team scores and how often it concedes.",
       "BTTS is usually easier to judge in matches between two attacking sides. When one team rarely scores away from home, the price tends to be shorter, because the market already expects a clean sheet. Check team news, since a missing striker can change the picture quickly."
     ],
     faq: [
@@ -145,7 +145,7 @@ export const CATEGORIES = [
     name: "Double chance",
     short: "Two of three results covered. Safer picks, shorter odds.",
     title: "Double Chance Predictions Today: Safer Football Tips",
-    desc: "Double chance football predictions: home or draw, or draw or away, where the model gives the pair a 72% chance or better.",
+    desc: "Double chance football predictions: home or draw, or draw or away, where we gives the pair a 72% chance or better.",
     h1: "Double chance predictions",
     intro: [
       "Double chance covers two of the three results in one bet: home or draw (1X), draw or away (X2), or home or away (12). You only lose if the one result you left out happens.",
@@ -163,17 +163,17 @@ export const CATEGORIES = [
     slug: "value-bets",
     group: "Smart picks", featured: true,
     name: "Value bets",
-    short: "Where the model is more optimistic than the market.",
-    title: "Football Value Bets Today: Model vs Market Odds",
-    desc: "Football value bets: matches where the model's probability times the odds comes out above break-even. Model edge shown for every pick.",
+    short: "Where we is more optimistic than the market.",
+    title: "Football Value Bets Today: Our Numbers vs Market Odds",
+    desc: "Football value bets: matches where our probability times the odds comes out above break-even. Edge shown for every pick.",
     h1: "Football value bets",
     intro: [
-      "A value bet is not the most likely result. It is a result the market is underpricing compared with our model. We show the edge as model probability multiplied by the odds, minus one. Above zero means the model thinks the price is too big.",
-      "Be honest with yourself about what this is: one model's opinion. Models are wrong, injuries are missed, and a big edge can simply mean the model has not seen something. Use it as a reason to look closer, not a reason to bet bigger."
+      "A value bet is not the most likely result. It is a result the market is underpricing compared with our numbers. We show the edge as our probability multiplied by the odds, minus one. Above zero means we thinks the price is too big.",
+      "Be honest with yourself about what this is: one set of numbers. Numbers like these are wrong, injuries are missed, and a big edge can simply mean we has not seen something. Use it as a reason to look closer, not a reason to bet bigger."
     ],
     faq: [
-      ["What does model edge mean?", "Model probability multiplied by the odds, minus 1. A +10% edge means that, if the model is right, every 100 staked would return 110 on average over time."],
-      ["Why do some picks have long odds?", "Value often hides in longer prices. We hide anything above 6.00 and anything the model rates below 30%."],
+      ["What does edge mean?", "Our probability multiplied by the odds, minus 1. A +10% edge means that, if we is right, every 100 staked would return 110 on average over time."],
+      ["Why do some picks have long odds?", "Value often hides in longer prices. We hide anything above 6.00 and anything we rates below 30%."],
       ["Is a value bet a safe bet?", "No. Value and safety are different things. A value pick can lose most of the time."]
     ]
   },
@@ -183,7 +183,7 @@ export const CATEGORIES = [
     name: "Accumulator tips",
     short: "Ready-made accas built from the most likely picks.",
     title: "Accumulator Tips Today: 2, 3, 5 and 10 Odds Football Accas",
-    desc: "Football accumulator tips today: 2, 3, 5 and 10 odds accas built from the model's most likely results. Add a whole acca to your slip in one tap.",
+    desc: "Football accumulator tips today: 2, 3, 5 and 10 odds accas built from our most likely results. Add a whole acca to your slip in one tap.",
     h1: "Accumulator tips",
     intro: [
       "We build four accas each day by stacking the most likely results until the total odds reach about 2, 3, 5 and 10. We keep to two picks per league, so a single bad day in one competition cannot sink everything.",
@@ -192,7 +192,7 @@ export const CATEGORIES = [
       "Our acca tips stack the most likely picks until the combined odds reach a target. The accumulator odds explainer shows the working, including why one losing leg loses the whole bet."
     ],
     faq: [
-      ["How is the acca built?", "We take the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and add legs until the total odds reach the target. Slips stay short because tiny-price legs are never used."],
+      ["How is the acca built?", "We take the picks with the highest our probability, skip any leg priced below 1.30 or above 3.00, and add legs until the total odds reach the target. Slips stay short because tiny-price legs are never used."],
       ["Can the acca change during the day?", "Yes. If odds move or a match kicks off, the acca is rebuilt on the next refresh."],
       ["What is the pick slip?", "A simple tracker on this site. It adds up your odds. It does not place bets."],
       ["Why do accumulators lose so often?", "Each leg must win, so the chance of the full bet is the chance of every leg multiplied together. Three picks at 60% each, if independent, win about 22% of the time."]
@@ -204,16 +204,16 @@ export const CATEGORIES = [
     name: "Over 1.5 goals",
     short: "Matches likely to see at least two goals.",
     title: "Over 1.5 Goals Predictions Today: Safer Goals Tips",
-    desc: "Over 1.5 goals predictions for today and the next two days: matches where the model gives two or more goals a 78% chance or better, with odds.",
+    desc: "Over 1.5 goals predictions for today and the next two days: matches where we gives two or more goals a 78% chance or better, with odds.",
     h1: "Over 1.5 goals predictions",
     intro: [
-      "Over 1.5 is the cautious goals bet. It wins the moment a second goal goes in, whoever scores it, so the prices are short. This page lists every upcoming match where the model puts the chance of two or more goals at 78% or higher.",
+      "Over 1.5 is the cautious goals bet. It wins the moment a second goal goes in, whoever scores it, so the prices are short. This page lists every upcoming match where we puts the chance of two or more goals at 78% or higher.",
       "Short prices cut both ways. At odds of 1.25 you need to win four times in five just to break even, so one 1-0 result can wipe out the profit from several wins. Use this list as a starting point and check the match page before you decide."
     ],
     faq: [
       ["What does over 1.5 goals mean?", "The match needs at least two goals in normal time. A 1-1, 2-0 or 3-2 all win. A 0-0 or a 1-0 loses."],
       ["Is over 1.5 safer than over 2.5?", "It wins more often, which is why it pays less. The extra goal you need for over 2.5 is what separates the two."],
-      ["Which matches get listed?", "Any match where the model gives over 1.5 a probability of 78% or more, ranked from the highest down."]
+      ["Which matches get listed?", "Any match where we gives over 1.5 a probability of 78% or more, ranked from the highest down."]
     ]
   },
   {
@@ -221,10 +221,10 @@ export const CATEGORIES = [
     name: "Over 3.5 goals",
     short: "Open games where four or more goals are on the cards.",
     title: "Over 3.5 Goals Predictions Today: High-Scoring Football Tips",
-    desc: "Over 3.5 goals predictions: matches where the model sees a real chance of four or more goals, with market odds and probabilities.",
+    desc: "Over 3.5 goals predictions: matches where we sees a real chance of four or more goals, with market odds and probabilities.",
     h1: "Over 3.5 goals predictions",
     intro: [
-      "Four goals is a lot, and most matches fall short. That is why over 3.5 pays well and loses often. We only list matches where the model rates four or more goals at 38% or better, which is high for this market.",
+      "Four goals is a lot, and most matches fall short. That is why over 3.5 pays well and loses often. We only list matches where we rates four or more goals at 38% or better, which is high for this market.",
       "Treat these as high-risk, high-reward picks. A 40% chance at odds of 2.60 is a fair deal on paper, but you will still lose six times in ten. Keep stakes small."
     ],
     faq: [
@@ -238,15 +238,15 @@ export const CATEGORIES = [
     name: "Both teams not to score",
     short: "Games where at least one side may stay quiet.",
     title: "Both Teams Not To Score Predictions Today: BTTS No Tips",
-    desc: "BTTS No predictions: matches where the model thinks at least one team fails to score, with odds and a probability for each.",
+    desc: "BTTS No predictions: matches where we think at least one team fails to score, with odds and a probability for each.",
     h1: "Both teams not to score predictions",
     intro: [
       "Both teams not to score, often written BTTS No, wins when one side or both go home without a goal. It suits matches with a strong favourite, a leaky underdog and little else, or two sides who rarely get chances.",
-      "We list matches where the model gives the no outcome 58% or more. A 1-0 and a 0-0 both win, and so does a 4-0. One late consolation goal ends it."
+      "We list matches where we gives the no outcome 58% or more. A 1-0 and a 0-0 both win, and so does a 4-0. One late consolation goal ends it."
     ],
     faq: [
       ["Does a 0-0 win BTTS No?", "Yes. Any score where at least one team stays on zero wins."],
-      ["When does BTTS No make sense?", "When one team is very strong defensively, or the other is in poor attacking form. The match page shows the model's view."],
+      ["When does BTTS No make sense?", "When one team is very strong defensively, or the other is in poor attacking form. The match page shows our view."],
       ["How is it different from under 2.5 goals?", "Under 2.5 wins any 1-1 draw, but BTTS No loses it. BTTS No wins a 3-0, which loses under 2.5. The two bets react to different scores."]
     ]
   },
@@ -255,7 +255,7 @@ export const CATEGORIES = [
     name: "Home or draw (1X)",
     short: "The home side wins or draws. Only an away win beats you.",
     title: "1X Double Chance Predictions Today: Home Win or Draw Tips",
-    desc: "Home win or draw (1X) predictions: matches where the model gives the home side at least a 75% chance of not losing, with calculated odds.",
+    desc: "Home win or draw (1X) predictions: matches where we gives the home side at least a 75% chance of not losing, with calculated odds.",
     h1: "Home or draw (1X) predictions",
     intro: [
       "Double chance 1X covers two of the three results: a home win or a draw. You lose only if the away team wins. That makes it a popular pick when a home favourite looks strong but the draw is a real worry.",
@@ -272,7 +272,7 @@ export const CATEGORIES = [
     name: "Draw or away (X2)",
     short: "The visitors win or draw. Only a home win beats you.",
     title: "X2 Double Chance Predictions Today: Draw or Away Win Tips",
-    desc: "Draw or away win (X2) predictions: matches where the model gives the visitors at least a 70% chance of not losing, with odds.",
+    desc: "Draw or away win (X2) predictions: matches where we gives the visitors at least a 70% chance of not losing, with odds.",
     h1: "Draw or away (X2) predictions",
     intro: [
       "Double chance X2 wins when the away team wins or the match is drawn. It gives you cover when you like the visitors but do not trust them to win outright, or when the home side is strong but not unbeatable.",
@@ -289,11 +289,11 @@ export const CATEGORIES = [
     name: "Home or away (12)",
     short: "Anyone wins. A draw is the only way to lose.",
     title: "12 Double Chance Predictions Today: No Draw Football Tips",
-    desc: "Home or away (12) predictions: matches where the model rates a draw as unlikely and a winner at 80% or better, with calculated odds.",
+    desc: "Home or away (12) predictions: matches where we rates a draw as unlikely and a winner at 80% or better, with calculated odds.",
     h1: "Home or away (12) predictions",
     intro: [
       "Double chance 12 wins if either team wins and loses only on a draw. It is the pick for matches that look open and attacking, where you expect a winner but cannot say who.",
-      "We list matches where the model puts a win for either side at 80% or higher, which means the draw is clearly the outsider. The odds are calculated from the match result prices."
+      "We list matches where we puts a win for either side at 80% or higher, which means the draw is clearly the outsider. The odds are calculated from the match result prices."
     ],
     faq: [
       ["What does 12 mean?", "1 is a home win and 2 is an away win. A draw is the only result that loses."],
@@ -306,14 +306,14 @@ export const CATEGORIES = [
     name: "2 odds accumulator",
     short: "A short acca built to land around 2.00.",
     title: "2 Odds Accumulator Tips Today: 2.00 Football Acca",
-    desc: "Today's 2 odds accumulator: two or three of the model's most likely results stacked to about 2.00 total odds. Add it to your slip in one tap.",
+    desc: "Today's 2 odds accumulator: two or three of our most likely results stacked to about 2.00 total odds. Add it to your slip in one tap.",
     h1: "2 odds accumulator",
     intro: [
       "A 2 odds acca is the gentlest way into accumulators. Two or three strong favourites, stacked until the total reaches about 2.00, so you only need a couple of results to land.",
       "Short does not mean safe. Even three 75% picks win together only about four times in ten. Keep the stake small and enjoy the lower variance."
     ],
     faq: [
-      ["How is this acca built?", "We stack the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 2.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
+      ["How is this acca built?", "We stack the picks with the highest our probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 2.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
       ["Why does it have so few legs?", "Every leg must pay at least 1.30, so the total is reached with fewer picks. A 2 odds slip is a short list, not a long one."],
       ["What are the chances a 2 odds accumulator wins?", "Odds of 2.00 imply a chance of about 50% before the bookmaker's margin, so roughly one in two. The margin takes a little off that, so expect slightly worse. This is an estimate, not a promise."],
       ["Does the acca change during the day?", "Yes. If a match kicks off or the odds move, it is rebuilt on the next refresh. Tap Add all to pick slip to lock in what you see."],
@@ -325,14 +325,14 @@ export const CATEGORIES = [
     name: "3 odds accumulator",
     short: "A balanced acca built to land around 3.00.",
     title: "3 Odds Accumulator Tips Today: Football Acca at 3.00",
-    desc: "Today's 3 odds accumulator: the model's strongest picks stacked to about 3.00 total odds, with the whole acca ready to add to your slip.",
+    desc: "Today's 3 odds accumulator: our strongest picks stacked to about 3.00 total odds, with the whole acca ready to add to your slip.",
     h1: "3 odds accumulator",
     intro: [
       "Three to four likely results stacked to a total near 3.00. It pays three times your stake, which is a good middle ground between a cautious double and a long shot.",
       "We stop adding legs as soon as the target is reached, so the acca is never longer than it needs to be."
     ],
     faq: [
-      ["How is this acca built?", "We stack the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 3.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
+      ["How is this acca built?", "We stack the picks with the highest our probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 3.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
       ["Why does it have so few legs?", "Every leg must pay at least 1.30, so the total is reached with fewer picks. A 3 odds slip is a short list, not a long one."],
       ["What are the chances a 3 odds accumulator wins?", "Odds of 3.00 imply a chance of about 33% before the bookmaker's margin, so roughly one in three. The margin takes a little off that, so expect slightly worse. This is an estimate, not a promise."],
       ["Does the acca change during the day?", "Yes. If a match kicks off or the odds move, it is rebuilt on the next refresh. Tap Add all to pick slip to lock in what you see."],
@@ -344,14 +344,14 @@ export const CATEGORIES = [
     name: "5 odds accumulator",
     short: "A bigger acca built to land around 5.00.",
     title: "5 Odds Accumulator Tips Today: Football Acca at 5.00",
-    desc: "Today's 5 odds accumulator built from the model's most likely results, about 5.00 total odds, with no more than two picks from one league.",
+    desc: "Today's 5 odds accumulator built from our most likely results, about 5.00 total odds, with no more than two picks from one league.",
     h1: "5 odds accumulator",
     intro: [
       "Five times your stake needs four to six legs, and each one is another chance for a late goal to ruin the day. We spread the picks across leagues to avoid one bad evening in a single competition sinking everything.",
       "This is a small-stake bet. If it comes in, great. If not, tomorrow's acca is a fresh start, not a reason to raise the stake."
     ],
     faq: [
-      ["How is this acca built?", "We stack the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 5.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
+      ["How is this acca built?", "We stack the picks with the highest our probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 5.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
       ["Why does it have so few legs?", "Every leg must pay at least 1.30, so the total is reached with fewer picks. A 5 odds slip is a short list, not a long one."],
       ["What are the chances a 5 odds accumulator wins?", "Odds of 5.00 imply a chance of about 20% before the bookmaker's margin, so roughly one in five. The margin takes a little off that, so expect slightly worse. This is an estimate, not a promise."],
       ["Does the acca change during the day?", "Yes. If a match kicks off or the odds move, it is rebuilt on the next refresh. Tap Add all to pick slip to lock in what you see."],
@@ -363,14 +363,14 @@ export const CATEGORIES = [
     name: "10 odds accumulator",
     short: "A long acca built to land around 10.00.",
     title: "10 Odds Accumulator Tips Today: Football Acca at 10.00",
-    desc: "Today's 10 odds accumulator: five to nine of the model's most likely picks stacked to about 10.00 total odds. Small stakes only.",
+    desc: "Today's 10 odds accumulator: five to nine of our most likely picks stacked to about 10.00 total odds. Small stakes only.",
     h1: "10 odds accumulator",
     intro: [
       "Ten times your stake sounds great, and it usually takes five to nine legs to get there. Even when every pick is a favourite, the chance of all of them winning is small.",
       "We build it from the strongest picks on the board and keep to two per league. Think of it as a lottery ticket with better odds, and stake accordingly."
     ],
     faq: [
-      ["How is this acca built?", "We stack the picks with the highest model probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 10.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
+      ["How is this acca built?", "We stack the picks with the highest our probability, skip any leg priced below 1.30 or above 3.00, and stop when the total odds reach about 10.00. Tiny-price legs are never used to pad the slip, and no more than two picks come from one league."],
       ["Why does it have so few legs?", "Every leg must pay at least 1.30, so the total is reached with fewer picks. A 10 odds slip is a short list, not a long one."],
       ["What are the chances a 10 odds accumulator wins?", "Odds of 10.00 imply a chance of about 10% before the bookmaker's margin, so roughly one in ten. The margin takes a little off that, so expect slightly worse. This is an estimate, not a promise."],
       ["Does the acca change during the day?", "Yes. If a match kicks off or the odds move, it is rebuilt on the next refresh. Tap Add all to pick slip to lock in what you see."],
@@ -382,11 +382,11 @@ export const CATEGORIES = [
     name: "Under 3.5 goals",
     short: "Tight games where three goals or fewer is the likely outcome.",
     title: "Under 3.5 Goals Predictions Today: Low-Scoring Football Tips",
-    desc: "Under 3.5 goals predictions: matches where the model gives a 60% chance or better of three goals or fewer, with odds.",
+    desc: "Under 3.5 goals predictions: matches where we gives a 60% chance or better of three goals or fewer, with odds.",
     h1: "Under 3.5 goals predictions",
     intro: [
       "Under 3.5 means three goals or fewer in the whole match. It is the safer side of the over 3.5 bet, and it wins in every game that finishes 2-1, 1-1, 2-0 or 1-0.",
-      "We list the upcoming matches where the model gives under 3.5 a 60% chance or better. Check the open match page for the expected goals on each side before you add one to your slip."
+      "We list the upcoming matches where we gives under 3.5 a 60% chance or better. Check the open match page for the expected goals on each side before you add one to your slip."
     ],
     faq: [
       ["What does under 3.5 goals mean?", "Three goals or fewer in total in normal time. A 2-1 result is under 3.5. A 3-1 result is over."],
@@ -405,11 +405,11 @@ export const HOME = {
   // Evergreen guide shown on the home page. Plain text only; links are added in views.js.
   guide: [
     { h: "How we make football predictions", p: [
-      "Every match on GoalDossier carries two sets of numbers side by side. The first is the bookmaker price, with the bookmaker's margin taken out so it reads as a fair chance. The second is a statistical model's own estimate of how likely each result is: a home win, a draw, an away win, goals and both teams to score. When the two agree, the price is fair. When they disagree, that match deserves a closer look.",
-      "A pick is only published when the model's chance clears a minimum for its market: 45% for a match result, 55% for goals and both teams to score, and 70% for double chance. A match that does not clear the bar is shown without a pick, instead of being forced into one."
+      "Every match on GoalDossier carries two sets of numbers side by side. The first is the bookmaker price, with the bookmaker's margin taken out so it reads as a fair chance. The second is a statistical numbers' own estimate of how likely each result is: a home win, a draw, an away win, goals and both teams to score. When the two agree, the price is fair. When they disagree, that match deserves a closer look.",
+      "A pick is only published when our chance clears a minimum for its market: 45% for a match result, 55% for goals and both teams to score, and 70% for double chance. A match that does not clear the bar is shown without a pick, instead of being forced into one."
     ] },
     { h: "How to read a prediction card", p: [
-      "The percentage beside each team is the model's chance of that team winning, and the bar underneath splits the match into home win, draw and away win. Our pick is the single strongest market for that match, shown with the model's chance and the odds. Tap All odds to see the match result, goals, both teams to score and double chance prices.",
+      "The percentage beside each team is our chance of that team winning, and the bar underneath splits the match into home win, draw and away win. Our pick is the single strongest market for that match, shown with our chance and the odds. Tap All odds to see the match result, goals, both teams to score and double chance prices.",
       "A high chance is not the same as good value. A 75% pick at odds of 1.25 pays very little, while a 45% pick at 2.60 can be worth more over time. That is why the bet-type pages show our chance and the market's own chance on the same line."
     ] },
     { h: "We publish our record", p: [
@@ -421,9 +421,9 @@ export const HOME = {
   ],
   faq: [
     ["Are the football predictions on GoalDossier free?", "Yes. Reading every prediction, odds table, league page and the track record is free, with no account and no subscription."],
-    ["How accurate are the predictions?", "Nobody can promise accuracy in football. The model gives probabilities, not certainties, so a 70% pick still loses three times in ten. The track record page shows how every settled pick performed, wins and losses together."],
-    ["How are the predictions made?", "We take bookmaker odds, remove the margin to get a fair chance, and compare it with a statistical model's own probability for the result, the goals lines and both teams to score. A pick appears only when the model's chance clears a minimum for that market."],
-    ["What is a banker pick?", "A banker is the match where the model is most sure of the result, rated at 62% or higher for one side. Safe does not mean certain, and short odds mean a small return when it lands."],
+    ["How accurate are the predictions?", "Nobody can promise accuracy in football. We gives probabilities, not certainties, so a 70% pick still loses three times in ten. The track record page shows how every settled pick performed, wins and losses together."],
+    ["How are the predictions made?", "We take bookmaker odds, remove the margin to get a fair chance, and compare it with a statistical numbers' own probability for the result, the goals lines and both teams to score. A pick appears only when our chance clears a minimum for that market."],
+    ["What is a banker pick?", "A banker is the match where we are most confident of the result, rated at 62% or higher for one side. Safe does not mean certain, and short odds mean a small return when it lands."],
     ["What does market chance mean?", "It is the chance hidden in the bookmaker's price once the margin is removed. When our chance is higher than the market's, the price may be generous. When it is lower, the market is already shorter than our numbers."],
     ["Can I bet on GoalDossier?", "No. GoalDossier does not take bets. Use a licensed bookmaker where gambling is legal, and only if you are 18 or older."],
     ["How often is the data updated?", "Odds and probabilities refresh every few minutes through the day, and live scores update about every 15 to 30 seconds."],
@@ -601,13 +601,13 @@ export const PAGES = {
   },
   "how-we-predict": {
     title: "How Our Football Predictions Work | GoalDossier",
-    desc: "How GoalDossier builds football predictions: where the odds come from, how bookmaker margins are removed, what the model does, and what it cannot do.",
+    desc: "How GoalDossier builds football predictions: where the odds come from, how bookmaker margins are removed, what we does, and what it cannot do.",
     h1: "How our football predictions work",
     body: [
-      `<p>GoalDossier is an information site. We do not take bets. Each prediction is an estimate built from two things: the bookmaker odds for a match, and a model read of how likely each result is.</p>`,
-      `<h2>Where the odds come from</h2><p>Odds are the prices bookmakers publish. Every bookmaker builds a margin into its prices, so the prices for all outcomes add up to more than 100%. We take that margin out to estimate the market's own chance for each outcome. That gives a fair comparison point for the model.</p>`,
-      `<h2>What the model does</h2><p>The model gives a percentage chance for each result and market, such as a home win, a draw, over 2.5 goals or both teams to score. A pick is only shown when its chance clears the minimum for its category. Each category page says what it uses.</p>`,
-      `<h2>What the model cannot do</h2><p>No model can predict a football result with certainty. Team news, injuries, weather and a single moment of play can change a match. A pick with a high chance can still lose, and a pick with a low chance can still win. Odds also move before kick-off.</p>`,
+      `<p>GoalDossier is an information site. We do not take bets. Each prediction is an estimate built from two things: the bookmaker odds for a match, and a numbers read of how likely each result is.</p>`,
+      `<h2>Where the odds come from</h2><p>Odds are the prices bookmakers publish. Every bookmaker builds a margin into its prices, so the prices for all outcomes add up to more than 100%. We take that margin out to estimate the market's own chance for each outcome. That gives a fair comparison point for we.</p>`,
+      `<h2>What we does</h2><p>We gives a percentage chance for each result and market, such as a home win, a draw, over 2.5 goals or both teams to score. A pick is only shown when its chance clears the minimum for its category. Each category page says what it uses.</p>`,
+      `<h2>What we cannot do</h2><p>No one can predict a football result with certainty. Team news, injuries, weather and a single moment of play can change a match. A pick with a high chance can still lose, and a pick with a low chance can still win. Odds also move before kick-off.</p>`,
       `<h2>How we show results</h2><p>When a match finishes, each pick is marked won or lost against the final score. Picks are kept on the <a href="/track-record">track record page</a> so you can judge the whole record, not one good or bad day.</p>`,
       `<h2>Responsible use</h2><p>Use the predictions as information, not as advice to bet. Bet only where it is legal where you live, and only what you can afford to lose. See <a href="/responsible-gambling">responsible gambling</a> for help and warning signs.</p>`
     ]
@@ -635,16 +635,16 @@ export const PAGES = {
     h1: "AI football predictions, explained honestly",
     body: [
       `<p class="lead"><img src="/assets/scout-logo.svg" width="64" height="64" alt="Scout AI logo" style="float:left;margin:0 14px 6px 0;border-radius:16px"> Let's be straight from the start. No AI can reliably tell you who wins a football match. What an AI can do well is read a lot of odds and numbers, very quickly, and show you what they seem to say. This page explains how that works here, what it can't do, and why we built it.</p>`,
-      `<h2>What is an AI football prediction?</h2><p>An AI football prediction is an estimate of what might happen in a match, worked out by a computer model rather than a hunch. On GoalDossier the model looks at the bookmaker odds for each match, takes out the bookmaker's built-in margin to get a fairer chance, and sets that beside the model's own read. You get the numbers. You decide what to make of them.</p>`,
+      `<h2>What is an AI football prediction?</h2><p>An AI football prediction is an estimate of what might happen in a match, worked out by a computer numbers rather than a hunch. On GoalDossier we looks at the bookmaker odds for each match, takes out the bookmaker's built-in margin to get a fairer chance, and sets that beside our own read. You get the numbers. You decide what to make of them.</p>`,
       `<h2>Meet Scout, the AI prediction helper</h2><p>Scout is the small assistant in the corner of the screen. Tap it and ask a question: how accurate the picks are, what the odds mean, where today's matches are, or how to use the notes page. Scout doesn't chat like a person and doesn't know anything about your bets. It answers from the same plain notes written on this page.</p>`,
       `<h2>Why we built it</h2><p>Football has a lot of matches every day, and checking the odds for each one by hand takes ages. We wanted something that gets through the numbers quickly, covers more games than one person could, and keeps the wording plain. Speed and reach are the reason. Accuracy is what we aim for, but it is not something we can promise.</p>`,
       `<h2>How accurate are AI football predictions?</h2><p>Honestly? Sometimes right, sometimes not. Football is full of surprises: a red card, a late injury, a deflected shot. A sensible pick can still lose. Over a long run you can check how the picks did on the <a href="/track-record">track record page</a>, and judge the whole record rather than one good weekend or one bad one.</p>`,
       `<h2>Can AI guarantee a winning football bet?</h2><p>No. Nothing and nobody can guarantee a football result. If a site or a person says they have a sure win, treat that as a warning sign. Our predictions are estimates, not guarantees, and they are not betting advice.</p>`,
       `<h2>Free AI football tips, and what free means here</h2><p>Reading the predictions and using Scout is free. We don't take bets and we don't sell tips in a shop. The site earns nothing from a pick winning or losing, so there is no reason for us to push one on you.</p>`,
-      `<h3>AI football predictions for today and tomorrow</h3><p>Today's and tomorrow's matches, each with the odds, the model's chances and the picks. Start with <a href="/football-predictions-today">today's football predictions</a> or <a href="/football-predictions-tomorrow">tomorrow's</a>.</p>`,
+      `<h3>AI football predictions for today and tomorrow</h3><p>Today's and tomorrow's matches, each with the odds, our chances and the picks. Start with <a href="/football-predictions-today">today's football predictions</a> or <a href="/football-predictions-tomorrow">tomorrow's</a>.</p>`,
       `<h3>Premier League and other league AI predictions</h3><p>Browse by competition on the <a href="/leagues">leagues page</a>. Each league shows its fixtures, its table and the recent form of the teams in it.</p>`,
       `<h3>Over 2.5 goals and both teams to score predictions</h3><p>Goal markets sit next to the match result, so you can compare them side by side. The <a href="/predictions">all tips page</a> lists every category in one place.</p>`,
-      `<h3>Football odds analysis explained</h3><p>Each match shows the bookmaker's price and the model's chance together. A price that looks too short or too long is easy to spot once both numbers are on the same line.</p>`,
+      `<h3>Football odds analysis explained</h3><p>Each match shows the bookmaker's price and our chance together. A price that looks too short or too long is easy to spot once both numbers are on the same line.</p>`,
       `<h3>Live scores and results</h3><p>Follow matches as they are played on the <a href="/live">live page</a>, then check finished games on <a href="/results">results</a>.</p>`,
       `<h2>Short notes: where Scout may not be clear</h2>`,
       `<ul><li>Team news changes fast. Lineups and injuries can land after a pick is made.</li><li>Odds move. The price you see may not be the price you get.</li><li>Smaller leagues have less data, so their picks are less reliable.</li><li>Scout explains numbers. It cannot see the pitch, the weather or the mood in the dressing room.</li><li>Scout can misread a question. If an answer is off, rephrase it or read the page.</li></ul>`,
@@ -669,11 +669,11 @@ export const PAGES = {
   },
   about: {
     title: "About GoalDossier: Free Football Predictions & Public Track Record",
-    desc: "GoalDossier is a free football predictions site: market odds, model probabilities, live scores and league tables in one place.",
+    desc: "GoalDossier is a free football predictions site: market odds, our probabilities, live scores and league tables in one place.",
     h1: "About GoalDossier",
     body: [
       "<p>GoalDossier started with a simple annoyance: checking a football match meant opening four different sites for odds, form, live scores and the league table. We put the useful parts on one fast page.</p>",
-      "<p>For every upcoming match you can see the market odds for the result, goals and both-teams-to-score, next to a probability from a statistical model. Where the two disagree, we point it out.</p>",
+      "<p>For every upcoming match you can see the market odds for the result, goals and both-teams-to-score, next to a probability from a statistical numbers. Where the two disagree, we point it out.</p>",
       "<h2>What we are not</h2>",
       "<p>We are not a bookmaker and we do not take bets. We do not sell tips, and we do not promise winners. Football is unpredictable and anyone who says otherwise is selling something.</p>",
       "<h2>Where the data comes from</h2>",
@@ -684,21 +684,21 @@ export const PAGES = {
   },
   "how-it-works": {
     title: "How to Read GoalDossier Predictions: Odds, Edge and Accas",
-    desc: "How to read the probabilities, odds, model edge and accumulator tips on GoalDossier, and what they can and cannot tell you.",
+    desc: "How to read the probabilities, odds, numbers edge and accumulator tips on GoalDossier, and what they can and cannot tell you.",
     h1: "How to read our predictions",
     body: [
-      "<h2>Model probability</h2>",
-      "<p>For each match the model estimates the chance of a home win, a draw and an away win, plus the chance of over 2.5 goals and of both teams scoring. These are percentages that add up across the three results.</p>",
+      "<h2>Our probability</h2>",
+      "<p>For each match we estimates the chance of a home win, a draw and an away win, plus the chance of over 2.5 goals and of both teams scoring. These are percentages that add up across the three results.</p>",
       "<h2>Market odds</h2>",
       "<p>The odds shown are a single consensus price. Decimal odds of 2.00 mean a stake of 10 returns 20 including the stake. Higher odds mean the market thinks the result is less likely.</p>",
-      "<h2>Model edge</h2>",
-      "<p>Edge is the model's probability multiplied by the odds, minus one. If the model says 50% and the odds are 2.40, the edge is +20%. It means the model likes the price, not that the bet will win.</p>",
+      "<h2>Edge</h2>",
+      "<p>Edge is our probability multiplied by the odds, minus one. If we says 50% and the odds are 2.40, the edge is +20%. It means we likes the price, not that the bet will win.</p>",
       "<h2>Double chance prices</h2>",
       "<p>Double chance odds are calculated from the 1X2 prices. They are a guide, and real bookmaker prices can be slightly different.</p>",
       "<h2>Accumulators</h2>",
       "<p>Our acca tips stack the most likely picks until the total odds reach a target. The more legs, the lower the chance that all of them win.</p>",
       "<h2>What the numbers cannot see</h2>",
-      "<p>A model does not know about a late injury, a changed line-up or a team with nothing to play for. Always check team news before you decide.</p>"
+      "<p>A numbers does not know about a late injury, a changed line-up or a team with nothing to play for. Always check team news before you decide.</p>"
     ].join("")
   },
   "decimal-odds-explained": {
@@ -836,12 +836,12 @@ export function analysis(m) {
   ], id));
 
   if (!p) {
-    out.push("There is no model read for this match yet. It appears once the numbers are in, usually a few hours before kick-off.");
-    out.push("This is a model estimate and not a promise. Check team news before kick-off.");
+    out.push("There is no numbers read for this match yet. It appears once the numbers are in, usually a few hours before kick-off.");
+    out.push("This is a numbers estimate and not a promise. Check team news before kick-off.");
     return out;
   }
 
-  // 2) What the model thinks
+  // 2) What we thinks
   const b = bestSide(m);
   const hp = num(p.home_win_pct), dp = num(p.draw_pct), ap = num(p.away_win_pct);
   if (b && hp !== null) {
@@ -849,41 +849,41 @@ export function analysis(m) {
     const gap = Math.abs(hp - ap);
     const read = b.k === "X"
       ? pickBy([
-          `The model's most likely single result is a draw, at ${Math.round(dp)}%. Neither side pulls clearly ahead.`,
+          `We's most likely single result is a draw, at ${Math.round(dp)}%. Neither side pulls clearly ahead.`,
           `A draw is what the numbers point to most, at ${Math.round(dp)}%. This one is about how it is played, not who is better on paper.`
         ], id + 1)
       : b.pct >= 62
         ? pickBy([
             `${who} are the clear favourite on our numbers, at ${Math.round(b.pct)}% to win.`,
-            `On the model, ${who} have a ${Math.round(b.pct)}% chance, which puts them well ahead of the other side.`
+            `On we, ${who} have a ${Math.round(b.pct)}% chance, which puts them well ahead of the other side.`
           ], id + 1)
         : b.pct >= 48
           ? pickBy([
               `${who} lean on our numbers at ${Math.round(b.pct)}%, but the match is still open.`,
-              `The model gives ${who} a ${Math.round(b.pct)}% shot, a real edge without being a lock.`
+              `We gives ${who} a ${Math.round(b.pct)}% shot, a real edge without being a lock.`
             ], id + 1)
           : pickBy([
-              `The model cannot separate these sides: ${h} ${Math.round(hp)}%, draw ${Math.round(dp)}%, ${a} ${Math.round(ap)}%.`,
+              `We cannot separate these sides: ${h} ${Math.round(hp)}%, draw ${Math.round(dp)}%, ${a} ${Math.round(ap)}%.`,
               `Nothing stands out. Our split is ${Math.round(hp)} / ${Math.round(dp)} / ${Math.round(ap)} for home, draw and away.`
             ], id + 1);
     out.push(read + (gap < 8 && b.k !== "X" ? " The gap between the two sides is small, so small changes in team news matter." : ""));
 
-    // 3) Price against model
+    // 3) Price against numbers
     const e = b.odd ? edgeOf(b.pct, b.odd) : null;
     if (e !== null) {
       out.push(e >= 0.06
         ? pickBy([
-            `At ${fmtOdd(b.odd)} the price looks generous next to the model, an edge of +${(e * 100).toFixed(1)}%.`,
-            `The market is offering ${fmtOdd(b.odd)} on ${b.k === "X" ? "the draw" : b.k === "1" ? h : a}, which the model rates higher. That gap is worth noting: +${(e * 100).toFixed(1)}%.`
+            `At ${fmtOdd(b.odd)} the price looks generous next to we, an edge of +${(e * 100).toFixed(1)}%.`,
+            `The market is offering ${fmtOdd(b.odd)} on ${b.k === "X" ? "the draw" : b.k === "1" ? h : a}, which we rates higher. That gap is worth noting: +${(e * 100).toFixed(1)}%.`
           ], id + 2)
         : e <= -0.08
           ? pickBy([
-              `The market is shorter than the model on ${b.k === "X" ? "the draw" : b.k === "1" ? h : a}: ${fmtOdd(b.odd)} is not much of a price for the chance involved.`,
-              `At ${fmtOdd(b.odd)} the bookmakers already agree with the model, so there is little left in the price.`
+              `The market is shorter than we on ${b.k === "X" ? "the draw" : b.k === "1" ? h : a}: ${fmtOdd(b.odd)} is not much of a price for the chance involved.`,
+              `At ${fmtOdd(b.odd)} the bookmakers already agree with we, so there is little left in the price.`
             ], id + 2)
           : pickBy([
-              `The price of ${fmtOdd(b.odd)} sits close to where the model has it, so the market and our numbers agree.`,
-              `Market and model are close here: ${fmtOdd(b.odd)} against our ${Math.round(b.pct)}%.`
+              `The price of ${fmtOdd(b.odd)} sits close to where we has it, so the market and our numbers agree.`,
+              `Market and numbers are close here: ${fmtOdd(b.odd)} against our ${Math.round(b.pct)}%.`
             ], id + 2));
     }
   }
@@ -905,10 +905,10 @@ export function analysis(m) {
   // 5) What would change the read
   out.push(pickBy([
     "The things to watch are late team news, rotation and any move in the odds. A sharp move in the favourite's price is usually the first sign that the numbers have changed.",
-    "Before you decide, check the team news and the lineups. If the favourite's price drifts out sharply, the model may be ahead of the market, or it may have missed something.",
-    "Model numbers are set before the final lineups. Injuries and rest decisions can shift the picture, so read the odds again close to kick-off."
+    "Before you decide, check the team news and the lineups. If the favourite's price drifts out sharply, we may be ahead of the market, or it may have missed something.",
+    "Our numbers are set before the final lineups. Injuries and rest decisions can shift the picture, so read the odds again close to kick-off."
   ], id + 4));
 
-  out.push("This is a model estimate and not a promise. Check team news before kick-off.");
+  out.push("This is a numbers estimate and not a promise. Check team news before kick-off.");
   return out;
 }
