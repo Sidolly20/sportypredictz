@@ -25,7 +25,6 @@ import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca } from "./accas.js";
 import { whereOf } from "./league-country.js";
 import { matchStory, leagueStoryLines, teamStoryLines, sameClub } from "./writeups.js";
-import { clinicalHtml } from "./clinical.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
 const ADSENSE_CLIENT = (() => { let v = String(process.env.ADSENSE_CLIENT || "").trim().replace(/^["']+|["']+$/g, "").trim().toLowerCase(); if (/^pub-\d{10,20}$/.test(v)) v = "ca-" + v; return /^ca-pub-\d{10,20}$/.test(v) ? v : ""; })();
@@ -1980,7 +1979,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   ${formBlockHtml(m, past)}${compareTable(m) ? `<section class="block"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: head-to-head numbers</h2><div class="tablewrap">${compareTable(m)}</div><p class="mnote show">The brighter side leads on that line. Edge is chance × odds − 1.</p></section>` : ""}
   ${matchStageHtml(m, standings, nextFor)}
   ${matchLayoutHtml(m, standings)}
-  ${venueHtml(m)}<section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${storyHtml}${clinicalHtml(m, past, standings, [])}<p class="an5-u">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
+  ${venueHtml(m)}<section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${storyHtml}<p class="an5-u">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
   ${articleLinkFor(m, ctx)}
   ${faq.length ? faqHtml(faq, `${m.home.name} vs ${m.away.name}: questions and answers`) : ""}
   ${joinBlock()}
