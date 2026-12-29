@@ -25,6 +25,7 @@ import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca } from "./accas.js";
 import { whereOf } from "./league-country.js";
 import { matchStory, leagueStoryLines, teamStoryLines, sameClub } from "./writeups.js";
+import { clinicalHtml } from "./clinical.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
 const ADSENSE_CLIENT = (() => { let v = String(process.env.ADSENSE_CLIENT || "").trim().replace(/^["']+|["']+$/g, "").trim().toLowerCase(); if (/^pub-\d{10,20}$/.test(v)) v = "ca-" + v; return /^ca-pub-\d{10,20}$/.test(v) ? v : ""; })();
@@ -109,16 +110,16 @@ function articleLinkFor(m, ctx) {
 }
 const starBtn = (m) => `<button type="button" class="star" data-fav data-mid="${m.id}" data-home="${esc(m.home.name)}" data-away="${esc(m.away.name)}" data-league="${esc(m.league.name)}" data-ts="${m.ts}" data-path="${esc(matchPath(m))}" aria-label="Save ${esc(m.home.name)} v ${esc(m.away.name)}" aria-pressed="false">☆</button>`;
 
-// The model's split between home, draw and away as one segmented bar (the shares add up to 100).
+// Our split between home, draw and away as one segmented bar (the shares add up to 100).
 function splitBar(mk) {
   const sp = (mk["1x2"] || []).filter((d) => ["1", "X", "2"].includes(d.k) && num(d.pct) !== null && d.pct > 0);
   if (!sp.length) return "";
   const tot = sp.reduce((t, d) => t + Number(d.pct), 0) || 1;
   const cls = { "1": "h", X: "d", "2": "a" };
-  return `<span class="split" aria-hidden="true" title="Model: ${sp.map((d) => `${d.k === "X" ? "Draw" : d.k === "1" ? "Home" : "Away"} ${Math.round(d.pct)}%`).join(" · ")}">${sp.map((d) => `<i class="sp-${cls[d.k]}" style="width:${((Number(d.pct) / tot) * 100).toFixed(1)}%"></i>`).join("")}</span>`;
+  return `<span class="split" aria-hidden="true" title="Chances: ${sp.map((d) => `${d.k === "X" ? "Draw" : d.k === "1" ? "Home" : "Away"} ${Math.round(d.pct)}%`).join(" · ")}">${sp.map((d) => `<i class="sp-${cls[d.k]}" style="width:${((Number(d.pct) / tot) * 100).toFixed(1)}%"></i>`).join("")}</span>`;
 }
 
-// Spotlight card: the strongest model picks of the day.
+// Spotlight card: the strongest our picks of the day.
 function spotCard(m) {
   const tp = topPick(m);
   const vs = fairOf(m, tp.k);
@@ -299,7 +300,7 @@ function leagueStory(league, matches, ctx, standings) {
     const sharp = [...read].sort((a, b) => b.pct - a.pct)[0];
     const close = [...read].sort((a, b) => a.pct - b.pct)[0];
     add("model", strong >= 2 || toss >= 2 ? 6 : 3,
-      `Still to come, the model sees ${plural(strong, "game")} where one side is at 60% or better, and ${plural(toss, "game")} that look like a coin toss (no side above 45%). The most one-sided on our numbers is ${vs(sharp.m)}, and the closest is ${vs(close.m)}.`);
+      `Still to come, we sees ${plural(strong, "game")} where one side is at 60% or better, and ${plural(toss, "game")} that look like a coin toss (no side above 45%). The most one-sided on our numbers is ${vs(sharp.m)}, and the closest is ${vs(close.m)}.`);
   }
 
   if (f.recs.length >= 3) {
@@ -330,12 +331,12 @@ function matchAngle(m, standings) {
     const mk = (price) => (1 / price) * 100;
     const gapH = num(p.home_win_pct) - mk(o.home_win), gapA = num(p.away_win_pct) - (num(o.away_win) ? mk(o.away_win) : 0);
     const side = Math.abs(gapH) >= Math.abs(gapA) ? { t: h, g: gapH, pct: num(p.home_win_pct), price: o.home_win } : { t: a, g: gapA, pct: num(p.away_win_pct), price: o.away_win };
-    if (Math.abs(side.g) >= 4) C.push({ score: 8 + jit("value"), text: `${side.t}: model ${Math.round(side.pct)}% vs price ${Math.round(mk(side.price))}%, a ${Math.abs(Math.round(side.g))}-point ${side.g > 0 ? "price above our chance" : "price below our chance"}.` });
+    if (Math.abs(side.g) >= 4) C.push({ score: 8 + jit("value"), text: `${side.t}: we make ${Math.round(side.pct)}% against a price of ${Math.round(mk(side.price))}%, a ${Math.abs(Math.round(side.g))}-point ${side.g > 0 ? "price above our chance" : "price below our chance"}.` });
   }
   const xg = p && p.expected_goals;
   if (xg && num(xg.home) !== null && num(xg.away) !== null) {
     const total = num(xg.home) + num(xg.away);
-    if (total >= 3 || total <= 2.1) C.push({ score: 6 + jit("goals"), text: `Model expects ${total.toFixed(1)} goals: ${total >= 3 ? "an open game" : "a tight, low-scoring game"}.` });
+    if (total >= 3 || total <= 2.1) C.push({ score: 6 + jit("goals"), text: `We expect ${total.toFixed(1)} goals: ${total >= 3 ? "an open game" : "a tight, low-scoring game"}.` });
   }
   if (p && num(p.draw_pct) !== null && Math.max(num(p.home_win_pct) || 0, num(p.away_win_pct) || 0, num(p.draw_pct)) < 45) {
     C.push({ score: 6 + jit("toss"), text: `No side above 45% on our numbers: a genuine coin toss.` });
@@ -456,7 +457,7 @@ function pickCard(it) {
   return `<a class="pickcard" href="${matchPath(it.m)}" ${rowAttrs(it.m, it.k)} data-card>
     <span class="pk-top"><span>${esc(it.m.league.name)}</span><span class="pk-stat">${cardStat(it.m, it.k)}</span></span>
     <span class="pk-teams"><span>${esc(it.m.home.name)}</span><i>vs</i><span>${esc(it.m.away.name)}</span></span>
-    <span class="pk-foot"><span class="pk-says"><small>Model says</small><b>${esc(it.label)}</b>${it.odd ? `<small class="mono">Odds ${it.calc ? "~" : ""}${fmtOdd(it.odd)}</small>` : ""}</span><span class="pk-pct">${Math.round(it.pct)}<small>%</small></span></span>
+    <span class="pk-foot"><span class="pk-says"><small>Our pick</small><b>${esc(it.label)}</b>${it.odd ? `<small class="mono">Odds ${it.calc ? "~" : ""}${fmtOdd(it.odd)}</small>` : ""}</span><span class="pk-pct">${Math.round(it.pct)}<small>%</small></span></span>
   </a>`;
 }
 
@@ -471,7 +472,7 @@ const accaNote = (acca) => acca.manual ? `<p class="acca-note">Hand-picked by ou
 const accaHtml = (name, acca, href = "") => acca
   ? `<section class="acca"><div class="acca-head"><h2>${href ? `<a href="${href}">${esc(name)}</a>` : esc(name)}</h2><span class="acca-total">${plural(acca.legs.length, "leg")} · Total odds <b>${acca.total.toFixed(2)}</b>${acca.result ? ` <span class="pst ${acca.result}">${acca.result === "won" ? "Won" : "Lost"}</span>` : ""}</span></div>
       ${accaNote(acca)}
-      ${acca.legs.map((l) => `<div class="leg" ${rowAttrs(l.m, l.k)}><span class="legt">${legWhen(l.m)}</span><a href="${matchPath(l.m)}"><b>${esc(l.m.home.name)} v ${esc(l.m.away.name)}</b><small>${esc(l.label)} · ${Math.round(l.pct)}% model</small></a><span class="legr"><b class="sc" data-side="h">${scNum(l.m, "h")}</b><i>–</i><b class="sc" data-side="a">${scNum(l.m, "a")}</b>${pstEl(l.m, l.k)}</span><span class="mono">${l.calc ? "~" : ""}${fmtOdd(l.odd)}</span></div>`).join("")}
+      ${acca.legs.map((l) => `<div class="leg" ${rowAttrs(l.m, l.k)}><span class="legt">${legWhen(l.m)}</span><a href="${matchPath(l.m)}"><b>${esc(l.m.home.name)} v ${esc(l.m.away.name)}</b><small>${esc(l.label)} · ${Math.round(l.pct)}%</small></a><span class="legr"><b class="sc" data-side="h">${scNum(l.m, "h")}</b><i>–</i><b class="sc" data-side="a">${scNum(l.m, "a")}</b>${pstEl(l.m, l.k)}</span><span class="mono">${l.calc ? "~" : ""}${fmtOdd(l.odd)}</span></div>`).join("")}
       <button type="button" class="btn solid" data-acca='${esc(JSON.stringify(acca.legs.map((l) => ({ mid: l.m.id, k: l.k, odd: Number(l.odd).toFixed(2), pick: l.label, teams: `${l.m.home.name} v ${l.m.away.name}` }))))}'>Add all to pick slip</button></section>`
   : `<section class="acca"><div class="acca-head"><h2>${href ? `<a href="${href}">${esc(name)}</a>` : esc(name)}</h2></div><div class="empty">There are not enough games with prices to build this acca right now. It fills in by itself as soon as more games are listed.</div></section>`;
 
@@ -661,7 +662,7 @@ function heroTiles(ctx, pod, liveItems, upcoming) {
       <span class="tile-k">Pick of the day</span>
       <span class="pod-lg">${esc(pod.m.league.name)} · ${resOf(pod.m).state === "pre" ? timeEl(pod.m, "w-top") : `<span class="w-top">${esc(resOf(pod.m).label)}</span>`}</span>
       <span class="pod-teams"><span>${esc(pod.m.home.name)}</span><i>v</i><span>${esc(pod.m.away.name)}</span></span>
-      <span class="pod-foot"><span class="pod-pick"><small>Model says</small><b>${esc(pod.label)}</b><span class="pod-meta">${pod.odd ? `<em>Odds ${pod.calc ? "~" : ""}${fmtOdd(pod.odd)}</em>` : ""}${pstEl(pod.m, pod.k)}</span></span>${ring(pod.pct)}</span>
+      <span class="pod-foot"><span class="pod-pick"><small>Our pick</small><b>${esc(pod.label)}</b><span class="pod-meta">${pod.odd ? `<em>Odds ${pod.calc ? "~" : ""}${fmtOdd(pod.odd)}</em>` : ""}${pstEl(pod.m, pod.k)}</span></span>${ring(pod.pct)}</span>
     </a>` : "";
   const liveRows = liveItems.slice(0, 3).map((m) => `<span class="lt-row"><span class="lt-min">${esc(resOf(m).label || "LIVE")}</span><span class="lt-t">${esc(m.home.name)}</span><b>${scNum(m, "h")}–${scNum(m, "a")}</b><span class="lt-t r">${esc(m.away.name)}</span></span>`).join("");
   const next = upcoming[0];
@@ -687,7 +688,7 @@ function homeStory(matches, groups, liveItems, ctx) {
   ])];
   if (liveItems.length) ps.push(`In play now: ${joinAnd(liveItems.slice(0, 5).map((m) => `${scoreTxt(m)} (${resOf(m).label || "live"})`))}.`);
   if (best.length) ps.push(say(seed + "b", [
-    `The model's firmest calls right now: ${joinAnd(best.map((b2) => `${b2.label} in ${vs(b2.m)} (${Math.round(b2.pct)}%)`))}.`,
+    `Our firmest calls right now: ${joinAnd(best.map((b2) => `${b2.label} in ${vs(b2.m)} (${Math.round(b2.pct)}%)`))}.`,
     `Strongest-looking picks at the moment: ${joinAnd(best.map((b2) => `${vs(b2.m)}, ${b2.label} (${Math.round(b2.pct)}%)`))}.`
   ]));
   if (ctx.record && ctx.record.total) ps.push(`We keep score on ourselves: ${ctx.record.won} of our last ${ctx.record.total} finished picks won${ctx.record.rate !== null ? ` (${ctx.record.rate}%)` : ""}.`);
@@ -709,7 +710,7 @@ function slipsTeaser(upcoming) {
     const a = resolveAcca(c, upcoming);
     if (!a) return `<a class="slipc off" href="/predictions/${c.slug}"><b>${esc(c.name)}</b><span>Building as more strong picks appear</span></a>`;
     const chance = Math.round(a.legs.reduce((p, l) => p * (l.pct / 100), 1) * 100);
-    return `<a class="slipc" href="/predictions/${c.slug}"><small>${a.legs.length} picks</small><strong>${a.total.toFixed(2)}</strong><b>${esc(c.name)}</b><span>Combined model chance about ${chance}%</span></a>`;
+    return `<a class="slipc" href="/predictions/${c.slug}"><small>${a.legs.length} picks</small><strong>${a.total.toFixed(2)}</strong><b>${esc(c.name)}</b><span>Combined chance about ${chance}%</span></a>`;
   }).join("");
   return `<section class="sec" aria-labelledby="h-slips"><div class="sec-h"><h2 id="h-slips">Ready-made accumulator slips</h2><a href="/build-slip">Build your own with the AI slip builder</a></div><div class="slips5">${tiles}</div></section>`;
 }
@@ -725,7 +726,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   const withPick = pool.filter((m) => topPick(m));
   const ranked = (withPick.filter((m) => !m.res || m.res.state === "pre").length ? withPick.filter((m) => !m.res || m.res.state === "pre") : withPick).sort((a, b) => topPick(b).pct - topPick(a).pct);
   const spots = ranked.slice(0, 4);
-  // A pick of the day chosen in the admin wins. If it is missing or no longer on the board, the model's strongest pick is used.
+  // A pick of the day chosen in the admin wins. If it is missing or no longer on the board, our strongest pick is used.
   const forced = ctx.potd && pool.find((m) => String(m.id) === String(ctx.potd.mid));
   const forcedMk = forced ? Object.values(marketsOf(forced)).flat().find((x) => x.k === ctx.potd.k && Number(x.odd) > 1) : null;
   const auto = forcedMk ? null : potdChoice(ranked);
@@ -756,7 +757,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
     <div class="hz-copy">
       <p class="hz-date"><time datetime="${new Date().toISOString()}">${esc(longDate(Date.now()))}</time>${liveNow ? ` <span class="hz-live">${liveNow} live now</span>` : ""}</p>
       <h1 id="h1">${esc(h1)}</h1>
-      <p class="hz-lede">${pool.length ? "Win probabilities, bookmaker odds and a model pick for each match." : "Matches appear here as soon as the odds feed adds them."}</p>
+      <p class="hz-lede">${pool.length ? "Win probabilities, bookmaker odds and a our pick for each match." : "Matches appear here as soon as the odds feed adds them."}</p>
       <dl class="hz-stats">${stats}</dl>
       <p class="hz-upd">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</p>
     </div>
@@ -809,12 +810,12 @@ export function daySummary(list, key) {
     `${plural(list.length, "match")} to look at, spread over ${leagues.length} ${leagues.length === 1 ? "league" : "leagues"}.`
   ]));
   if (best) out.push(pickPhrase(key + "b", [
-    `The strongest model read is ${best.m.home.name} vs ${best.m.away.name}, where the model gives "${best.tp.label}" a ${Math.round(best.tp.pct)}% chance.`,
-    `Furthest ahead on the model is ${best.tp.label} in ${best.m.home.name} vs ${best.m.away.name}, at ${Math.round(best.tp.pct)}%.`,
-    `The model is most confident about ${best.tp.label} (${best.m.home.name} vs ${best.m.away.name}), with ${Math.round(best.tp.pct)}%.`
+    `Our strongest read is ${best.m.home.name} vs ${best.m.away.name}, where we give "${best.tp.label}" a ${Math.round(best.tp.pct)}% chance.`,
+    `Furthest ahead on our numbers is ${best.tp.label} in ${best.m.home.name} vs ${best.m.away.name}, at ${Math.round(best.tp.pct)}%.`,
+    `We are most confident about ${best.tp.label} (${best.m.home.name} vs ${best.m.away.name}), with ${Math.round(best.tp.pct)}%.`
   ]));
   if (goalsy) out.push(pickPhrase(key + "c", [
-    `${plural(goalsy, "match")} look like goal-rich games, with a model chance of over 2.5 goals at 60% or more.`,
+    `${plural(goalsy, "match")} look like goal-rich games, with a chance of over 2.5 goals at 60% or more.`,
     `Over 2.5 goals is the leaning in ${plural(goalsy, "match")} on the list.`
   ]));
   if (drawish) out.push(pickPhrase(key + "d", [
@@ -844,19 +845,19 @@ export function dayPage(ctx, { matches, days, key }) {
   const first = list.slice().sort((a, b) => a.ts - b.ts)[0], last = list.slice().sort((a, b) => b.ts - a.ts)[0];
   const faq = list.length ? [
     [`What time do football matches start ${label}?`, `The first of ${list.length} matches on our list kicks off at ${clock(first.ts)} (${first.home.name} vs ${first.away.name}) and the last at ${clock(last.ts)} (${last.home.name} vs ${last.away.name}), in ${TZ_LABEL || "site"} time. Your device converts them to your own time zone.`],
-    ...(picks[0] ? [[`Which match has the strongest prediction ${label}?`, `${picks[0].m.home.name} vs ${picks[0].m.away.name} in the ${picks[0].m.league.name}. Our model gives "${picks[0].tp.label}" a ${Math.round(picks[0].tp.pct)}% chance${picks[0].tp.odd ? ` at odds of ${fmtOdd(picks[0].tp.odd)}` : ""}. A high chance is still an estimate, not a guarantee.`]] : []),
-    [`How many matches have predictions ${label}?`, `${plural(list.length, "match")} from ${plural(groups.length, "league")} are on the list, and ${picks.length} of them carry a clear pick. Matches the model cannot separate are shown without a pick.`],
+    ...(picks[0] ? [[`Which match has the strongest prediction ${label}?`, `${picks[0].m.home.name} vs ${picks[0].m.away.name} in the ${picks[0].m.league.name}. We give "${picks[0].tp.label}" a ${Math.round(picks[0].tp.pct)}% chance${picks[0].tp.odd ? ` at odds of ${fmtOdd(picks[0].tp.odd)}` : ""}. A high chance is still an estimate, not a guarantee.`]] : []),
+    [`How many matches have predictions ${label}?`, `${plural(list.length, "match")} from ${plural(groups.length, "league")} are on the list, and ${picks.length} of them carry a clear pick. Matches we cannot separate are shown without a pick.`],
     ["Are these football predictions free?", "Yes. Every prediction, odds table and result on GoalDossier is free to read, and the site takes no bets."],
     ["How often are the predictions updated?", "Odds and probabilities refresh every few minutes. If team news or a price moves sharply before kick-off, the numbers move with it."]
   ] : [];
   const body = `
   ${crumbs([["Home", "/"], [`Predictions ${label}`, path]])}
-  <header class="ph5"><p class="ph5-d"><time datetime="${esc(key)}">${esc(nice)}</time><span class="ph5-u"> · Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</span></p><h1>Football predictions ${esc(label)}</h1><p class="ph5-s">${list.length ? `${plural(list.length, "match")} from ${plural(groups.length, "league")}, with win probabilities, odds and a model pick for each. Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}.` : "No matches found for this day yet."}</p></header>
+  <header class="ph5"><p class="ph5-d"><time datetime="${esc(key)}">${esc(nice)}</time><span class="ph5-u"> · Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</span></p><h1>Football predictions ${esc(label)}</h1><p class="ph5-s">${list.length ? `${plural(list.length, "match")} from ${plural(groups.length, "league")}, with win probabilities, odds and a our pick for each. Updated ${esc(clock(Date.now()))} ${esc(TZ_LABEL)}.` : "No matches found for this day yet."}</p></header>
   ${dayTabsRemoved(days, key)}
   ${sponsorSlot("top")}
   ${list.length ? `<section class="prose daysum"><h2>${esc(Label)} at a glance</h2>${daySummary(list, key)}</section>` : ""}
   ${list.length ? `<section class="sec" aria-labelledby="h-list"><div class="sec-h"><h2 id="h-list">${esc(Label)}'s matches by league</h2></div>${toolbar(groups)}${leagueBlocks(groups, { openN: 8, feedAfter: 6, level: 3 })}</section>` : `<div class="empty">No matches found for this day yet.<br>Try another day above.</div>`}
-  <section class="prose"><h2>About these predictions</h2><p>Kick-off times are shown in your own time zone. Odds are a single market consensus price, and the model percentages are estimates. Tap any odds button to add it to your pick slip, or open a match for the full breakdown. Looking for a particular market? See <a href="/predictions/over-2-5-goals">over 2.5 goals</a>, <a href="/predictions/both-teams-to-score">both teams to score</a> and <a href="/predictions/banker-picks">banker picks</a>.</p></section>
+  <section class="prose"><h2>About these predictions</h2><p>Kick-off times are shown in your own time zone. Odds are a single market consensus price, and the percentages are our estimates. Tap any odds button to add it to your pick slip, or open a match for the full breakdown. Looking for a particular market? See <a href="/predictions/over-2-5-goals">over 2.5 goals</a>, <a href="/predictions/both-teams-to-score">both teams to score</a> and <a href="/predictions/banker-picks">banker picks</a>.</p></section>
   ${leagueLinks(list, label)}
   ${faq.length ? faqHtml(faq) : ""}`;
   const title = key === today
@@ -873,7 +874,7 @@ export function dayPage(ctx, { matches, days, key }) {
 export function hubPage(ctx, { matches }) {
   const counts = countsFor(matches);
   const body = `${crumbs([["Home", "/"], ["Predictions", "/predictions"]])}
-  ${pageHead("Football predictions by bet type", "Pick the kind of bet you like and see the matches the model rates best for it.")}
+  ${pageHead("Football predictions by bet type", "Pick the kind of bet you like and see the matches we rates best for it.")}
   ${catCards(counts)}`;
   return { title: `Football Predictions by Bet Type | ${SITE_NAME}`, desc: "Browse football predictions by bet type: banker picks, home wins, away wins, draws, over/under 2.5 goals, both teams to score, double chance, value bets and accumulator tips.", path: "/predictions", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Predictions", "/predictions"]])] };
 }
@@ -907,7 +908,7 @@ export function weekendPage(ctx, { matches, results = [] }) {
     ? results.filter((r) => r.score && r.score.home != null && lastWeekend.includes(dayKey(r.ts))).sort((a, b) => b.ts - a.ts).slice(0, 24)
     : [];
 
-  // Every game gets a pick. Model pick first; if the feed has none, the market favourite from the odds (labelled as such).
+  // Every game gets a pick. Our pick first; if the feed has none, the market favourite from the odds (labelled as such).
   const favPick = (m) => {
     const o = m.odds || {};
     const opts = [[o.home_win, `${m.home.name} to win`], [o.draw, "Draw"], [o.away_win, `${m.away.name} to win`]].filter((x) => x[0]);
@@ -938,26 +939,26 @@ export function weekendPage(ctx, { matches, results = [] }) {
       ? `<ul class="wk-list">${list.map(row).join("")}</ul>`
       : `<p class="wk-empty">No ${names[i]} fixtures are loaded yet. They appear here as soon as they are added, so check back.</p>`}</section>`;
   }).join("");
-  const hotBlock = `<section class="wk-day wk-hot"><header><h2>Hot picks this weekend</h2><span class="wk-date">Model chance 65% or higher</span></header>${hot.length
+  const hotBlock = `<section class="wk-day wk-hot"><header><h2>Hot picks this weekend</h2><span class="wk-date">Chance 65% or higher</span></header>${hot.length
     ? `<div class="wk-hotgrid">${hot.map(hotCard).join("")}</div>`
-    : `<p class="wk-empty">Hot picks appear here as soon as the model rates a match strongly enough.</p>`}</section>`;
+    : `<p class="wk-empty">Hot picks appear here as soon as we rates a match strongly enough.</p>`}</section>`;
   const comingBlock = nextWeek.length
     ? `<section class="wk-day"><header><h2>Coming up this week</h2><span class="wk-date">The weekend is still filling in</span></header><ul class="wk-list">${nextWeek.map(row).join("")}</ul></section>` : "";
   const lastBlock = lastResults.length
     ? `<section class="wk-day"><header><h2>Last weekend's results</h2><span class="wk-date">While this weekend's fixtures load</span></header><ul class="wk-list">${lastResults.map((r) => `<li class="wk-row"><a href="${matchPath(r)}"><span class="wk-when">${esc(longDate(r.ts))}</span><span class="wk-teams">${esc(r.home.name)} <em>v</em> ${esc(r.away.name)}</span><span class="wk-league">${esc(r.league.name)}</span></a><span class="wk-score">${r.score.home}<i>–</i>${r.score.away}</span></li>`).join("")}</ul></section>` : "";
 
-  const intro = `<p class="wk-intro">Weekend football is the busiest stretch of the week. This page gathers every Friday, Saturday and Sunday match we have a prediction for, with the kick-off time, the model's most likely result and the odds, so you can judge the price yourself.</p>`;
+  const intro = `<p class="wk-intro">Weekend football is the busiest stretch of the week. This page gathers every Friday, Saturday and Sunday match we have a prediction for, with the kick-off time, our most likely result and the odds, so you can judge the price yourself.</p>`;
   const faq = `<section class="wk-day"><header><h2>Weekend predictions FAQ</h2></header><dl class="wk-faq">
     <dt>When does the weekend start?</dt><dd>Friday. The page covers Friday, Saturday and Sunday. From Monday to Thursday it shows the coming weekend.</dd>
     <dt>Why are some days empty?</dt><dd>Fixtures are added as league schedules are confirmed. If a day is empty, the page shows the coming week or last weekend's results instead.</dd>
-    <dt>What is a hot pick?</dt><dd>A match where the model's top result has a 65% chance or better. Open the match page for the full breakdown.</dd>
+    <dt>What is a hot pick?</dt><dd>A match where our top result has a 65% chance or better. Open the match page for the full breakdown.</dd>
   </dl></section>`;
 
   return {
     title: `Weekend Match Predictions: Friday, Saturday and Sunday Tips | ${SITE_NAME}`,
-    desc: "Friday, Saturday and Sunday football match predictions with hot picks, model chances, kick-off times and odds.",
+    desc: "Friday, Saturday and Sunday football match predictions with hot picks, chances, kick-off times and odds.",
     path,
-    body: pageHead("Weekend match predictions", "Hot picks and every Friday, Saturday and Sunday match, with model chances, kick-off times and odds.")
+    body: pageHead("Weekend match predictions", "Hot picks and every Friday, Saturday and Sunday match, with chances, kick-off times and odds.")
       + `<div class="wk-wrap">${intro}${hotBlock}${comingBlock}${dayBlocks}${lastBlock}${faq}</div>`,
     ld: [crumbLd(ctx.origin, [["Home", "/"], ["Predictions", "/predictions"], ["Weekend match predictions", path]])]
   };
@@ -996,7 +997,7 @@ export function categoryPage(ctx, { cat, matches }) {
     const today = todayKey();
     let n = 0, placed = false;
     list = items.length
-      ? (weak ? `<p class="mnote show">Nothing beats the market price by a clear margin right now, so these are the closest: the matches where the model is furthest above the market's own chance. Treat them as a watch list, not a recommendation.</p>` : "")
+      ? (weak ? `<p class="mnote show">Nothing beats the market price by a clear margin right now, so these are the closest: the matches where we is furthest above the market's own chance. Treat them as a watch list, not a recommendation.</p>` : "")
         + `<div class="toolbar single"><label class="search"><span class="sr">Search teams or leagues</span><input type="search" data-search placeholder="Search a team or league" autocomplete="off"></label></div>`
         + [...byDay.entries()].map(([k, arr]) => {
           n += arr.length;
@@ -1085,9 +1086,9 @@ function leagueLede(league, matches, standings, ctx) {
   const i = seed.split("").reduce((t, c) => t + c.charCodeAt(0), 0) % 3;
   const count = n ? `${n} ${n === 1 ? "match" : "matches"}` : "no matches yet";
   const angles = [
-    `${esc(league.name)} has ${count} on our board right now.${best ? ` The strongest model pick is ${esc(best.b.label)} (${Math.round(best.b.pct)}%) in ${esc(best.m.home.name)} v ${esc(best.m.away.name)}.` : ""} Start there, then check the table below for context.`,
+    `${esc(league.name)} has ${count} on our board right now.${best ? ` The strongest our pick is ${esc(best.b.label)} (${Math.round(best.b.pct)}%) in ${esc(best.m.home.name)} v ${esc(best.m.away.name)}.` : ""} Start there, then check the table below for context.`,
     `${leader ? `${esc(leader.team)} lead on ${leader.pts} points.` : `The table is still settling.`} ${n ? `Our numbers cover ${count} across the next few days.` : "New fixtures appear here as bookmakers publish them."} Every price and pick is shown with its odds so you can judge it yourself.`,
-    `${best ? `Start with ${esc(best.m.home.name)} v ${esc(best.m.away.name)}: the model gives ${esc(best.b.label)} a ${Math.round(best.b.pct)}% chance.` : `Nothing in ${esc(league.name)} clears our threshold right now, so there are no strong picks.`} ${n ? `There are ${count} to follow.` : ""}`
+    `${best ? `Start with ${esc(best.m.home.name)} v ${esc(best.m.away.name)}: we give ${esc(best.b.label)} a ${Math.round(best.b.pct)}% chance.` : `Nothing in ${esc(league.name)} clears our threshold right now, so there are no strong picks.`} ${n ? `There are ${count} to follow.` : ""}`
   ];
   return `<p class="lede">${angles[i]}</p>`;
 }
@@ -1106,7 +1107,7 @@ function leagueFeedItem(m) {
   return `<a class="lgb-fx" ${rowAttrs(m, pk)} href="${matchPath(m)}">
     ${when}
     <span class="lgb-teams"><span>${crest(m.home)}<span class="nm">${esc(m.home.name)}</span>${scEl(m, "h")}</span><span>${crest(m.away)}<span class="nm">${esc(m.away.name)}</span>${scEl(m, "a")}</span></span>
-    <span class="lgb-read">${splitBar(mk) || ""}${tp ? `<span class="lgb-pick"><small>Model</small>${esc(tp.label)} <b>${pct}%</b>${pstEl(m, pk)}</span>` : r.state !== "pre" ? "" : `<span class="lgb-pick none">${m.odds && m.prediction ? "No clear pick" : "Odds not in yet"}</span>`}</span>
+    <span class="lgb-read">${splitBar(mk) || ""}${tp ? `<span class="lgb-pick"><small>Our pick</small>${esc(tp.label)} <b>${pct}%</b>${pstEl(m, pk)}</span>` : r.state !== "pre" ? "" : `<span class="lgb-pick none">${m.odds && m.prediction ? "No clear pick" : "Odds not in yet"}</span>`}</span>
     <span class="lgb-go" aria-hidden="true">›</span>
   </a>`;
 }
@@ -1154,15 +1155,15 @@ function leagueAbout(league, matches, rows) {
   const top3 = rows.filter((r) => r.pts !== null && r.p).slice(0, 3);
   if (top3.length === 3) parts.push(`<p>The top three are ${esc(top3[0].team)} (${top3[0].pts}), ${esc(top3[1].team)} (${top3[1].pts}) and ${esc(top3[2].team)} (${top3[2].pts}).${totGF && totP ? ` The league averages ${(totGF / (totP / 2)).toFixed(2)} goals a match so far this season.` : ""}</p>`);
   const best = matches.map((m) => ({ m, tp: topPick(m) })).filter((x) => x.tp).sort((a, b) => b.tp.pct - a.tp.pct)[0];
-  if (best) parts.push(`<p>The strongest model read in ${esc(league.name)} right now is ${esc(best.tp.label)} in ${esc(best.m.home.name)} vs ${esc(best.m.away.name)}, at ${Math.round(best.tp.pct)}%. Model chances are estimates, so treat them as a guide, not a guarantee.</p>`);
+  if (best) parts.push(`<p>Our strongest read in ${esc(league.name)} right now is ${esc(best.tp.label)} in ${esc(best.m.home.name)} vs ${esc(best.m.away.name)}, at ${Math.round(best.tp.pct)}%. Chances are estimates, so treat them as a guide, not a guarantee.</p>`);
   const clubNames = rows.length ? rows.map((r) => r.team) : [...new Set(matches.flatMap((m) => [m.home.name, m.away.name]))];
   const linked = clubNames.map((name) => ({ name, t: TEAMS.find((x) => isClub(name, x)) })).filter((x) => x.t);
   const clubLinks = linked.length >= 3 ? `<h2>Clubs in ${esc(league.name)}</h2><div class="catgrid small">${linked.map(({ t }) => `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Upcoming matches and results</span></a>`).join("")}</div>` : "";
   return `<section class="prose lgb-about"><h2>About ${esc(league.name)} predictions</h2>${parts.join("")}
-    <p>Every pick on this page comes from bookmaker odds with the margin taken out, and a model read of each match. See <a href="/how-we-predict">how we predict</a> for what the model can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>
+    <p>Every pick on this page comes from bookmaker odds with the margin taken out, and our read of each match. See <a href="/how-we-predict">how we predict</a> for what we can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>
     ${clubLinks}
     <h2>Predictions to compare for ${esc(league.name)}</h2>
-    <div class="catgrid small"><a class="catcard" href="/predictions/over-2-5-goals"><b>Over 2.5 goals</b><span>Goal-rich matches across all leagues</span></a><a class="catcard" href="/predictions/both-teams-to-score"><b>Both teams to score</b><span>Matches where both sides are likely to score</span></a><a class="catcard" href="/predictions/double-chance"><b>Double chance</b><span>Safer cover on two of three results</span></a><a class="catcard" href="/predictions/banker-picks"><b>Banker picks</b><span>The strongest model reads of the day</span></a><a class="catcard" href="/football-predictions-today"><b>Today's predictions</b><span>Every match on today's list</span></a><a class="catcard" href="/results"><b>Results</b><span>Finished matches and final scores</span></a></div>
+    <div class="catgrid small"><a class="catcard" href="/predictions/over-2-5-goals"><b>Over 2.5 goals</b><span>Goal-rich matches across all leagues</span></a><a class="catcard" href="/predictions/both-teams-to-score"><b>Both teams to score</b><span>Matches where both sides are likely to score</span></a><a class="catcard" href="/predictions/double-chance"><b>Double chance</b><span>Safer cover on two of three results</span></a><a class="catcard" href="/predictions/banker-picks"><b>Banker picks</b><span>Our strongest reads of the day</span></a><a class="catcard" href="/football-predictions-today"><b>Today's predictions</b><span>Every match on today's list</span></a><a class="catcard" href="/results"><b>Results</b><span>Finished matches and final scores</span></a></div>
   </section>`;
 }
 
@@ -1194,7 +1195,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   const nextKo = matches.filter((x) => x.ts > Date.now()).sort((a, b) => a.ts - b.ts)[0];
   const lgPicks = matches.map((m) => ({ m, tp: topPick(m) })).filter((x) => x.tp).sort((x, y) => y.tp.pct - x.tp.pct);
   const faq = [
-    [`What are the upcoming ${league.name} predictions?`, matches.length ? `${plural(matches.length, "upcoming match")} in the ${league.name} ${matches.length === 1 ? "is" : "are"} listed on this page. Odds and model chances are in for ${matches.filter((m) => m.odds && m.prediction).length} so far, and ${lgPicks.length} ${lgPicks.length === 1 ? "has" : "have"} a clear pick.` : `There are no upcoming ${league.name} matches on our list right now. This page fills in when the next fixtures are added.`],
+    [`What are the upcoming ${league.name} predictions?`, matches.length ? `${plural(matches.length, "upcoming match")} in the ${league.name} ${matches.length === 1 ? "is" : "are"} listed on this page. Odds and chances are in for ${matches.filter((m) => m.odds && m.prediction).length} so far, and ${lgPicks.length} ${lgPicks.length === 1 ? "has" : "have"} a clear pick.` : `There are no upcoming ${league.name} matches on our list right now. This page fills in when the next fixtures are added.`],
     ...(lgPicks[0] ? [[`Which ${league.name} match has the strongest pick?`, `${lgPicks[0].m.home.name} vs ${lgPicks[0].m.away.name}: "${lgPicks[0].tp.label}" at ${Math.round(lgPicks[0].tp.pct)}%${lgPicks[0].tp.odd ? ` and odds of ${fmtOdd(lgPicks[0].tp.odd)}` : ""}. It is an estimate, not a guarantee.`]] : []),
     ...(nextKo ? [[`When is the next ${league.name} match?`, `${nextKo.home.name} vs ${nextKo.away.name} on ${longDate(nextKo.ts)} at ${clock(nextKo.ts)} (${TZ_LABEL} time). Your device shows the time in your own zone.`]] : []),
     [`Are ${league.name} predictions on GoalDossier free?`, "Yes. Every prediction, odds table and the league table are free to read. The site does not take bets."]
@@ -1204,12 +1205,12 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   const body = `${crumbs([["Home", "/"], ["Leagues", "/leagues"], [league.name, path]])}
   <div class="lgb" style="--lh:${hue}">
     <header class="lgb-hero">
-      <div class="lgb-id">${lgIcon(league)}<div><small>${esc(league.cn || "")}</small><h1>${esc(league.name)} predictions today</h1><p>Odds, model chances, tips and the live table, updated through the day.</p>${nextKo ? `<p class="kickcount">Next kick-off <b data-ko="${nextKo.ts}">${clock(nextKo.ts)}</b> · ${esc(nextKo.home.name)} v ${esc(nextKo.away.name)}</p>` : ""}</div></div>
+      <div class="lgb-id">${lgIcon(league)}<div><small>${esc(league.cn || "")}</small><h1>${esc(league.name)} predictions today</h1><p>Odds, chances, tips and the live table, updated through the day.</p>${nextKo ? `<p class="kickcount">Next kick-off <b data-ko="${nextKo.ts}">${clock(nextKo.ts)}</b> · ${esc(nextKo.home.name)} v ${esc(nextKo.away.name)}</p>` : ""}</div></div>
       ${stats}
     </header>
     ${leagueLede(league, matches, standings, ctx)}
     ${notes}
-    ${best ? `<section class="lgb-strip"><h2>Strongest model picks</h2>${best}</section>` : ""}
+    ${best ? `<section class="lgb-strip"><h2>Strongest our picks</h2>${best}</section>` : ""}
     <div class="lgb-grid">
       <div class="lgb-main">
         <section class="lgb-section"><h2>Fixtures</h2>${leagueFeed(matches, recent)}</section>
@@ -1227,7 +1228,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   ${faqHtml(faq, `${league.name} predictions: frequently asked questions`)}`;
   return {
     title: fitTitle([`${league.name} Predictions Today: Odds & Tips | ${SITE_NAME}`, `${league.name} Predictions & Odds | ${SITE_NAME}`, `${league.name} Predictions`]),
-    desc: `${league.name} predictions for ${longDate(Date.now())}: ${st.f.now.length ? `${st.f.now.length} live now, ` : ""}${st.f.today.length || st.f.ahead.length} to play${st.f.best ? `, top pick ${st.f.best.label} (${Math.round(st.f.best.pct)}%)` : ""}. Odds, model chances and the league table.`,
+    desc: `${league.name} predictions for ${longDate(Date.now())}: ${st.f.now.length ? `${st.f.now.length} live now, ` : ""}${st.f.today.length || st.f.ahead.length} to play${st.f.best ? `, top pick ${st.f.best.label} (${Math.round(st.f.best.pct)}%)` : ""}. Odds, chances and the league table.`,
     path, body, noindex: [rows.length >= 4, recent.length >= 4, matches.length >= 3].filter(Boolean).length < 2, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Leagues", "/leagues"], [league.name, path]]), pageLd(ctx, { name: `${league.name} predictions`, desc: `${league.name} predictions, odds and table`, path }), faqLd(faq), ...(matches.length ? [itemListLd(ctx, `${league.name} fixtures`, matches.slice(0, 20))] : [])]
   };
 }
@@ -1239,7 +1240,7 @@ function compareTable(m) {
   const imp = (price) => (num(price) && invSum ? (1 / price / invSum) * 100 : null);
   const xg = p?.expected_goals || {};
   const rows = [
-    ["Model win chance", p ? num(p.home_win_pct) : null, p ? num(p.away_win_pct) : null, pctTxt, 1],
+    ["Win chance", p ? num(p.home_win_pct) : null, p ? num(p.away_win_pct) : null, pctTxt, 1],
     ["Market win chance", imp(o.home_win), imp(o.away_win), pctTxt, 1],
     ["Win odds", num(o.home_win), num(o.away_win), fmtOdd, -1],
     ["Expected goals", num(xg.home), num(xg.away), (v) => (v === null ? "–" : v.toFixed(1)), 1],
@@ -1251,7 +1252,7 @@ function compareTable(m) {
 }
 
 // Three stages on one page: before kick-off (the sections below), live (score and our pick right now),
-// and after full time (what the model expected against what happened).
+// and after full time (what we expected against what happened).
 const pctOf = (x) => (num(x) === null ? null : Math.round(num(x)));
 function stageBlock(m, pick, verdictState) {
   const rs = resOf(m);
@@ -1268,7 +1269,7 @@ function stageBlock(m, pick, verdictState) {
     const picked = pick ? `Our pick was ${esc(pick.label)} at ${Math.round(pick.pct)}%${pick.odd ? ` (odds ${fmtOdd(pick.odd)})` : ""}, and it ${verdictState === "won" ? "landed" : "did not land"}.` : "";
     return `<section class="block review"><h2>Expectation vs result</h2>
       <p>Final score ${rs.h}–${rs.a}. ${esc(outcome)}.</p>
-      ${fav ? `<p>Before kick-off, the model's most likely outcome was ${esc(fav[0])}, at ${fav[1]}%.</p>` : ""}
+      ${fav ? `<p>Before kick-off, our most likely outcome was ${esc(fav[0])}, at ${fav[1]}%.</p>` : ""}
       ${picked ? `<p>${picked}</p>` : ""}</section>`;
   }
   return "";
@@ -1365,7 +1366,7 @@ function leagueModules(league, matches, standings, ctx) {
       const p = m.prediction; const h = num(p.home_win_pct) || 0, d = num(p.draw_pct) || 0, a = num(p.away_win_pct) || 0; const t = h + d + a || 1;
       return `<div class="v4-fx"><div class="v4-fx-head"><span>${esc(m.home.name)} <em>v</em> ${esc(m.away.name)}</span><small class="mono">${esc(kickLabel(m.ts))}</small></div><div class="v4-chance"><i class="h" style="width:${((h / t) * 100).toFixed(1)}%"></i><i class="d" style="width:${((d / t) * 100).toFixed(1)}%"></i><i class="a" style="width:${((a / t) * 100).toFixed(1)}%"></i></div><div class="v4-legend"><span>${Math.round(h)}% ${esc(abbr(m.home.name))}</span><span>${Math.round(d)}% X</span><span>${Math.round(a)}% ${esc(abbr(m.away.name))}</span></div></div>`;
     }).join("");
-    add("model", strong >= 2 || toss >= 2 ? 6 : 3, modHtml("model", "Model chances", String(strong), "games with a side at 60%+", fx));
+    add("model", strong >= 2 || toss >= 2 ? 6 : 3, modHtml("model", "Chances", String(strong), "games with a side at 60%+", fx));
   }
 
   const finished = f.done.filter((m) => Number.isFinite(resOf(m).h) && Number.isFinite(resOf(m).a));
@@ -1397,8 +1398,8 @@ function matchModules(m, standings) {
     const mk = (price) => (1 / price) * 100;
     const gapH = num(p.home_win_pct) - mk(o.home_win), gapA = num(p.away_win_pct) - (num(o.away_win) ? mk(o.away_win) : 0);
     const side = Math.abs(gapH) >= Math.abs(gapA) ? { t: h, g: gapH, pct: num(p.home_win_pct), price: o.home_win } : { t: a, g: gapA, pct: num(p.away_win_pct), price: o.away_win };
-    if (Math.abs(side.g) >= 4) add("value", 8, modHtml("value", "Model vs price", `${Math.abs(Math.round(side.g))} pts`, `${side.t} ${side.g > 0 ? "price above our chance" : "price below our chance"}`,
-      `<div class="v4-pair"><span>Model ${Math.round(side.pct)}%</span><span>Price ${Math.round(mk(side.price))}%</span></div>`));
+    if (Math.abs(side.g) >= 4) add("value", 8, modHtml("value", "Our chance vs price", `${Math.abs(Math.round(side.g))} pts`, `${side.t} ${side.g > 0 ? "price above our chance" : "price below our chance"}`,
+      `<div class="v4-pair"><span>Our ${Math.round(side.pct)}%</span><span>Price ${Math.round(mk(side.price))}%</span></div>`));
   }
   const xg = p && p.expected_goals;
   if (xg && num(xg.home) !== null && num(xg.away) !== null) {
@@ -1542,7 +1543,7 @@ const LEAGUE_LAYOUTS = [
       const list = T.f.ahead.filter((m) => m.prediction).slice(0, 6);
       const tipped = list.filter((m) => Math.max(num(m.prediction.home_win_pct) || 0, num(m.prediction.away_win_pct) || 0, num(m.prediction.draw_pct) || 0) >= 60).length;
       const tossed = list.filter((m) => Math.max(num(m.prediction.home_win_pct) || 0, num(m.prediction.away_win_pct) || 0, num(m.prediction.draw_pct) || 0) < 45).length;
-      const capFx = `<p class="v4-cap">${list.length} ${list.length === 1 ? "game" : "games"} still to play with a model chance. ${tipped} clearly one-sided, ${tossed} close to a coin toss.</p>`;
+      const capFx = `<p class="v4-cap">${list.length} ${list.length === 1 ? "game" : "games"} still to play with a chance. ${tipped} clearly one-sided, ${tossed} close to a coin toss.</p>`;
       return `<div class="v4-fixtures">${list.map((m) => {
         const p = m.prediction, h = num(p.home_win_pct) || 0, d = num(p.draw_pct) || 0, a = num(p.away_win_pct) || 0, t = h + d + a || 1, top = Math.max(h, d, a);
         const tag = top < 45 ? `<em class="v4-tag toss">coin toss</em>` : top >= 60 ? `<em class="v4-tag sure">one-sided</em>` : "";
@@ -1577,8 +1578,8 @@ const MATCH_LAYOUTS = [
     score: (m) => { const p = m.prediction, o = m.odds; const gap = num(p.home_win_pct) - (100 / o.home_win); return Math.abs(gap) >= 4 ? 8 : 0; },
     render: (m) => {
       const p = m.prediction, o = m.odds, model = num(p.home_win_pct), price = 100 / o.home_win;
-      return `<div class="v4-pscale"><span class="v4-pm model" style="left:${barPct(model, 100)}"><b>Model ${Math.round(model)}%</b></span><span class="v4-pm price" style="left:${barPct(price, 100)}"><b>Price ${Math.round(price)}%</b></span><i class="v4-pbar" style="left:${barPct(Math.min(model, price), 100)};width:${(Math.abs(model - price) / 100 * 100).toFixed(1)}%"></i></div>
-      <p class="v4-cap">The model has ${esc(m.home.name)} at ${Math.round(model)}% to win and the price implies ${Math.round(price)}%, a gap of ${Math.abs(Math.round(model - price))} points${model > price ? ", in the model's favour" : ", against the model"}.</p>`;
+      return `<div class="v4-pscale"><span class="v4-pm model" style="left:${barPct(model, 100)}"><b>Our ${Math.round(model)}%</b></span><span class="v4-pm price" style="left:${barPct(price, 100)}"><b>Price ${Math.round(price)}%</b></span><i class="v4-pbar" style="left:${barPct(Math.min(model, price), 100)};width:${(Math.abs(model - price) / 100 * 100).toFixed(1)}%"></i></div>
+      <p class="v4-cap">We have ${esc(m.home.name)} at ${Math.round(model)}% to win and the price implies ${Math.round(price)}%, a gap of ${Math.abs(Math.round(model - price))} points${model > price ? ", in our favour" : ", against us"}.</p>`;
     } },
   { key: "goals",
     need: (m) => { const xg = m.prediction && m.prediction.expected_goals; return xg && num(xg.home) !== null && num(xg.away) !== null ? true : null; },
@@ -1586,7 +1587,7 @@ const MATCH_LAYOUTS = [
     render: (m) => {
       const xg = m.prediction.expected_goals, hv = num(xg.home), av = num(xg.away), max = Math.max(hv, av, 1);
       return `<div class="v4-twin"><div class="v4-tr"><span>${esc(m.home.name)}</span><span class="v4-tbar"><i style="width:${barPct(hv, max)}"></i></span><b class="mono">${hv.toFixed(1)}</b></div><div class="v4-tr away"><span>${esc(m.away.name)}</span><span class="v4-tbar"><i style="width:${barPct(av, max)}"></i></span><b class="mono">${av.toFixed(1)}</b></div></div>
-      <p class="v4-cap">The model expects ${(hv + av).toFixed(1)} goals in all: ${hv.toFixed(1)} from ${esc(m.home.name)} and ${av.toFixed(1)} from ${esc(m.away.name)}.</p>`;
+      <p class="v4-cap">We expect ${(hv + av).toFixed(1)} goals in all: ${hv.toFixed(1)} from ${esc(m.home.name)} and ${av.toFixed(1)} from ${esc(m.away.name)}.</p>`;
     } },
   { key: "toss",
     need: (m) => (m.prediction ? true : null),
@@ -1595,7 +1596,7 @@ const MATCH_LAYOUTS = [
       const p = m.prediction, h = num(p.home_win_pct) || 0, a = num(p.away_win_pct) || 0, d = num(p.draw_pct) || 0;
       const angle = (-90 + ((h - a) / 100) * 90).toFixed(1);
       return `<div class="v4-gauge"><svg viewBox="0 0 200 110" role="img" aria-label="Win balance"><path d="M10 100 A90 90 0 0 1 190 100" class="v4-arc"/><line x1="100" y1="100" x2="100" y2="22" class="v4-needle" style="transform-origin:100px 100px;transform:rotate(${angle}deg)"/><circle cx="100" cy="100" r="6" class="v4-hub"/></svg><div class="v4-gl"><span>${esc(abbr(m.home.name))} ${Math.round(h)}%</span><span>Draw ${Math.round(d)}%</span><span>${esc(abbr(m.away.name))} ${Math.round(a)}%</span></div></div>
-      <p class="v4-cap">${Math.max(h, d, a) < 45 ? "No side clears 45%, so the model sees this as close to even." : `The most likely result is ${Math.max(h, d, a) === h ? esc(m.home.name) + " to win" : Math.max(h, d, a) === a ? esc(m.away.name) + " to win" : "a draw"} at ${Math.round(Math.max(h, d, a))}%.`}</p>`;
+      <p class="v4-cap">${Math.max(h, d, a) < 45 ? "No side clears 45%, so we sees this as close to even." : `The most likely result is ${Math.max(h, d, a) === h ? esc(m.home.name) + " to win" : Math.max(h, d, a) === a ? esc(m.away.name) + " to win" : "a draw"} at ${Math.round(Math.max(h, d, a))}%.`}</p>`;
     } },
 ];
 
@@ -1613,7 +1614,7 @@ function matchLayoutHtml(m, standings) {
   cands.sort((a, b) => b.s - a.s);
   const pick = cands[0];
   const inner = pick.L.key === "stakes" ? pick.L.render(m, pick.x) : pick.L.render(m);
-  return `<section class="block v4-mlayout v4-m-${pick.L.key}"><div class="v4-mlab">${esc(pick.L.key === "stakes" ? "Table stakes" : pick.L.key === "price" ? "Price vs model" : pick.L.key === "goals" ? "Expected goals" : "Win balance")}</div>${inner}</section>`;
+  return `<section class="block v4-mlayout v4-m-${pick.L.key}"><div class="v4-mlab">${esc(pick.L.key === "stakes" ? "Table stakes" : pick.L.key === "price" ? "Price vs our chance" : pick.L.key === "goals" ? "Expected goals" : "Win balance")}</div>${inner}</section>`;
 }
 
 function leaguePulse(league, matches, standings, ctx) {
@@ -1653,7 +1654,7 @@ function nextLine(team, n) {
   const opp = home ? n.away.name : n.home.name;
   const p = n.prediction;
   const chance = p ? Math.round(home ? num(p.home_win_pct) : num(p.away_win_pct)) : null;
-  return `<div class="v4-next"><small>${esc(team)} next</small><b>${home ? "" : "at "}${esc(opp)}${home ? " (home)" : ""}</b><span>${esc(shortDate(n.ts))} · ${esc(clock(n.ts))}${chance !== null ? ` · model ${chance}% for ${esc(team)}` : ""}</span></div>`;
+  return `<div class="v4-next"><small>${esc(team)} next</small><b>${home ? "" : "at "}${esc(opp)}${home ? " (home)" : ""}</b><span>${esc(shortDate(n.ts))} · ${esc(clock(n.ts))}${chance !== null ? ` · ${chance}% for ${esc(team)}` : ""}</span></div>`;
 }
 
 function matchStageHtml(m, standings, nextFor) {
@@ -1673,20 +1674,20 @@ function matchStageHtml(m, standings, nextFor) {
     const form = (team) => { const r = rows.find((x) => x.team === team); return r && typeof r.form === "string" ? [...r.form.slice(-5).toUpperCase()].map((c) => `<i class="${c === "W" ? "w" : c === "D" ? "d" : "l"}"></i>`).join("") : ""; };
     const fh = form(m.home.name), fa = form(m.away.name);
     body = `${fh || fa ? `<div class="v4-formpair"><div><small>${esc(m.home.name)}</small><span class="v4-dots">${fh}</span></div><div class="right"><small>${esc(m.away.name)}</small><span class="v4-dots">${fa}</span></div></div>` : ""}
-      ${totalXg !== null ? `<p class="v4-cap">The model expects ${totalXg.toFixed(1)} goals in this match.</p>` : ""}`;
+      ${totalXg !== null ? `<p class="v4-cap">We expect ${totalXg.toFixed(1)} goals in this match.</p>` : ""}`;
   } else if (stage === "live") {
     title = "In play";
     const minuteNote = rs.label ? esc(rs.label) : "In play";
     const goals = (rs.h ?? 0) + (rs.a ?? 0);
     body = `<div class="v4-score"><b>${rs.h ?? "–"}</b><span>${esc(m.home.name)}</span><span>${esc(m.away.name)}</span><b>${rs.a ?? "–"}</b></div>
-      <p class="v4-cap">${minuteNote}. ${totalXg !== null ? `${goals} goal${goals === 1 ? "" : "s"} so far against ${totalXg.toFixed(1)} the model expected for the full game.` : ""}${ps ? ` Our pick is ${ps === "on" ? "winning" : ps === "off" ? "losing" : "still open"}.` : ""}</p>`;
+      <p class="v4-cap">${minuteNote}. ${totalXg !== null ? `${goals} goal${goals === 1 ? "" : "s"} so far against ${totalXg.toFixed(1)} we expected for the full game.` : ""}${ps ? ` Our pick is ${ps === "on" ? "winning" : ps === "off" ? "losing" : "still open"}.` : ""}</p>`;
   } else if (stage === "ht") {
     title = "Half-time";
     const lead = rs.h > rs.a ? m.home.name : rs.a > rs.h ? m.away.name : null;
     const trail = lead ? (lead === m.home.name ? m.away.name : m.home.name) : null;
     const remaining = totalXg !== null ? Math.max(0, totalXg - ((rs.h ?? 0) + (rs.a ?? 0))) : null;
     body = `<div class="v4-score"><b>${rs.h ?? "–"}</b><span>${esc(m.home.name)}</span><span>${esc(m.away.name)}</span><b>${rs.a ?? "–"}</b></div>
-      <p class="v4-cap">${lead ? `${esc(lead)} lead, so ${esc(trail)} need to change the game in the second half.` : "Level at the break."}${remaining !== null ? ` The model had about ${remaining.toFixed(1)} goals left in the match from this point.` : ""}${ps ? ` Our pick is ${ps === "on" ? "winning" : ps === "off" ? "losing" : "still open"}.` : ""}</p>`;
+      <p class="v4-cap">${lead ? `${esc(lead)} lead, so ${esc(trail)} need to change the game in the second half.` : "Level at the break."}${remaining !== null ? ` We had about ${remaining.toFixed(1)} goals left in the match from this point.` : ""}${ps ? ` Our pick is ${ps === "on" ? "winning" : ps === "off" ? "losing" : "still open"}.` : ""}</p>`;
   } else if (stage === "ft") {
     title = "Full-time";
     const ta = rows.length ? tableAfter(m, rows, rs.h, rs.a) : null;
@@ -1695,7 +1696,7 @@ function matchStageHtml(m, standings, nextFor) {
     const total = (rs.h ?? 0) + (rs.a ?? 0);
     const verdict = pick ? (ps === "won" ? "Our pick landed." : "Our pick did not land.") : "";
     body = `<div class="v4-score"><b>${rs.h}</b><span>${esc(m.home.name)}</span><span>${esc(m.away.name)}</span><b>${rs.a}</b></div>
-      <p class="v4-cap">${esc(outcome(rs.h, rs.a))}. ${likely ? `Before kick-off the model's most likely result was ${esc(likely[0])} at ${Math.round(likely[1])}%.` : ""} ${totalXg !== null ? `${total} goals against ${totalXg.toFixed(1)} expected.` : ""} ${verdict}</p>
+      <p class="v4-cap">${esc(outcome(rs.h, rs.a))}. ${likely ? `Before kick-off our most likely result was ${esc(likely[0])} at ${Math.round(likely[1])}%.` : ""} ${totalXg !== null ? `${total} goals against ${totalXg.toFixed(1)} expected.` : ""} ${verdict}</p>
       ${ta ? `<div class="v4-table-after"><div><small>${esc(m.home.name)}</small><b>${ta.home.before} → ${ta.home.after}</b><span>${ta.home.pts} pts</span></div><div class="right"><small>${esc(m.away.name)}</small><b>${ta.away.before} → ${ta.away.after}</b><span>${ta.away.pts} pts</span></div></div>` : ""}`;
   }
   if (!body && stage === "pre") body = "";
@@ -1711,18 +1712,18 @@ function matchFaq(m) {
   const who = b ? (b.k === "X" ? "a draw" : b.k === "1" ? m.home.name : m.away.name) : "";
   const qa = [];
   qa.push([`When does ${m.home.name} vs ${m.away.name} kick off?`, `${longDate(m.ts)} at ${clock(m.ts)} (${TZ_LABEL || "site"} time). Times change if the fixture is moved, so check the league page before you act on it.`]);
-  if (b) qa.push([`What is the prediction for ${m.home.name} vs ${m.away.name}?`, `The model's strongest outcome is ${who} at ${Math.round(b.pct)}%.${b.odd ? ` The market price is ${fmtOdd(b.odd)}.` : ""} It is a probability estimate, not a guarantee.`]);
+  if (b) qa.push([`What is the prediction for ${m.home.name} vs ${m.away.name}?`, `Our strongest outcome is ${who} at ${Math.round(b.pct)}%.${b.odd ? ` The market price is ${fmtOdd(b.odd)}.` : ""} It is a probability estimate, not a guarantee.`]);
   if (b && b.odd) {
     const e = edgeOf(b.pct, b.odd);
-    qa.push([`Is the price on ${who} good value?`, e === null ? "There is not enough price information to judge that yet." : e >= 0.06 ? `On our numbers the price is higher than the chance suggests, an edge of about +${(e * 100).toFixed(1)}%. Value is still no guarantee of a win.` : e <= -0.08 ? `The price is shorter than the model's chance, so the bookmaker already thinks the result is likely. There is little value in it.` : `The price is close to the model's chance, so the market and our numbers agree.`]);
+    qa.push([`Is the price on ${who} good value?`, e === null ? "There is not enough price information to judge that yet." : e >= 0.06 ? `On our numbers the price is higher than the chance suggests, an edge of about +${(e * 100).toFixed(1)}%. Value is still no guarantee of a win.` : e <= -0.08 ? `The price is shorter than our chance, so the bookmaker already thinks the result is likely. There is little value in it.` : `The price is close to our chance, so the market and our numbers agree.`]);
   }
-  if (p && num(p.over_25_pct) !== null) qa.push([`Will ${m.home.name} vs ${m.away.name} have over 2.5 goals?`, `The model gives over 2.5 goals a ${Math.round(p.over_25_pct)}% chance${num(o.over_25_goals) ? ` at odds of ${fmtOdd(o.over_25_goals)}` : ""}, so under 2.5 is ${Math.round(100 - p.over_25_pct)}%.${p.expected_goals && num(p.expected_goals.home) !== null ? ` Expected goals are ${num(p.expected_goals.home).toFixed(1)} for ${m.home.name} and ${num(p.expected_goals.away).toFixed(1)} for ${m.away.name}.` : ""}`]);
-  if (p && num(p.btts_yes_pct) !== null) qa.push([`Will both teams score in ${m.home.name} vs ${m.away.name}?`, `The model gives both teams to score a ${Math.round(p.btts_yes_pct)}% chance${num(o.btts_yes) ? ` at odds of ${fmtOdd(o.btts_yes)}` : ""}.`]);
-  if (p && p.most_likely_score) qa.push([`What scoreline does the model expect?`, `The most likely single scoreline is ${p.most_likely_score}. Most matches end with a different score, so treat it as the centre of the range, not a prediction.`]);
+  if (p && num(p.over_25_pct) !== null) qa.push([`Will ${m.home.name} vs ${m.away.name} have over 2.5 goals?`, `We give over 2.5 goals a ${Math.round(p.over_25_pct)}% chance${num(o.over_25_goals) ? ` at odds of ${fmtOdd(o.over_25_goals)}` : ""}, so under 2.5 is ${Math.round(100 - p.over_25_pct)}%.${p.expected_goals && num(p.expected_goals.home) !== null ? ` Expected goals are ${num(p.expected_goals.home).toFixed(1)} for ${m.home.name} and ${num(p.expected_goals.away).toFixed(1)} for ${m.away.name}.` : ""}`]);
+  if (p && num(p.btts_yes_pct) !== null) qa.push([`Will both teams score in ${m.home.name} vs ${m.away.name}?`, `We give both teams to score a ${Math.round(p.btts_yes_pct)}% chance${num(o.btts_yes) ? ` at odds of ${fmtOdd(o.btts_yes)}` : ""}.`]);
+  if (p && p.most_likely_score) qa.push([`What scoreline does we expect?`, `The most likely single scoreline is ${p.most_likely_score}. Most matches end with a different score, so treat it as the centre of the range, not a prediction.`]);
   return qa;
 }
 
-// Model vs market: the model's share of each outcome against the bookmaker price with the margin removed.
+// Model vs market: our share of each outcome against the bookmaker price with the margin removed.
 function modelVsMarket(m) {
   const p = m.prediction, o = m.odds || {};
   if (!p || !o.home_win || !o.draw || !o.away_win) return "";
@@ -1734,7 +1735,7 @@ function modelVsMarket(m) {
     ${rows.map(([n, a, b]) => `<div class="mvm-row"><span class="mvm-n">${esc(n)}</span>
       <span class="mvm-bars" aria-hidden="true"><i class="mv-m" style="width:${Math.round(a)}%"></i><i class="mv-k" style="width:${Math.round(b)}%"></i></span>
       <b class="mvm-v">${Math.round(a)}%<small> vs ${Math.round(b)}%</small></b></div>`).join("")}
-    <p class="mvm-key"><i class="mv-m"></i> Model <i class="mv-k"></i> Market (margin removed)</p>
+    <p class="mvm-key"><i class="mv-m"></i> Our numbers <i class="mv-k"></i> Market (margin removed)</p>
   </section>`;
 }
 
@@ -1855,11 +1856,11 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
     if (leader && leader !== row) t += ` The leaders, ${leader.team}, have ${leader.pts}.`;
     paras.push(t);
   }
-  if (!row && knownLeague) paras.push(`${team.name} play in the ${knownLeague.name}. Open the ${knownLeague.name} page for the table, fixtures and model picks across the league.`);
+  if (!row && knownLeague) paras.push(`${team.name} play in the ${knownLeague.name}. Open the ${knownLeague.name} page for the table, fixtures and our picks across the league.`);
   if (playedCount) paras.push(`Across the last ${Math.min(10, playedCount)} finished matches the club scored ${goalsFor} and conceded ${goalsAgainst}${form.length ? `. The last ${form.length} results, most recent first, read ${form.join(" ")} (W win, D draw, L loss)` : ""}.`);
   if (next) paras.push(`The next match on our list is ${next.home.name} vs ${next.away.name} in the ${next.league.name}, at ${shortDate(next.ts)}.`);
   else paras.push(`No upcoming ${team.name} match is on our list right now. New fixtures appear as the feed adds them.`);
-  const overview = paras.length ? paras.map((t) => `<p>${esc(t)}</p>`).join("") : `<p>${esc(team.name)} is on our list of popular clubs. Fixtures, results and model picks appear here as the feed adds them.</p>`;
+  const overview = paras.length ? paras.map((t) => `<p>${esc(t)}</p>`).join("") : `<p>${esc(team.name)} is on our list of popular clubs. Fixtures, results and our picks appear here as the feed adds them.</p>`;
 
   const lines = teamStoryLines(team.name, recent, next, row, (n) => isClub(n, team), tableInfo ? tableInfo.rows : []);
   const notes = lines.length ? `<section class="prose"><h2>${esc(team.name)} right now</h2>${lines.map((t) => `<p>${esc(t)}</p>`).join("")}</section>` : "";
@@ -1880,24 +1881,24 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
     [`Are ${team.name} predictions free on ${SITE_NAME}?`, `Yes. Every ${team.name} prediction, odds comparison and table is free to read. ${SITE_NAME} does not take bets, and predictions are estimates, not guarantees.`]
   ];
   const body = `${crumbs([["Home", "/"], ["Teams", "/teams"], [team.name, path]])}
-  ${pageHead(`${team.name} predictions`, esc(`${team.name} fixtures, results, league position, form and model picks.`))}
+  ${pageHead(`${team.name} predictions`, esc(`${team.name} fixtures, results, league position, form and our picks.`))}
   <section class="prose"><h2>About ${esc(team.name)}</h2>${overview}</section>
   ${factsBlock}
   ${info && info.description ? `<section class="prose"><h2>About ${esc(team.name)}: club history</h2>${info.badge ? `<p><img src="${esc(info.badge)}" alt="${esc(team.name)} badge" width="96" height="96" loading="lazy"></p>` : ""}<p>${esc(info.description)}</p>${info.capacity ? `<p>Stadium capacity: ${Number(info.capacity).toLocaleString("en-GB")}.</p>` : ""}<p class="src">Club details from TheSportsDB.</p></section>` : ""}
   ${notes}
   ${tableBlock}
   ${formBlock}
-  ${picks.length ? `<section class="block"><div class="block-head"><h2>${esc(team.name)}: strongest model picks</h2></div><div class="catgrid small">${picks.map((x) => `<a class="catcard" href="${matchPath(x.m)}"><b>${esc(x.m.home.name)} vs ${esc(x.m.away.name)}</b><span>${esc(x.tp.label)} · ${Math.round(x.tp.pct)}% model</span></a>`).join("")}</div></section>` : ""}
+  ${picks.length ? `<section class="block"><div class="block-head"><h2>${esc(team.name)}: strongest our picks</h2></div><div class="catgrid small">${picks.map((x) => `<a class="catcard" href="${matchPath(x.m)}"><b>${esc(x.m.home.name)} vs ${esc(x.m.away.name)}</b><span>${esc(x.tp.label)} · ${Math.round(x.tp.pct)}%</span></a>`).join("")}</div></section>` : ""}
   <section class="block"><div class="block-head"><h2>Upcoming ${esc(team.name)} matches</h2></div>${upcoming.length ? upcoming.map(matchRow).join("") : `<div class="empty">No upcoming matches on our list yet.</div>`}</section>
   ${teamNumbersHtml(team, past)}${recent.length ? `<section class="block"><div class="block-head"><h2>Recent ${esc(team.name)} results</h2></div><div class="catgrid small">${recent.slice(0, 10).map((m) => `<a class="catcard" href="${matchPath(m)}"><b>${esc(m.home.name)} ${m.score.home}-${m.score.away} ${esc(m.away.name)}</b><span>${esc(m.league.name)} · ${shortDate(m.ts)}</span></a>`).join("")}</div></section>` : ""}
-  <section class="prose"><h2>How to read ${esc(team.name)} predictions</h2><p>Each pick comes from bookmaker odds with the margin taken out, and a model read of the match. Predictions are estimates, not guarantees. See <a href="/how-we-predict">how we predict</a> for what the model can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>${leagues.length ? `<p>On our list, ${esc(team.name)} appear in ${leagues.map((l) => esc(l)).join(" and ")}.</p>` : ""}</section>
+  <section class="prose"><h2>How to read ${esc(team.name)} predictions</h2><p>Each pick comes from bookmaker odds with the margin taken out, and our read of the match. Predictions are estimates, not guarantees. See <a href="/how-we-predict">how we predict</a> for what we can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>${leagues.length ? `<p>On our list, ${esc(team.name)} appear in ${leagues.map((l) => esc(l)).join(" and ")}.</p>` : ""}</section>
   ${faqHtml(faq, `${team.name}: frequently asked questions`)}
   ${matesBlock}
   <section class="block"><div class="block-head"><h2>Keep browsing</h2></div><div class="catgrid small"><a class="catcard" href="/football-predictions-today"><b>Today's predictions</b><span>Every match on today's list</span></a><a class="catcard" href="/football-predictions-tomorrow"><b>Tomorrow's predictions</b><span>Every match on tomorrow's list</span></a><a class="catcard" href="/results"><b>Results</b><span>Finished matches and final scores</span></a><a class="catcard" href="/teams"><b>All club pages</b><span>Every popular club we cover</span></a></div></section>`;
   const indexable = [!!tableInfo, playedCount >= 3, upcoming.length > 0].filter(Boolean).length >= 2;
   return {
     title: `${team.name} Predictions, Fixtures and Results | ${SITE_NAME}`,
-    desc: `${team.name} football predictions: ${tableInfo ? `${ordinal(tableInfo.idx + 1)} in the ${tableInfo.league.name}, ` : ""}${next ? `next match ${next.home.name} vs ${next.away.name}, ` : ""}recent results, form and model picks.`,
+    desc: `${team.name} football predictions: ${tableInfo ? `${ordinal(tableInfo.idx + 1)} in the ${tableInfo.league.name}, ` : ""}${next ? `next match ${next.home.name} vs ${next.away.name}, ` : ""}recent results, form and our picks.`,
     path, body, noindex: !indexable,
     ld: [crumbLd(ctx.origin, [["Home", "/"], ["Teams", "/teams"], [team.name, path]]), faqLd(faq), { "@context": "https://schema.org", "@type": "SportsTeam", name: team.name, sport: "Soccer", url: ctx.origin + path, ...(team.city ? { location: { "@type": "Place", name: team.city } } : {}), ...(team.founded ? { foundingDate: String(team.founded) } : {}) }]
   };
@@ -1905,9 +1906,9 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
 
 export function teamsIndexPage(ctx, { teams }) {
   const body = `${crumbs([["Home", "/"], ["Teams", "/teams"]])}
-  ${pageHead("Football team predictions", "Pick a club for its upcoming matches, model picks and recent results.")}
+  ${pageHead("Football team predictions", "Pick a club for its upcoming matches, our picks and recent results.")}
   <div class="catgrid small">${teams.map((t) => `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Predictions and results</span></a>`).join("")}</div>`;
-  return { title: `Football Team Predictions, Odds & Results | ${SITE_NAME}`, desc: "Team pages for popular clubs such as Arsenal, Chelsea, Real Madrid and Barcelona: upcoming matches, model picks, odds and recent results.", path: "/teams", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Teams", "/teams"]])] };
+  return { title: `Football Team Predictions, Odds & Results | ${SITE_NAME}`, desc: "Team pages for popular clubs such as Arsenal, Chelsea, Real Madrid and Barcelona: upcoming matches, our picks, odds and recent results.", path: "/teams", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Teams", "/teams"]])] };
 }
 
 // Recent form (last five results for each side) and the last meetings between the two teams.
@@ -1945,7 +1946,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   const h1 = `${m.home.name} vs ${m.away.name} prediction, odds and tips`;
   const pbar = (label, pct, cls) => num(pct) === null ? "" : `<div class="pbar ${cls}"><span class="lbl">${esc(label)}</span><span class="bar"><i style="width:${Math.min(100, Math.round(pct))}%"></i></span><b>${Math.round(pct)}%</b></div>`;
   const groupBlock = (title, list) => {
-    const cells = list.filter((d) => num(d.odd) && d.odd > 1).map((d) => `<div class="mkcell">${oddBtn(m, d)}${num(d.pct) !== null ? `<small>Model ${Math.round(d.pct)}%</small>` : ""}</div>`).join("");
+    const cells = list.filter((d) => num(d.odd) && d.odd > 1).map((d) => `<div class="mkcell">${oddBtn(m, d)}${num(d.pct) !== null ? `<small>${Math.round(d.pct)}%</small>` : ""}</div>`).join("");
     return cells ? `<div class="mkgroup"><h3>${title}</h3><div class="mkgrid">${cells}</div></div>` : "";
   };
   const story = matchStory(m, past, standings, topPick(m), { same: sameClub, ordinal, fmtOdd });
@@ -1957,7 +1958,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   const dataBlocks = [!!m.odds?.home_win, !!((past?.homeForm || []).length || (past?.awayForm || []).length), !!(past?.meetings || []).length, !!standings].filter(Boolean).length;
   const thin = !keepIndex && (dataBlocks < 3 || story.facts < 2);
   const faq = [];
-  const keep = [...(m.res && (m.res.state === "ft" || m.res.state === "post") ? [["Results archive", `/results/archive/${dayKey(m.ts)}`, "Every match played that day"]] : []), ["Today's predictions", "/football-predictions-today", "Every match on today's list"], ["Tomorrow's predictions", "/football-predictions-tomorrow", "Every match on tomorrow's list"], ["Results", "/results", "Finished matches and how picks landed"], ["Track record", "/track-record", "Every settled pick the site keeps"], ["How we predict", "/how-we-predict", "How the model works and what it cannot do"]];
+  const keep = [...(m.res && (m.res.state === "ft" || m.res.state === "post") ? [["Results archive", `/results/archive/${dayKey(m.ts)}`, "Every match played that day"]] : []), ["Today's predictions", "/football-predictions-today", "Every match on today's list"], ["Tomorrow's predictions", "/football-predictions-tomorrow", "Every match on tomorrow's list"], ["Results", "/results", "Finished matches and how picks landed"], ["Track record", "/track-record", "Every settled pick the site keeps"], ["How we predict", "/how-we-predict", "How we works and what it cannot do"]];
   const clubs = isWomens(m) ? [] : TEAMS.filter((t) => isClub(m.home.name, t) || isClub(m.away.name, t));
   const body = `${crumbs([["Home", "/"], [m.league.name, lgHref], [`${m.home.name} vs ${m.away.name}`, path]])}
   <header class="mh5">
@@ -1969,17 +1970,17 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
       <div class="mh5-t">${crest(m.away)}<span>${esc(m.away.name)}</span></div>
     </div>
   </header>
-  ${bs ? `<section class="vd5" aria-label="Our pick"><div class="vd5-main"><small>Our pick</small><h2>${esc(bs.label)}</h2><p>${Math.round(bs.pct)}% model chance${vs !== null && vs !== undefined ? `, ${Math.round(vs)}% market chance` : ""}</p>${rule(bs.pct, vs)}</div><div class="vd5-side">${bs.odd ? `<div><small>Odds</small><b>${fmtOdd(bs.odd)}</b></div>` : ""}${verdictState ? `<div><small>Result</small><span class="pst ${verdictState}">${PICK_TXT[verdictState]}</span></div>` : ""}</div></section>` : ""}
+  ${bs ? `<section class="vd5" aria-label="Our pick"><div class="vd5-main"><small>Our pick</small><h2>${esc(bs.label)}</h2><p>${Math.round(bs.pct)}% chance${vs !== null && vs !== undefined ? `, ${Math.round(vs)}% market chance` : ""}</p>${rule(bs.pct, vs)}</div><div class="vd5-side">${bs.odd ? `<div><small>Odds</small><b>${fmtOdd(bs.odd)}</b></div>` : ""}${verdictState ? `<div><small>Result</small><span class="pst ${verdictState}">${PICK_TXT[verdictState]}</span></div>` : ""}</div></section>` : ""}
   ${sponsorSlot("match")}
   ${stageBlock(m, bs, verdictState)}
   <div class="m30"><div class="m30-a">${p ? `<section class="block"><h2>Who will win? Win probability</h2>${pbar(m.home.name, p.home_win_pct, "h")}${pbar("Draw", p.draw_pct, "d")}${pbar(m.away.name, p.away_win_pct, "a")}</section>` : ""}${modelVsMarket(m)}</div>
-  <div class="m30-b"><section class="block"><h2>Odds and model chances</h2><p class="mnote show">Tap a price to add it to your pick slip.</p>
+  <div class="m30-b"><section class="block"><h2>Odds and chances</h2><p class="mnote show">Tap a price to add it to your pick slip.</p>
     ${groupBlock("Match result", mk["1x2"])}${groupBlock("Goals", mk.goals)}${groupBlock("Both teams to score", mk.btts)}${groupBlock("Double chance <small>(calculated)</small>", mk.dc)}
   </section></div></div>
-  ${formBlockHtml(m, past)}${compareTable(m) ? `<section class="block"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: head-to-head numbers</h2><div class="tablewrap">${compareTable(m)}</div><p class="mnote show">The brighter side leads on that line. Edge is model chance × odds − 1.</p></section>` : ""}
+  ${formBlockHtml(m, past)}${compareTable(m) ? `<section class="block"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: head-to-head numbers</h2><div class="tablewrap">${compareTable(m)}</div><p class="mnote show">The brighter side leads on that line. Edge is chance × odds − 1.</p></section>` : ""}
   ${matchStageHtml(m, standings, nextFor)}
   ${matchLayoutHtml(m, standings)}
-  ${venueHtml(m)}<section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${storyHtml}<p class="an5-u">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
+  ${venueHtml(m)}<section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${storyHtml}${clinicalHtml(m, past, standings, [])}<p class="an5-u">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
   ${articleLinkFor(m, ctx)}
   ${faq.length ? faqHtml(faq, `${m.home.name} vs ${m.away.name}: questions and answers`) : ""}
   ${joinBlock()}
@@ -2140,7 +2141,7 @@ export function slipPage(ctx) {
     <div class="cr-folder">
       <p class="cr-kick">Free &middot; no sign-up &middot; no guarantees</p>
       <h1>The Case Room</h1>
-      <p class="cr-lede">Every slip is a case file. Choose a target, pick your own games or paste a slip someone sent you. The Case Room reads today's and tomorrow's games that have prices and a model chance, then shows the real chance of the whole slip, its weakest game and a softer swap.</p>
+      <p class="cr-lede">Every slip is a case file. Choose a target, pick your own games or paste a slip someone sent you. The Case Room reads today's and tomorrow's games that have prices and a chance, then shows the real chance of the whole slip, its weakest game and a softer swap.</p>
       <div class="cr-cta"><button type="button" class="cr-btn cr-btn-ink" id="crOpen">Open a case</button><button type="button" class="cr-btn" id="crOpenPaste">Check a slip I was sent</button></div>
       <ul class="cr-points"><li><b>Real chance</b><span>Every game's chance multiplied together.</span></li><li><b>Weakest game</b><span>The leg most likely to break the slip.</span></li><li><b>Softer swap</b><span>A safer replacement for that leg.</span></li><li><b>100 tries</b><span>What the slip returns over 100 imagined tries.</span></li></ul>
       <div id="sbGlance" class="cr-side"></div>
@@ -2181,7 +2182,7 @@ export function advertisePage(ctx) {
   ${facts.length ? `<section class="sec"><h2>Audience</h2><dl class="hz-stats">${facts.map(([n, l]) => `<div><dt>${esc(n)}</dt><dd>${esc(l)}</dd></div>`).join("")}</dl>${kit.updated ? `<p class="sec-sub">Figures from our own analytics, ${esc(kit.updated)}.</p>` : ""}</section>` : ""}
   <section class="sec" aria-labelledby="h-pl"><div class="sec-h"><h2 id="h-pl">Placements</h2></div><div class="pl5">${PLACEMENTS.map((x) => `<article class="pl5-c">${preview(x.slot)}<h3>${esc(x.name)}</h3><p>${esc(x.where)}</p><small>Best size: ${esc(x.size)}</small></article>`).join("")}</div></section>
   <section class="prose"><h2>How sponsorship works here</h2>
-    <p>Every sponsor is labelled Sponsored, and links carry the rel="sponsored" tag that Google asks for on paid placements. Sponsors never change a prediction, a percentage or the track record. The model runs on odds and data, and a sponsor cannot touch it.</p>
+    <p>Every sponsor is labelled Sponsored, and links carry the rel="sponsored" tag that Google asks for on paid placements. Sponsors never change a prediction, a percentage or the track record. We runs on odds and data, and a sponsor cannot touch it.</p>
     <p>GoalDossier is for adults. Every page carries an 18+ notice and a responsible gambling message, and gambling brands must be licensed where they operate. We reserve the right to decline a brand.</p>
     <h2>What to send us</h2>
     <p>Your brand name, the link you want visitors to land on, a short line of copy, a logo or banner in the size above, the dates you want, and the markets you serve. We will reply with availability and a price.</p></section>`;

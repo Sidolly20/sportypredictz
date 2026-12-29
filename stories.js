@@ -54,7 +54,7 @@ async function settledPicks(from, to) {
     return result ? { ...p, h: g.score.home, a: g.score.away, result } : p;
   });
 }
-const pickLine = (p) => `Before kick-off our pick for ${p.home} v ${p.away} was "${p.label}" at ${p.pct}% model chance${p.odd ? `, price ${p.odd}` : ""}`;
+const pickLine = (p) => `Before kick-off our pick for ${p.home} v ${p.away} was "${p.label}" at ${p.pct}% chance${p.odd ? `, price ${p.odd}` : ""}`;
 
 // ---------- story builders: each returns a list of { key, kind, brief, facts, min, art } ----------
 
@@ -160,7 +160,7 @@ async function preview(now, force) {
   add(met.sort((a, b) => b.n - a.n || leagueRank(a.c.m.league.name) - leagueRank(b.c.m.league.name)).find((x) => !chosen.includes(x.c))?.c);
   const facts = [];
   for (const { m, p } of chosen) {
-    facts.push(`${m.home.name} v ${m.away.name}, ${m.league.name}, ${dayText(m.ts)}. Our current pick is "${p.label}" at ${Math.round(p.pct)}% model chance, price ${Number(p.odd).toFixed(2)}.`);
+    facts.push(`${m.home.name} v ${m.away.name}, ${m.league.name}, ${dayText(m.ts)}. Our current pick is "${p.label}" at ${Math.round(p.pct)}% chance, price ${Number(p.odd).toFixed(2)}.`);
     for (const x of await meetingsFor(m.home.name, m.away.name, m.ts)) facts.push(`Earlier meeting: ${x.home.name} ${x.score.home}-${x.score.away} ${x.away.name} (${fmt(x.ts, { month: "long", year: "numeric" })}).`);
     for (const t of [m.home.name, m.away.name]) for (const g of clubRun(list, t).slice(-4)) facts.push(`Recent result: ${t} ${g.gf}-${g.ga} v ${g.opp}, ${g.home ? "at home" : "away"}.`);
   }
@@ -191,7 +191,7 @@ async function streaks(now, force) {
     const runText = { unbeaten: "without defeat", losing: "losing every time", winning: "winning every time" }[type];
     const facts = [type === "ended" ? `${club}'s run of ${n} matches without defeat has just ended.` : `${club} have gone ${n} matches ${runText} in our stored results.`];
     for (const g of games.slice(-10)) facts.push(`${club} ${g.gf}-${g.ga} v ${g.opp}, ${g.home ? "at home" : "away"} (${dayText(g.ts)}).`);
-    if (next && type !== "ended") { const p = topPick(next); facts.push(`Next: ${next.home.name} v ${next.away.name} on ${dayText(next.ts)}.${p ? ` Our pick is "${p.label}" at ${Math.round(p.pct)}% model chance.` : ""}`); }
+    if (next && type !== "ended") { const p = topPick(next); facts.push(`Next: ${next.home.name} v ${next.away.name} on ${dayText(next.ts)}.${p ? ` Our pick is "${p.label}" at ${Math.round(p.pct)}% chance.` : ""}`); }
     facts.push("Our records are only the matches this site has stored, not a full league history.");
     out.push({ key: `streak:${type}:${norm(club)}:${keyDay(games[0].ts)}`, kind: "streak", min: 250, facts, n, brief: type === "ended" ? "A long unbeaten run has just ended. Tell how it was built and what broke it, using only the scores." : "A run that is about to be tested. What it is made of, how convincing it looks, and what could end it.", art: { team: club, n, form: games.slice(-8).map((g) => g.r), type } });
   }
@@ -236,10 +236,10 @@ async function rivalries(now, force) {
       `In our last ${meets.length} stored meetings, ${m.home.name} have won ${homeWins}, ${m.away.name} ${awayWins}, and ${meets.length - homeWins - awayWins} ended level.`];
     for (const x of meets.slice(-6)) facts.push(`Earlier meeting: ${x.home.name} ${x.score.home}-${x.score.away} ${x.away.name} (${fmt(x.ts, { month: "long", year: "numeric" })}).`);
     const p = topPick(m);
-    if (p) facts.push(`Our pick is "${p.label}" at ${Math.round(p.pct)}% model chance.`);
+    if (p) facts.push(`Our pick is "${p.label}" at ${Math.round(p.pct)}% chance.`);
     facts.push("Our records are only the matches this site has stored, not a full league history.");
     out.push({ key: `rivalry:${[a, b].sort().join("|")}:${keyDay(m.ts)}`, kind: "rivalry", min: 300, facts,
-      brief: "A meeting between two big clubs. Say what their recent meetings show, using only the scores, and what this match could decide. Do not predict a winner beyond the model's own view." });
+      brief: "A meeting between two big clubs. Say what their recent meetings show, using only the scores, and what this match could decide. Do not predict a winner beyond we's own view." });
   }
   return out.sort((x, y) => y.facts.length - x.facts.length).slice(0, 1);
 }
@@ -288,7 +288,7 @@ export async function runStories() {
         try {
           const { article, problems } = await write(c, mine.slice(0, 30));
           if (!article) { autoStatus.rejected = [{ key: c.key, problems, at: new Date().toISOString() }, ...autoStatus.rejected].slice(0, 10); continue; }
-          const { post } = await savePost({ title: article.title, body: article.body, summary: "", sources: "GoalDossier match records and pre-match picks. Written automatically from this data.", notes: `gd-auto:${JSON.stringify({ key: c.key, kind: c.kind, art: c.art })}` }, PUBLISH ? "publish" : "draft");
+          const { post } = await savePost({ title: article.title, body: article.body, summary: "", sources: "GoalDossier match records and pre-match picks. Built from our match records and pre-match picks.", notes: `gd-auto:${JSON.stringify({ key: c.key, kind: c.kind, art: c.art })}` }, PUBLISH ? "publish" : "draft");
           autoStatus.written = [{ slug: post.slug, status: post.status, at: new Date().toISOString() }, ...autoStatus.written].slice(0, 10);
         } catch (e) { autoStatus.error = `${c.key}: ${e.message}`; }
       }

@@ -102,14 +102,14 @@ export function matchStory(m, past, standings, tp, { same, ordinal, fmtOdd }) {
     const shape = total >= 3 ? "points towards an open game" : total <= 2.2 ? "points towards a tight, low-scoring game" : "suggests an ordinary scoring match";
     const split = Math.abs(edge) < 0.25 ? "with neither attack expected to do much more than the other" : `with ${edge > 0 ? h : a} expected to create the more dangerous chances`;
     const use = total >= 3 ? "If the result feels too close to call, the goals markets may be the clearer angle." : total <= 2.2 ? "One goal could settle it, so backing a big winning margin looks risky." : "Neither a goal rush nor a stalemate stands out.";
-    out.push(`The model expects about ${total.toFixed(1)} goals, which ${shape}, ${split}. ${use}`);
+    out.push(`We expect about ${total.toFixed(1)} goals, which ${shape}, ${split}. ${use}`);
   }
   if (tp && !done) {
     const tail = tp.pct >= 70 ? "That is a strong lean, but it still fails often enough to matter."
       : tp.pct >= 55 ? "It is a fair lean rather than a sure thing."
       : "The margin is thin, so this is one to treat with caution.";
     const price = tp.odd ? ` at ${fmtOdd(tp.odd)}` : "";
-    out.push(pick(id, [`Our pick is ${tp.label}${price}, which the model puts at ${Math.round(tp.pct)}%. ${tail}`, `The model lands on ${tp.label}${price}, with a ${Math.round(tp.pct)}% chance. ${tail}`]));
+    out.push(pick(id, [`Our pick is ${tp.label}${price}, which we puts at ${Math.round(tp.pct)}%. ${tail}`, `We lands on ${tp.label}${price}, with a ${Math.round(tp.pct)}% chance. ${tail}`]));
   }
   return { paras: out, facts };
 }

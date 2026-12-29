@@ -303,7 +303,7 @@ export function factSheet(m) {
   const p = m.prediction || {}, o = m.odds || {};
   const lines = [`${m.home.name} vs ${m.away.name}`, `${m.league.name} · ${kickLabel(m.ts)}`];
   if (o.home_win) lines.push(`Bookmaker prices (home / draw / away): ${fmtOdd(o.home_win)} / ${fmtOdd(o.draw)} / ${fmtOdd(o.away_win)}`);
-  if (num(p.home_win_pct) !== null) lines.push(`Our model (home / draw / away): ${pct(p.home_win_pct)} / ${pct(p.draw_pct)} / ${pct(p.away_win_pct)}`);
+  if (num(p.home_win_pct) !== null) lines.push(`Our numbers (home / draw / away): ${pct(p.home_win_pct)} / ${pct(p.draw_pct)} / ${pct(p.away_win_pct)}`);
   try {
     const mk = marketsOf(m);
     const g = mk.goals.find((x) => x.k === "O2.5"), b = mk.btts.find((x) => x.k === "GG");
@@ -330,7 +330,7 @@ export function matchOutline(m) {
     "TODO (about 60 words): open with both teams, the competition and the kickoff, then your view in one or two sentences.",
     "",
     "## Where things stand",
-    "TODO (about 60 words): what the bookmaker prices and our model say, and what the price means once the margin is taken out. Link [value betting in football](/the-know-how/value-betting-in-football) here.",
+    "TODO (about 60 words): what the bookmaker prices and our numbers say, and what the price means once the margin is taken out. Link [value betting in football](/the-know-how/value-betting-in-football) here.",
     "",
     "## Your call on the favourite",
     "TODO (about 100 words): your answer to the title's question, and what would make your answer wrong.",
@@ -339,7 +339,7 @@ export function matchOutline(m) {
     "TODO (about 120 words): team news you found, named players, dates, and why they matter for this match.",
     "",
     "## How the numbers see it",
-    "TODO (about 100 words): our model against the price, and the goals markets if they help your view.",
+    "TODO (about 100 words): our numbers against the price, and the goals markets if they help your view.",
     "",
     "## Our read",
     "TODO (about 60 words): your conclusion, how confident you are, and the risk you accept. Predictions are estimates, not promises."
