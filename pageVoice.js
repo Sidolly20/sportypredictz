@@ -2,6 +2,9 @@
 // Same match -> same wording (deterministic). Different matches -> different wording.
 // Only uses facts the match actually has. Missing facts are skipped, never invented.
 
+import { criticalRead } from "./critical.js";
+import { topPick } from "./logic.js";
+
 const hash = (s) => {
   let h = 2166136261;
   for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
@@ -65,8 +68,25 @@ export function voiceInput(m, past = {}, res = () => null) {
     return out.slice(-5).join("");
   };
   const hf = formOf(past?.homeForm, m.home?.name), af = formOf(past?.awayForm, m.away?.name);
+  const goalsOf = (list, name) => {
+    const rows = [];
+    for (const x of (list || [])) {
+      const r = scoreOf(x);
+      if (!ok(r.h) || !ok(r.a)) continue;
+      const isHome = sameName(x.home?.name, name);
+      rows.unshift({ gf: isHome ? Number(r.h) : Number(r.a), ga: isHome ? Number(r.a) : Number(r.h) });
+    }
+    const last = rows.slice(-5);
+    if (last.length < 3) return null;
+    return { scored: last.reduce((t, x) => t + x.gf, 0) / last.length, conceded: last.reduce((t, x) => t + x.ga, 0) / last.length };
+  };
+  const gh = goalsOf(past?.homeForm, m.home?.name), ga = goalsOf(past?.awayForm, m.away?.name);
   return {
     form: hf.length >= 3 && af.length >= 3 ? { home: hf, away: af } : null,
+    pick: (() => { try { return topPick(m) || null; } catch { return null; } })(),
+    draw: ok(o.draw) ? Number(o.draw) : null,
+    expectedGoals: pr.expected_goals && ok(pr.expected_goals.home) && ok(pr.expected_goals.away) ? Number(pr.expected_goals.home) + Number(pr.expected_goals.away) : null,
+    goals: gh && ga ? { homeScored: gh.scored, homeConceded: gh.conceded, awayScored: ga.scored, awayConceded: ga.conceded } : null,
     id: m.id,
     home: m.home?.name || "",
     away: m.away?.name || "",
@@ -98,35 +118,35 @@ export function matchIntro(f) {
   const seedL = hash(f.id + "lean");
   // "Strongly" only when the favourite is clearly above half and the gap is wide.
   const strong = gap >= 18 && favPct >= 58;
-  // When the draw is the model's most likely result, say so instead of calling a side the lead.
+  // When the draw is our most likely result, say so instead of calling a side the lead.
   const drawTop = ok(f.modelDraw) && f.modelDraw > favPct;
   const lean = drawTop
     ? pick([
-        `The draw is the model's most likely result, at ${pct(f.modelDraw)}, ahead of either side.`,
-        `On the model the draw comes out on top at ${pct(f.modelDraw)}, with neither side clearly ahead.`,
-        `${f.home} and ${f.away} are both below the draw on the model, which sits at ${pct(f.modelDraw)}.`,
+        `The draw is our most likely result, at ${pct(f.modelDraw)}, ahead of either side.`,
+        `On our numbers the draw comes out on top at ${pct(f.modelDraw)}, with neither side clearly ahead.`,
+        `${f.home} and ${f.away} are both below the draw on our numbers, which sits at ${pct(f.modelDraw)}.`,
       ], seedL)
     : gap < 6
     ? pick([
-        `The model sees little between them: ${pct(f.modelHome)} for ${f.home} and ${pct(f.modelAway)} for ${f.away}.`,
-        `Only ${num(gap, 0)} points separate the two sides in the model, close to a coin toss.`,
-        `${f.home} get ${pct(f.modelHome)} and ${f.away} ${pct(f.modelAway)}, so the model has no strong view.`,
+        `Little separates them: ${pct(f.modelHome)} for ${f.home} and ${pct(f.modelAway)} for ${f.away}.`,
+        `Only ${num(gap, 0)} points separate the two sides in we, close to a coin toss.`,
+        `${f.home} get ${pct(f.modelHome)} and ${f.away} ${pct(f.modelAway)}, so we have no strong view.`,
         `Neither side pulls clear: ${f.home} at ${pct(f.modelHome)}, ${f.away} at ${pct(f.modelAway)}.`,
         `The numbers are level enough that ${f.home} and ${f.away} could both reasonably win.`,
       ], seedL)
     : !strong
       ? pick([
-          `The model leans ${fav}, at ${pct(favPct)} to win.`,
-          `${fav} are the model's pick at ${pct(favPct)}, though not by much.`,
+          `We favour ${fav}, at ${pct(favPct)} to win.`,
+          `${fav} are our pick at ${pct(favPct)}, though not by much.`,
           `On the numbers, ${fav} have the edge, with a ${pct(favPct)} chance of winning.`,
-          `${fav} hold a modest lead on the model, at ${pct(favPct)}.`,
-          `If the model is right, ${fav} come out on top, though ${pct(favPct)} is far from certain.`,
+          `${fav} hold a modest lead on our numbers, at ${pct(favPct)}.`,
+          `If we is right, ${fav} come out on top, though ${pct(favPct)} is far from certain.`,
         ], seedL)
       : pick([
-          `The model strongly favours ${fav}, at ${pct(favPct)}, with ${other} the less likely side.`,
+          `We strongly favour ${fav}, at ${pct(favPct)}, with ${other} the less likely side.`,
           `${fav} look the clear side on the numbers, at ${pct(favPct)}, and ${other} have the harder task.`,
-          `It is ${fav} on the model, at ${pct(favPct)}, and ${other} would need the match to break their way.`,
-          `${other} face an uphill task on the model, with ${fav} at ${pct(favPct)}.`,
+          `It is ${fav} on our numbers, at ${pct(favPct)}, and ${other} would need the match to break their way.`,
+          `${other} face an uphill task on our numbers, with ${fav} at ${pct(favPct)}.`,
         ], seedL);
   return `${opener} ${lean}`;
 }
@@ -173,7 +193,7 @@ function h2hLine(f) {
   return `${lead} ${body}`;
 }
 
-// The draw sentence, only when the model has a draw figure.
+// The draw sentence, only when we have a draw figure.
 function drawLine(f) {
   if (!ok(f.modelDraw)) return null;
   const d = Math.round(f.modelDraw);
@@ -181,8 +201,8 @@ function drawLine(f) {
   const seed = hash(f.id + "draw");
   if (d >= 28) {
     return pick([
-      `The model gives the draw ${d}%, which is high enough to matter between ${g} and ${a}.`,
-      `A draw is a real outcome in this ${L} fixture, at ${d}% on the model.`,
+      `We give the draw ${d}%, which is high enough to matter between ${g} and ${a}.`,
+      `A draw is a real outcome in this ${L} fixture, at ${d}% on our numbers.`,
       `The stalemate chance is ${d}%, which is high on any reading of the numbers.`,
       `${g} against ${a} carries a ${d}% draw on the numbers, so a shared result is not far-fetched.`,
       `At ${d}%, the draw is a serious option for ${g} and ${a}, not a footnote.`,
@@ -192,14 +212,14 @@ function drawLine(f) {
     `The draw gets ${d}%, so ${g} or ${a} should decide this one.`,
     `A draw sits at ${d}%, which leaves the ${L} result open to one side.`,
     d < 20
-      ? `At ${d}%, the draw is unlikely on the model's numbers for ${g} against ${a}.`
+      ? `At ${d}%, the draw is unlikely on our numbers for ${g} against ${a}.`
       : `At ${d}%, the draw is a live option for ${g} against ${a}, though not the main line.`,
-    `Only ${d}% of the model's chance sits on a draw, so this is a result, not a stalemate.`,
+    `Only ${d}% of our chance sits on a draw, so this is a result, not a stalemate.`,
     `${g} and ${a} are not expected to share this one, with the draw at ${d}%.`,
   ], seed);
 }
 
-// Odds against the model, for the side the model favours. Only when both pieces exist.
+// Odds against we, for the side we favours. Only when both pieces exist.
 function marketLine(f) {
   if (!f.odds || !ok(f.modelHome) || !ok(f.modelAway)) return null;
   const favIsHome = f.modelHome >= f.modelAway;
@@ -211,16 +231,16 @@ function marketLine(f) {
   const seed = hash(f.id + "market");
   if (edge > 0) {
     return pick([
-      `At ${num(price, 2)}, the price on ${side} is about ${edge}% above the model's chance.`,
-      `${side} at ${num(price, 2)} pays more than the model's chance justifies by about ${edge}%.`,
-      `The ${num(price, 2)} on ${side} leaves a gap of roughly ${edge}% in the model's favour.`,
-      `Priced at ${num(price, 2)}, ${side} offer about ${edge}% more than the model's view.`,
+      `At ${num(price, 2)}, the price on ${side} is about ${edge}% above our chance.`,
+      `${side} at ${num(price, 2)} pays more than our chance justifies by about ${edge}%.`,
+      `The ${num(price, 2)} on ${side} leaves a gap of roughly ${edge}% in our favour.`,
+      `Priced at ${num(price, 2)}, ${side} offer about ${edge}% more than our view.`,
     ], seed);
   }
   return pick([
-    `At ${num(price, 2)}, the price on ${side} does not clear the model's chance.`,
-    `${side} at ${num(price, 2)} is priced tighter than the model would like.`,
-    `The ${num(price, 2)} on ${side} gives no edge over the model's view.`,
+    `At ${num(price, 2)}, the price on ${side} does not clear our chance.`,
+    `${side} at ${num(price, 2)} is priced tighter than we would like.`,
+    `The ${num(price, 2)} on ${side} gives no edge over our view.`,
     `Priced at ${num(price, 2)}, ${side} leave the bookmaker with the better of the deal.`,
   ], seed);
 }
@@ -253,7 +273,31 @@ function riskLine(f) {
 }
 
 export function matchAnalysis(f) {
-  return [formLine(f), h2hLine(f), drawLine(f), marketLine(f), riskLine(f)].filter(Boolean).join(" ");
+  // When the draw price is known, the critical read carries the market comparison, so the older line is left out.
+  const base = [formLine(f), h2hLine(f), drawLine(f), f.draw ? null : marketLine(f), riskLine(f)].filter(Boolean);
+  // Critical read from numbers on this page only (see critical.js). Sentences are added only when the figures exist.
+  let crit = [];
+  if (f.goals) {
+    // Margin-free market chances need all three prices. Without the draw, the market check is left out.
+    let mkt = null;
+    if (f.odds && f.odds.home && f.odds.away && f.draw) {
+      const ih = 1 / f.odds.home, id = 1 / f.draw, ia = 1 / f.odds.away, t = ih + id + ia;
+      mkt = { home: (ih / t) * 100, away: (ia / t) * 100 };
+    }
+    try {
+      crit = criticalRead({
+        home: f.home, away: f.away,
+        homePct: f.modelHome, drawPct: f.modelDraw, awayPct: f.modelAway,
+        marketHome: mkt ? { pct: mkt.home } : undefined,
+        marketAway: mkt ? { pct: mkt.away } : undefined,
+        pick: f.pick ? { label: f.pick.label, price: f.pick.odd, pct: f.pick.pct } : null,
+        expectedGoals: f.expectedGoals,
+        goalsScoredHome: f.goals.homeScored, goalsConcededHome: f.goals.homeConceded,
+        goalsScoredAway: f.goals.awayScored, goalsConcededAway: f.goals.awayConceded,
+      });
+    } catch (e) { crit = []; }
+  }
+  return [...base, ...crit].filter(Boolean).join(" ");
 }
 
 // Used by views.js: intro, the existing story (or fallback), then analysis.
