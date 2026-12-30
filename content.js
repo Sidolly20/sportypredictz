@@ -405,7 +405,7 @@ export const HOME = {
   // Evergreen guide shown on the home page. Plain text only; links are added in views.js.
   guide: [
     { h: "How we make football predictions", p: [
-      "Every match on GoalDossier carries two sets of numbers side by side. The first is the bookmaker price, with the bookmaker's margin taken out so it reads as a fair chance. The second is a statistical numbers' own estimate of how likely each result is: a home win, a draw, an away win, goals and both teams to score. When the two agree, the price is fair. When they disagree, that match deserves a closer look.",
+      "Every match on GoalDossier carries two sets of numbers side by side. The first is the bookmaker price, with the bookmaker's margin taken out so it reads as a fair chance. The second is our own estimate of how likely each result is: a home win, a draw, an away win, goals and both teams to score. When the two agree, the price is fair. When they disagree, that match deserves a closer look.",
       "A pick is only published when our chance clears a minimum for its market: 45% for a match result, 55% for goals and both teams to score, and 70% for double chance. A match that does not clear the bar is shown without a pick, instead of being forced into one."
     ] },
     { h: "How to read a prediction card", p: [
@@ -422,7 +422,7 @@ export const HOME = {
   faq: [
     ["Are the football predictions on GoalDossier free?", "Yes. Reading every prediction, odds table, league page and the track record is free, with no account and no subscription."],
     ["How accurate are the predictions?", "Nobody can promise accuracy in football. We gives probabilities, not certainties, so a 70% pick still loses three times in ten. The track record page shows how every settled pick performed, wins and losses together."],
-    ["How are the predictions made?", "We take bookmaker odds, remove the margin to get a fair chance, and compare it with a statistical numbers' own probability for the result, the goals lines and both teams to score. A pick appears only when our chance clears a minimum for that market."],
+    ["How are the predictions made?", "We take bookmaker odds, remove the margin to get a fair chance, and compare it with our own probability for the result, the goals lines and both teams to score. A pick appears only when our chance clears a minimum for that market."],
     ["What is a banker pick?", "A banker is the match where we are most confident of the result, rated at 62% or higher for one side. Safe does not mean certain, and short odds mean a small return when it lands."],
     ["What does market chance mean?", "It is the chance hidden in the bookmaker's price once the margin is removed. When our chance is higher than the market's, the price may be generous. When it is lower, the market is already shorter than our numbers."],
     ["Can I bet on GoalDossier?", "No. GoalDossier does not take bets. Use a licensed bookmaker where gambling is legal, and only if you are 18 or older."],
@@ -673,7 +673,7 @@ export const PAGES = {
     h1: "About GoalDossier",
     body: [
       "<p>GoalDossier started with a simple annoyance: checking a football match meant opening four different sites for odds, form, live scores and the league table. We put the useful parts on one fast page.</p>",
-      "<p>For every upcoming match you can see the market odds for the result, goals and both-teams-to-score, next to a probability from a statistical numbers. Where the two disagree, we point it out.</p>",
+      "<p>For every upcoming match you can see the market odds for the result, goals and both-teams-to-score, next to a probability from our own numbers. Where the two disagree, we point it out.</p>",
       "<h2>What we are not</h2>",
       "<p>We are not a bookmaker and we do not take bets. We do not sell tips, and we do not promise winners. Football is unpredictable and anyone who says otherwise is selling something.</p>",
       "<h2>Where the data comes from</h2>",

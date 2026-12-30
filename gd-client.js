@@ -41,23 +41,31 @@
     filter();
   }
 
-  let formN = 4;
   async function form(btn) {
     const card = btn.closest(".v-m");
     let box = $(".v-form", card);
-    if (box) { box.remove(); btn.textContent = "Form ▾"; return; }
-    btn.textContent = "Form ▴";
-    box = document.createElement("div"); box.className = "v-form"; card.appendChild(box);
-    box.textContent = "Loading…";
+    if (box) { box.remove(); btn.textContent = "Stats ▾"; return; }
+    btn.textContent = "Stats ▴";
+    box = document.createElement("div"); box.className = "v-form gd-stats"; card.appendChild(box);
+    let od = {}; try { od = JSON.parse(card.dataset.x); } catch { /* no prices */ }
+    const cells = (title, list) => `<section><h4>${title}</h4><div class="gd-cells">${list.map(([t, k]) => { const [o, p] = od[k] || ["–", null]; return `<div><span>${t}</span><b>${esc(o)}</b><small>${p === null ? "" : `${Number(p)}%`}</small></div>`; }).join("")}</div></section>`;
+    const prices = cells("Goals", [["Over 1.5", "O1.5"], ["Over 2.5", "O2.5"], ["Over 3.5", "O3.5"]]) + cells("Match odds", [["Home", "1"], ["Draw", "X"], ["Away", "2"]]);
+    const draw = (form) => { box.innerHTML = `<section><h4>Last 5</h4>${form}</section>${prices}`; };
+    draw("<p>Loading…</p>");
     try {
       const d = await get(`/api/form?mid=${card.dataset.sc}`);
-      const side = (t) => `<div><b>${esc(t.name)}</b>${t.rows.length ? t.rows.slice(0, formN).map((x) => `<div class="v-fr"><i class="v-${esc(x.r)}">${esc(x.r)}</i><span>${esc(x.vs)}</span><b>${Number(x.f)}-${Number(x.a)}</b></div>`).join("") : "<div>No recent results yet</div>"}</div>`;
-      const paint = () => {
-        box.innerHTML = `<div class="v-sw">Last <button type="button" data-n="3" class="${formN === 3 ? "v-on" : ""}">3</button><button type="button" data-n="4" class="${formN === 4 ? "v-on" : ""}">4</button> matches</div>${side(d.home)}${side(d.away)}`;
-        $$("[data-n]", box).forEach((b) => { b.onclick = () => { formN = Number(b.dataset.n); paint(); }; });
-      };
-      paint();
-    } catch { box.textContent = "Form is not available right now."; }
+      draw([d.home, d.away].map((t) => `<div class="gd-line"><span>${esc(t.name)}</span><p>${t.rows.length ? t.rows.slice().reverse().map((x) => `<i class="gd-dot gd-${esc(x.r)}" title="${esc(x.vs)} ${Number(x.f)}-${Number(x.a)}">${esc(x.r)}</i>`).join("") : "No results yet"}</p></div>`).join(""));
+    } catch { draw("<p>Not available right now.</p>"); }
+  }
+
+  async function day(key) {
+    let box = $(".gd-day"); if (!box) { box = document.createElement("div"); box.className = "gd-day"; $("#gdCal").appendChild(box); }
+    box.textContent = "Loading…";
+    try {
+      const d = await get(`/api/day?d=${key}`);
+      box.innerHTML = `<b>${esc(new Date(key + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}</b>${d.list.map((m) => `<div class="gd-row"><small>${esc(m.lg)}</small><span>${esc(m.home)} <b>${m.h === null ? "v" : `${Number(m.h)}-${Number(m.a)}`}</b> ${esc(m.away)}</span><em class="gd-${esc(m.result)}">${m.pick ? `${esc(m.pick)} · ${m.result === "won" ? "Won" : m.result === "lost" ? "Lost" : "Pending"}` : "No pick saved"}</em></div>`).join("") || "<p>Nothing stored for this day.</p>"}`;
+      box.scrollIntoView({ block: "nearest" });
+    } catch { box.textContent = "That day is not available right now."; }
   }
 
   async function calendar(month) {
@@ -107,6 +115,8 @@
   try { if (localStorage.getItem("gd-leagues") === "off") leagues(false); } catch { /* private mode */ }
 
   document.addEventListener("click", (e) => {
+    const cell = e.target.closest("#gdCal .v-g a");
+    if (cell) { e.preventDefault(); day(cell.getAttribute("href").split("/").pop()); return; }
     setTimeout(mine, 0);
     if (e.target.closest("[data-clear]")) { $("#slipClear")?.click(); return; }
     if (e.target.closest("#gdMine") && !e.target.closest("a")) { $("#slipFab")?.click(); return; }
@@ -140,6 +150,23 @@
     if (t.dataset.tab) { const s = $("#gdSlips"); s.scrollTo({ left: Number(t.dataset.tab) * s.clientWidth, behavior: "smooth" }); return; }
     if (t.dataset.vote) return vote(t.closest("[data-mid]"), t.dataset.vote);
   });
+  // On a computer, pick of the day, slips, vote and blog move into a right-hand column.
+  const home = $(".v9.v-home");
+  if (home) {
+    const wide = matchMedia("(min-width: 960px)");
+    const extras = [], first = $(".v-ticket", home);
+    if (first) extras.push(first);
+    for (let n = $("#matches", home)?.nextElementSibling; n && !n.matches(".v-sec,.v-mine"); n = n.nextElementSibling) extras.push(n);
+    const marks = extras.map((n) => { const c = document.createComment(""); n.before(c); return c; });
+    const aside = document.createElement("aside"); aside.className = "gd-aside";
+    const place = () => {
+      home.classList.toggle("gd-wide", wide.matches);
+      if (wide.matches) { extras.forEach((n) => aside.appendChild(n)); home.appendChild(aside); }
+      else { extras.forEach((n, i) => marks[i].after(n)); aside.remove(); }
+      dispatchEvent(new Event("resize"));
+    };
+    wide.addEventListener("change", place); if (wide.matches) setTimeout(place, 0);
+  }
   const slips = $("#gdSlips");
   if (slips) {
     const fit = () => {

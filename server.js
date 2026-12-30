@@ -1271,12 +1271,13 @@ app.get("/api/form", async (req, res) => {
     if (!match) return res.status(404).json({});
     const all = await withTimeout(allFinished(), 5000, []);
     const norm = (n) => String(n || "").toLowerCase().replace(/\b(fc|cf)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-    const side = (name) => ({ name, rows: all.filter((x) => norm(x.home.name) === norm(name) || norm(x.away.name) === norm(name)).slice(-4).reverse().map((x) => {
+    const side = (name) => ({ name, rows: all.filter((x) => norm(x.home.name) === norm(name) || norm(x.away.name) === norm(name)).slice(-5).reverse().map((x) => {
       const home = norm(x.home.name) === norm(name);
       const f = home ? x.score.home : x.score.away, a = home ? x.score.away : x.score.home;
       return { r: f > a ? "W" : f < a ? "L" : "D", vs: home ? x.away.name : x.home.name, f, a };
     }) });
-    res.set("Cache-Control", "public, max-age=600").json({ home: side(match.home.name), away: side(match.away.name) });
+    const h2h = (await withTimeout(meetingsFor(match.home.name, match.away.name, match.ts, 3).catch(() => []), 4000, [])).map((x) => ({ d: dayKey(x.ts), t: `${x.home.name} ${x.score.home}-${x.score.away} ${x.away.name}` }));
+    res.set("Cache-Control", "public, max-age=600").json({ home: side(match.home.name), away: side(match.away.name), h2h });
   } catch { res.status(503).json({}); }
 });
 // Votes are held in memory, so they start again when the server restarts.
@@ -1293,6 +1294,32 @@ app.post("/api/vote", express.json({ limit: "1kb" }), async (req, res) => {
     res.json({ h: v.h, d: v.d, a: v.a });
   } catch { res.status(503).json({}); }
 });
+// One past day for the home page calendar: final scores, plus the pick we saved before kick-off.
+app.get("/api/day", async (req, res) => {
+  try {
+    const d = String(req.query.d || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return res.status(400).json({});
+    const picks = (await picksBetween(keyToTs(d) - 2 * 864e5, keyToTs(d) + 2 * 864e5)).filter((p) => dayKey(p.ts) === d);
+    const stored = await withTimeout(loadFinishedOnDay(d).catch(() => []), 6000, []);
+    const byId = new Map(picks.map((p) => [p.id, p]));
+    const list = stored.filter((m) => m && m.home && m.away).map((m) => {
+      const p = byId.get(Number(m.id)); byId.delete(Number(m.id));
+      return { lg: m.league?.name || "", home: m.home.name, away: m.away.name, h: m.score?.home ?? p?.h ?? null, a: m.score?.away ?? p?.a ?? null, pick: p?.label || "", result: p?.result || "" };
+    });
+    for (const p of byId.values()) list.push({ lg: p.league, home: p.home, away: p.away, h: p.h, a: p.a, pick: p.label, result: p.result || "" });
+    res.set("Cache-Control", "public, max-age=300").json({ list });
+  } catch { res.status(503).json({}); }
+});
+// Save picks and settle them every 15 minutes, so a day is recorded even with no visitors.
+setInterval(async () => {
+  try {
+    const [board, live, done] = await Promise.all([getBoard(), withTimeout(getLive(), 4000, { matches: [] }), withTimeout(getResults(), 4000, { results: [] })]);
+    const results = [...(done.results || []), ...(await finalScoresFor(board.matches, live.matches, done.results))];
+    const matches = annotate(board.matches, live.matches, results);
+    rememberFinished(matches);
+    await logPicks(matches); await settleFinished(matches);
+  } catch (e) { console.error("Pick timer:", e.message); }
+}, 15 * 60 * 1000).unref();
 app.get("/api/slip-data", async (req, res, next) => {
   try {
     const board = await getBoard();

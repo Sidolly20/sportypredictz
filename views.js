@@ -24,6 +24,7 @@ import { voiceParas } from "./pageVoice.js";
 import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca } from "./accas.js";
 import { whereOf } from "./league-country.js";
+import { introFor } from "./intros.js";
 import { matchStory, leagueStoryLines, teamStoryLines, sameClub } from "./writeups.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
@@ -118,7 +119,7 @@ function splitBar(mk) {
   return `<span class="split" aria-hidden="true" title="Chances: ${sp.map((d) => `${d.k === "X" ? "Draw" : d.k === "1" ? "Home" : "Away"} ${Math.round(d.pct)}%`).join(" · ")}">${sp.map((d) => `<i class="sp-${cls[d.k]}" style="width:${((Number(d.pct) / tot) * 100).toFixed(1)}%"></i>`).join("")}</span>`;
 }
 
-// Spotlight card: the strongest our picks of the day.
+// Spotlight card: the our strongest picks of the day.
 function spotCard(m) {
   const tp = topPick(m);
   const vs = fairOf(m, tp.k);
@@ -475,6 +476,28 @@ const accaHtml = (name, acca, href = "") => acca
       <button type="button" class="btn solid" data-acca='${esc(JSON.stringify(acca.legs.map((l) => ({ mid: l.m.id, k: l.k, odd: Number(l.odd).toFixed(2), pick: l.label, teams: `${l.m.home.name} v ${l.m.away.name}` }))))}'>Add all to pick slip</button></section>`
   : `<section class="acca"><div class="acca-head"><h2>${href ? `<a href="${href}">${esc(name)}</a>` : esc(name)}</h2></div><div class="empty">There are not enough games with prices to build this acca right now. It fills in by itself as soon as more games are listed.</div></section>`;
 
+// Each market shows its own evidence on the card.
+function evidence(m, it, vs) {
+  const all = Object.values(marketsOf(m)).flat();
+  const p = (k) => Math.round(Number(all.find((x) => x.k === k)?.pct) || 0);
+  const k = String(it.k);
+  const bar = (parts) => `<div class="ev-bar">${parts.map(([n, c]) => `<i class="${c}" style="flex:${n || 1}"></i>`).join("")}</div>`;
+  const keys = (parts) => `<div class="ev-key">${parts.map(([t, v]) => `<span>${esc(t)} <b>${v}%</b></span>`).join("")}</div>`;
+  const three = [p("1"), p("X"), p("2")], full = three.every(Boolean);
+  if ((k === "1" || k === "2") && full) return bar([[three[0], "ev-h"], [three[1], "ev-d"], [three[2], "ev-a"]]) + keys([["Home", three[0]], ["Draw", three[1]], ["Away", three[2]]]);
+  if (k === "X" && full) return `<div class="ev-big"><b>${three[1]}%</b> chance they finish level</div>` + bar([[three[0], "ev-h"], [three[2], "ev-a"]]) + keys([["Home", three[0]], ["Away", three[2]]]);
+  if (/^[OU]/.test(k)) {
+    const steps = ["1.5", "2.5", "3.5"].map((n) => [n, p(`O${n}`)]).filter((x) => x[1]);
+    if (steps.length) return `<div class="ev-meter">${steps.map(([n, v]) => `<div class="${k.slice(1) === n ? "on" : ""}"><i style="height:${v}%"></i><span>Over ${n}<b>${v}%</b></span></div>`).join("")}</div>`;
+  }
+  if (k === "GG" || k === "NG") {
+    const ring = (t, v) => (v ? `<div><i style="--v:${v}"><b>${v}%</b></i><span>${t}</span></div>` : "");
+    return `<div class="ev-rings">${ring("Both score", p("GG"))}${ring("One or none", p("NG"))}</div>`;
+  }
+  if (["1X", "X2", "12"].includes(k) && full) return `<div class="ev-cover">${[["1", "Home", three[0]], ["X", "Draw", three[1]], ["2", "Away", three[2]]].map(([c, t, v]) => `<span class="${k.includes(c) ? "on" : ""}">${t}<b>${v}%</b><small>${k.includes(c) ? "Covered" : "Risk"}</small></span>`).join("")}</div>`;
+  return rule(it.pct, vs);
+}
+
 // Bet-type card: one pick, the rule showing our chance against the market's, odds and result.
 function pickRow(it) {
   const m = it.m;
@@ -485,7 +508,7 @@ function pickRow(it) {
     <div class="cx-top"><span class="cx-lg">${lgIcon(m.league)}<span>${esc(m.league.name)}</span></span>${whenBit(m)}${starBtn(m)}</div>
     <a class="cx-teams" href="${matchPath(m)}"><span class="fx-t">${crest(m.home)}<span class="nm">${esc(m.home.name)}</span>${scEl(m, "h")}</span><span class="fx-t">${crest(m.away)}<span class="nm">${esc(m.away.name)}</span>${scEl(m, "a")}</span></a>
     <div class="cx-read"><div class="cx-pick"><small>Our pick</small><b>${esc(it.label)}</b></div><b class="cx-pct">${Math.round(it.pct)}<i>%</i></b></div>
-    ${rule(it.pct, vs)}
+    ${evidence(m, it, vs)}
     <div class="cx-legend"><span>Our chance ${Number(it.pct).toFixed(1)}%</span>${vs !== null && vs !== undefined ? `<span>Market ${Number(vs).toFixed(1)}%</span>` : ""}${e !== null && e !== undefined ? `<span class="${e > 0 ? "pos" : "neg"}" title="Compares our chance with the bookmaker price, which includes the margin">Price gap ${e > 0 ? "+" : ""}${(e * 100).toFixed(1)}%</span>` : ""}</div>
     <div class="cx-foot">${pstEl(m, it.k)}${oddBtn(m, { k: it.k, label, odd: it.odd, pick: it.label, calc: it.calc })}</div>
   </article>`;
@@ -560,6 +583,20 @@ function noticeBar(n) {
   const style = ["info", "promo", "warning"].includes(n.style) ? n.style : "info";
   return `<div class="gd-notice gd-n-${style}" role="status" data-notice="${noticeHash(n.text + (n.link || ""))}"><p>${esc(n.text)}${link}</p>${n.dismissible === false ? "" : `<button type="button" class="gd-notice-x" aria-label="Dismiss this notice">&times;</button>`}</div>`;
 }
+// Puts the page's introduction straight under its heading block.
+function withIntro(o) {
+  const body = String(o.body || "");
+  const h1 = body.match(/<h1[^>]*>([\s\S]*?)<\/h1>/);
+  const text = introFor(o.path, h1 ? h1[1].replace(/<[^>]+>/g, "") : "");
+  if (!text || !h1) return body;
+  let at = h1.index + h1[0].length;
+  for (const [open, close] of [['<header class="ph5">', "</header>"], ['<div class="v-hero">', "</nav></div>"], ['lg9-hero', '</div>']]) {
+    const start = body.lastIndexOf(open, h1.index);
+    if (start >= 0) { at = body.indexOf(close, h1.index) + close.length; break; }
+  }
+  return `${body.slice(0, at)}<p class="gd-intro">${esc(text)}</p>${body.slice(at)}`;
+}
+
 export function layout(ctx, o) {
   const url = ctx.origin + o.path;
   const robots = o.noindex || ctx.demo ? "noindex,follow" : "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
@@ -617,7 +654,7 @@ ${ctx.demo ? `<div class="demo-banner"><b>Demo data.</b> Not connected to odds-a
 ${o.bare ? "" : noticeBar(ctx.notice)}
 ${o.bare ? "" : chrome}
 <main class="wrap pg-${esc(String(o.path || "").split("/")[1] || "home")}"${/^\/predictions\/./.test(o.path || "") ? ` data-cat="${esc(o.path.split("/")[2])}"` : ""} id="main">
-${o.body}
+${withIntro(o)}
 </main>
 <footer class="foot foot-card">
   <div class="foot-grid">
@@ -726,10 +763,12 @@ function v9Row(m) {
   const sc = fin ? `<b class="sc">${r.h}</b> - <b class="sc">${r.a}</b>` : "v";
   const st = r.state === "ft" ? "FT" : r.state === "pre" ? "" : esc(r.label || "Live");
   const odd = tp && tp.odd ? oddBtn(m, { k: tp.k, odd: tp.odd, pick: tp.label, calc: tp.calc }, " v-od") : "";
-  return `<article class="v-m" ${rowAttrs(m, tp ? tp.k : "")} data-ts="${m.ts}" data-lg="${esc(m.league.name)}" data-name="${esc(`${m.home.name} ${m.away.name} ${m.league.name}`.toLowerCase())}">
+  const od = {};
+  for (const x of Object.values(marketsOf(m)).flat()) if (["1", "X", "2", "O1.5", "O2.5", "O3.5"].includes(x.k)) od[x.k] = [Number(x.odd) > 1 ? fmtOdd(x.odd) : "–", Number(x.pct) > 0 ? Math.round(x.pct) : null];
+  return `<article class="v-m" data-x="${esc(JSON.stringify(od))}" ${rowAttrs(m, tp ? tp.k : "")} data-ts="${m.ts}" data-lg="${esc(m.league.name)}" data-name="${esc(`${m.home.name} ${m.away.name} ${m.league.name}`.toLowerCase())}">
     <div class="v-cl">${esc(m.league.name)}</div>
     <a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${crest(m.home)}${esc(m.home.name)}</span><span class="v-sc">${sc}</span><span class="v-tm">${crest(m.away)}${esc(m.away.name)}</span></a>
-    <div class="v-foot">${timeEl(m)}${st ? `<span class="w-top">${st}</span>` : ""}<span class="v-p">${tp ? esc(tp.label) : "No clear pick"}${odd}</span><button type="button" class="v-fb">Form ▾</button>${starBtn(m)}</div>
+    <div class="v-foot">${timeEl(m)}${st ? `<span class="w-top">${st}</span>` : ""}<span class="v-p">${tp ? esc(tp.label) : "No clear pick"}${odd}</span>${tp ? `<b class="gd-pc" title="Our chance">${Math.round(tp.pct)}%</b>` : ""}<button type="button" class="v-fb">Stats ▾</button>${starBtn(m)}</div>
   </article>`;
 }
 
@@ -1130,7 +1169,7 @@ function leagueLede(league, matches, standings, ctx) {
   const i = seed.split("").reduce((t, c) => t + c.charCodeAt(0), 0) % 3;
   const count = n ? `${n} ${n === 1 ? "match" : "matches"}` : "no matches yet";
   const angles = [
-    `${esc(league.name)} has ${count} on our board right now.${best ? ` The strongest our pick is ${esc(best.b.label)} (${Math.round(best.b.pct)}%) in ${esc(best.m.home.name)} v ${esc(best.m.away.name)}.` : ""} Start there, then check the table below for context.`,
+    `${esc(league.name)} has ${count} on our board right now.${best ? ` The strongest pick here is ${esc(best.b.label)} (${Math.round(best.b.pct)}%) in ${esc(best.m.home.name)} v ${esc(best.m.away.name)}.` : ""} Start there, then check the table below for context.`,
     `${leader ? `${esc(leader.team)} lead on ${leader.pts} points.` : `The table is still settling.`} ${n ? `Our numbers cover ${count} across the next few days.` : "New fixtures appear here as bookmakers publish them."} Every price and pick is shown with its odds so you can judge it yourself.`,
     `${best ? `Start with ${esc(best.m.home.name)} v ${esc(best.m.away.name)}: we give ${esc(best.b.label)} a ${Math.round(best.b.pct)}% chance.` : `Nothing in ${esc(league.name)} clears our threshold right now, so there are no strong picks.`} ${n ? `There are ${count} to follow.` : ""}`
   ];
@@ -1258,7 +1297,7 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
     </section>
     ${leagueLede(league, matches, standings, ctx)}
     ${notes}
-    ${best ? `<section class="v-sec"><h2>Strongest our picks</h2>${best}</section>` : ""}
+    ${best ? `<section class="v-sec"><h2>Our strongest picks</h2>${best}</section>` : ""}
     <div class="lg9-grid">
       <div class="lg9-main">
         <section class="v-sec"><h2>Fixtures</h2>${leagueFeed(matches, recent)}</section>
@@ -1780,7 +1819,7 @@ function modelVsMarket(m) {
   if (mod.some((x) => x === null)) return "";
   const imp = [1 / o.home_win, 1 / o.draw, 1 / o.away_win], tot = imp.reduce((t, x) => t + x, 0);
   const rows = [[m.home.name, mod[0], (imp[0] / tot) * 100], ["Draw", mod[1], (imp[1] / tot) * 100], [m.away.name, mod[2], (imp[2] / tot) * 100]];
-  return `<section class="block mvm"><h2>Model vs market</h2>
+  return `<section class="block mvm"><h2>Our view vs the market</h2>
     ${rows.map(([n, a, b]) => `<div class="mvm-row"><span class="mvm-n">${esc(n)}</span>
       <span class="mvm-bars" aria-hidden="true"><i class="mv-m" style="width:${Math.round(a)}%"></i><i class="mv-k" style="width:${Math.round(b)}%"></i></span>
       <b class="mvm-v">${Math.round(a)}%<small> vs ${Math.round(b)}%</small></b></div>`).join("")}
@@ -1932,7 +1971,7 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
   const stats = [...(row ? [["Position", ordinal(tableInfo.idx + 1)], ["Points", row.pts]] : []), ...(playedCount ? [[`Goals, last ${Math.min(10, playedCount)}`, `${goalsFor}-${goalsAgainst}`]] : [])];
   const hero = `<header class="v9t-hero">${crest({ name: team.name, logo: info && info.badge })}<h1>${esc(`${team.name} predictions`)}</h1><p>${esc(`${team.name} fixtures, results, league position, form and our picks.`)}</p>${stats.length ? `<dl>${stats.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl>` : ""}${form.length ? `<p class="v9t-form" aria-label="Recent results, most recent first">${form.map((r) => `<i class="f-${r}">${r}</i>`).join("")}</p>` : ""}</header>`;
   const groups = [
-    ["matches", "Matches", `<section class="block"><div class="block-head"><h2>Upcoming ${esc(team.name)} matches</h2></div>${upcoming.length ? `<div class="v9">${upcoming.map((m) => `<p class="v9t-d">${esc(shortDate(m.ts))}</p>${v9Row(m)}`).join("")}</div>` : `<div class="empty">No upcoming matches on our list yet.</div>`}</section>${picks.length ? `<section class="block"><div class="block-head"><h2>${esc(team.name)}: strongest our picks</h2></div><div class="catgrid small">${picks.map((x) => `<a class="catcard" href="${matchPath(x.m)}"><b>${esc(x.m.home.name)} vs ${esc(x.m.away.name)}</b><span>${esc(x.tp.label)} · ${Math.round(x.tp.pct)}%</span></a>`).join("")}</div></section>` : ""}`],
+    ["matches", "Matches", `<section class="block"><div class="block-head"><h2>Upcoming ${esc(team.name)} matches</h2></div>${upcoming.length ? `<div class="v9">${upcoming.map((m) => `<p class="v9t-d">${esc(shortDate(m.ts))}</p>${v9Row(m)}`).join("")}</div>` : `<div class="empty">No upcoming matches on our list yet.</div>`}</section>${picks.length ? `<section class="block"><div class="block-head"><h2>${esc(team.name)}: our strongest picks</h2></div><div class="catgrid small">${picks.map((x) => `<a class="catcard" href="${matchPath(x.m)}"><b>${esc(x.m.home.name)} vs ${esc(x.m.away.name)}</b><span>${esc(x.tp.label)} · ${Math.round(x.tp.pct)}%</span></a>`).join("")}</div></section>` : ""}`],
     ["form", "Form", `${formBlock}${teamNumbersHtml(team, past)}${recent.length ? `<section class="block"><div class="block-head"><h2>Recent ${esc(team.name)} results</h2></div><div class="catgrid small">${recent.slice(0, 10).map((m) => `<a class="catcard" href="${matchPath(m)}"><b>${esc(m.home.name)} ${m.score.home}-${m.score.away} ${esc(m.away.name)}</b><span>${esc(m.league.name)} · ${shortDate(m.ts)}</span></a>`).join("")}</div></section>` : ""}`],
     ["table", "Table", `${tableBlock}`],
     ["about", "About", `${notes}<section class="prose"><h2>About ${esc(team.name)}</h2>${overview}</section>

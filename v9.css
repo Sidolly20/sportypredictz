@@ -906,3 +906,41 @@ main[data-cat="acca-10-odds"]{--cat:#581c87;--sym:"10x"}
 html:not([data-theme=light]) main[data-cat] .cx-pct{filter:brightness(1.9)}
 html[data-theme=light] .v9 .v-sec :is(p,li,h3,h4,summary,dd,td){color:#072428!important}
 html[data-theme=light] :is(.faq5-i,.an5) p{color:#072428!important}
+
+.v9 .gd-stats{display:block;padding:10px;font-size:12px}
+.gd-side-s{margin-top:10px}.gd-side-s>b{display:block}.gd-side-s p{display:flex;gap:5px;margin:6px 0}
+.gd-side-s span{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.gd-dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 11px sans-serif;font-style:normal;color:#06191d;background:#9fb4b8}
+.gd-W{background:#6ee7a8}.gd-L{background:#ff8a75}
+.gd-day{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.gd-row{padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:2px;font-size:13px}.gd-row small{color:var(--mute)}.gd-row em{font-style:normal;font-weight:700}
+.gd-row em.gd-won{color:var(--good)}.gd-row em.gd-lost{color:var(--bad)}
+@media(min-width:960px){
+.v9.v-wrap,main.wrap{max-width:1140px;margin-inline:auto}
+.v9.v-home.gd-wide{display:grid;grid-template-columns:minmax(0,1fr) 360px;column-gap:22px;align-items:start;max-width:1140px;margin:auto}
+.v9.v-home.gd-wide>*{grid-column:1}
+.v9.v-home.gd-wide>.gd-aside{grid-column:2;grid-row:1/span 30}
+.v9.v-home.gd-wide>:is(.v-sec,.v-mine){grid-column:1/-1}
+.v9.v-home.gd-wide #gdList .v-group{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start;margin-bottom:14px}
+.v9.v-home.gd-wide #gdList .v-lh{grid-column:1/-1}
+.v9.v-home.gd-wide #gdList.v-bytime .v-slot>div:last-child{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cxg-list,.faq5{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+}
+@media(min-width:960px){.v9-site main#main{max-width:1180px!important;width:100%;box-sizing:border-box}.v9-site main#main .v9.v-home{max-width:none!important;width:100%}}
+
+.v9 .v-m .gd-pc{flex:none;font-size:11px;line-height:1;padding:4px 5px;border:1px solid var(--line2,#2b5a63);border-radius:20px}
+.v9 .gd-stats section{margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px}
+.v9 .gd-stats h4{margin:0 0 6px;font-size:11px;color:var(--mute)}
+.gd-line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}.gd-line p{display:flex;gap:4px;margin:0}
+.gd-line .gd-dot{width:19px;height:19px;font-size:10px}
+.gd-cells{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.gd-cells div{display:grid;gap:2px}.gd-cells span,.gd-cells small{font-size:10px;color:var(--mute)}.gd-cells b{font-size:14px}
+.ev-bar{display:flex;gap:2px;height:9px;margin:10px 0 4px}.ev-bar i{border-radius:3px}.ev-h{background:#3b82f6}.ev-d{background:#94a3b8}.ev-a{background:#f97362}
+.ev-key{display:flex;justify-content:space-between;font-size:11px;margin-bottom:8px}.ev-big{font-size:12px;margin-top:10px}.ev-big b{font-size:24px}
+.ev-meter{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.ev-meter>div{position:relative;height:56px;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:grid;place-items:center;text-align:center}
+.ev-meter i{position:absolute;left:0;right:0;bottom:0;background:var(--cat,#15803d);opacity:.28}.ev-meter span{position:relative;font-size:11px}.ev-meter b{display:block;font-size:15px}.ev-meter .on{border:2px solid var(--cat,#15803d)}
+.ev-rings{display:flex;justify-content:space-around;margin:10px 0;text-align:center;font-size:11px}
+.ev-rings i{width:70px;height:70px;border-radius:50%;margin:0 auto 4px;display:grid;place-items:center;font-style:normal;background:radial-gradient(closest-side,var(--card,#0c272d) 72%,transparent 74%),conic-gradient(var(--cat,#c2410c) calc(var(--v)*1%),var(--line) 0)}
+.ev-cover{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;text-align:center;font-size:11px}.ev-cover span{display:grid;padding:6px;border:1px dashed var(--line);border-radius:8px}.ev-cover span.on{background:var(--cat,#4338ca);border:0;color:#fff}.ev-cover b{font-size:15px}
+
+.gd-intro{font-family:Newsreader,Georgia,serif!important;font-size:17px!important;line-height:1.5;font-weight:500;margin:10px 0 14px!important;max-width:62ch;color:var(--text,#e8f6f5)!important}
+.v9.v-home.gd-wide>.gd-intro{grid-column:1}
