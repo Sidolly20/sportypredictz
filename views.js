@@ -604,16 +604,17 @@ ${(ctx.verify || []).join("\n")}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css?v=${ctx.v}">
+<link rel="stylesheet" href="/v9.css?v=${ctx.v}">
 <script src="/editor.js?v=${ctx.v}" defer></script>
 ${ld}
 ${ADSENSE_CLIENT ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}" crossorigin="anonymous"></script>` : ""}
 </head>
-<body data-market="1x2">
+<body class="v9-site" data-market="1x2">
 <a class="skip" href="#main">Skip to content</a>
 ${ctx.demo ? `<div class="demo-banner"><b>Demo data.</b> Not connected to odds-api yet. Set <code>ODDS_API_KEY_SPORTY</code> on Render for real matches.</div>` : ""}
 ${o.bare ? "" : noticeBar(ctx.notice)}
 ${o.bare ? "" : chrome}
-<main class="wrap" id="main">
+<main class="wrap pg-${esc(String(o.path || "").split("/")[1] || "home")}" id="main">
 ${o.body}
 </main>
 <footer class="foot foot-card">
@@ -714,6 +715,64 @@ function slipsTeaser(upcoming) {
   return `<section class="sec" aria-labelledby="h-slips"><div class="sec-h"><h2 id="h-slips">Ready-made accumulator slips</h2><a href="/build-slip">Build your own with the AI slip builder</a></div><div class="slips5">${tiles}</div></section>`;
 }
 
+
+// ---- v9 homepage (scoped under .v9, styles in v9.css) ----
+function v9Row(m) {
+  const r = resOf(m), tp = topPick(m);
+  const fin = Number.isFinite(r.h) && Number.isFinite(r.a);
+  const sc = fin ? `<b class="sc">${r.h}</b> - <b class="sc">${r.a}</b>` : "v";
+  const st = r.state === "ft" ? "FT" : r.state === "pre" ? "" : esc(r.label || "Live");
+  const odd = tp && tp.odd ? oddBtn(m, { k: tp.k, odd: tp.odd, pick: tp.label, calc: tp.calc }, " v-od") : "";
+  return `<article class="v-m" ${rowAttrs(m, tp ? tp.k : "")}>
+    <div class="v-cl">${esc(m.league.name)}</div>
+    <a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${crest(m.home)}${esc(m.home.name)}</span><span class="v-sc">${sc}</span><span class="v-tm">${crest(m.away)}${esc(m.away.name)}</span></a>
+    <div class="v-foot">${timeEl(m)}${st ? `<span class="w-top">${st}</span>` : ""}<span class="v-p">${tp ? esc(tp.label) : "No clear pick"}${odd}</span>${starBtn(m)}</div>
+  </article>`;
+}
+
+function homeV9(o) {
+  const { ctx, pool, groups, pod, tp, spots, when, h1, stats, liveNow, rec, faq, guide, typeLinks, storyHtml, upcoming, isToday } = o;
+  const dateLbl = longDate(Date.now());
+  const podBlock = pod ? `<a class="v-pod v-f" href="${matchPath(pod)}" ${rowAttrs(pod, tp.k)} data-card>
+      <span class="v-k">Pick of the day</span>
+      <span class="v-cl">${esc(pod.league.name)}</span>
+      <b class="v-pm">${esc(pod.home.name)} <i>v</i> ${esc(pod.away.name)}</b>
+      <span class="v-pp">${esc(tp.label)} <b>${Math.round(tp.pct)}%</b>${tp.odd ? ` <em>${tp.calc ? "~" : ""}${fmtOdd(tp.odd)}</em>` : ""}</span>
+    </a>${pod ? waShare(ctx, `Pick of the day: ${pod.home.name} v ${pod.away.name} - ${tp.label} (${Math.round(tp.pct)}%)`, matchPath(pod), "Share this pick on WhatsApp") : ""}` : "";
+  const jumpHtml = groups.length > 1 ? `<nav class="v-navlg" aria-label="Jump to a league">${groups.slice(0, 6).map((g, i) => `<a href="#lg-${i + 1}">${lgIcon(g.league)}<span>${esc(g.league.name)}</span></a>`).join("")}</nav>` : "";
+  const groupsHtml = groups.length
+    ? groups.map((g, i) => `<section class="v-group" id="lg-${i + 1}"><div class="v-lh">${lgIcon(g.league)} <span>${esc(g.league.name)}</span><small>${plural(g.matches.length, "match")}</small></div>${g.matches.map(v9Row).join("")}</section>`).join("")
+    : `<div class="v-note">No matches loaded yet. This page fills itself in when they appear.</div>`;
+  const spotsHtml = spots.length
+    ? `<section class="v-sec"><h2>Strongest picks ${esc(when)}</h2><div class="v-rankwrap">${spots.map((m, i) => { const t = topPick(m); return `<a class="v-rank" href="${matchPath(m)}"><i>${i + 1}</i><div><b>${esc(m.home.name)} v ${esc(m.away.name)}</b><span>${esc(t.label)} · ${Math.round(t.pct)}%</span></div>${t.odd ? `<b class="v-f">${fmtOdd(t.odd)}</b>` : ""}</a>`; }).join("")}</div></section>`
+    : "";
+  const slipCards = CATEGORIES.filter((c) => c.kind === "acca").map((c) => {
+    const a = resolveAcca(c, upcoming);
+    if (!a) return `<a class="v-slip v-off" href="/predictions/${c.slug}"><b class="v-f">${esc(c.name)}</b><span>Building as more strong picks appear</span></a>`;
+    const chance = Math.round(a.legs.reduce((p, l) => p * (l.pct / 100), 1) * 100);
+    return `<a class="v-slip" href="/predictions/${c.slug}"><b class="v-f">${esc(c.name)}</b><span>${a.legs.length} picks · combined chance about ${chance}%</span><strong>${a.total.toFixed(2)}</strong></a>`;
+  }).join("");
+  const posts = (ctx.articles || []).slice(0, 4).map((a) => `<a class="v-post" href="/news/${esc(a.slug)}"><b>${esc(a.title)}</b></a>`).join("");
+  return `
+  <div class="v9 v-wrap">
+  <header class="v-header"><a class="v-mono v-f" href="/" aria-label="GoalDossier home">GD</a><a class="v-name v-f" href="/">GoalDossier</a><a class="v-ib" href="/track-record" aria-label="Track record">📅</a><a class="v-ib" href="/build-slip" aria-label="AI slip">★</a></header>
+  <section class="v-hero" aria-labelledby="h1">
+    <p class="v-date">${esc(dateLbl)}${liveNow ? ` · <a href="/live">${liveNow} live now</a>` : ""}</p>
+    <h1 id="h1" class="v-f">${esc(h1)}</h1>
+    <dl class="v-stats">${stats}</dl>
+  </section>
+  <nav class="v-row2 v-status" aria-label="Choose a day"><a class="${isToday ? "v-on" : ""}" href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend</a><a href="/live">Live</a><a href="/results">Results</a></nav>
+  ${podBlock}
+  <section class="v-sec" id="matches" aria-labelledby="h-matches"><h2 id="h-matches">${isToday ? "Today's football matches" : "Football matches this week"}</h2><a class="v-more" href="/football-predictions-today">Open the full list</a>${jumpHtml}${groupsHtml}</section>
+  ${spotsHtml}
+  <section class="v-sec" id="slips"><h2>Accumulators</h2><div class="v-slips">${slipCards}</div></section>
+  <section class="v-sec" aria-labelledby="h-types"><h2 id="h-types">Predictions by bet type</h2><p class="v-cap">Every market we publish, with the number of picks that clear the bar today. <a href="/predictions">See all bet types</a></p></section>
+  ${posts ? `<section class="v-sec"><h2>From the blog</h2>${posts}<a class="v-more" href="/news">All articles</a></section>` : ""}
+  ${rec && rec.total ? `<section class="v-note"><b>Track record</b> · ${rec.won} of ${rec.total} settled picks won · <a href="/track-record">See every settled pick</a></section>` : ""}
+  <section class="v-sec"><h2>Explanations and FAQ</h2>${guide}<p class="v-cap">Bet types: ${typeLinks}.</p>${storyHtml}${faqHtml(faq)}</section>
+  </div>`;
+}
+
 export function homePage(ctx, { matches, live, updatedAt }) {
   const today = todayKey();
   const todays = matches.filter((m) => dayKey(m.ts) === today);
@@ -751,38 +810,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   const guide = HOME.guide.map((g, i) => `<div class="ed-b"><h3>${esc(g.h)}</h3>${g.p.map((t) => `<p>${esc(t)}</p>`).join("")}${i === 0 ? `<p>Want the full method? Read <a href="/how-we-predict">how our football predictions work</a>.</p>` : ""}${i === 2 ? `<p>See the <a href="/track-record">full track record</a> or the latest <a href="/results">football results</a>.</p>` : ""}</div>`).join("");
   const typeLinks = ["banker-picks", "over-2-5-goals", "both-teams-to-score", "double-chance", "value-bets", "accumulator-tips"].map((s) => CAT_BY_SLUG[s]).filter(Boolean).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name.toLowerCase())}</a>`).join(", ");
 
-  const body = `
-  <section class="hz" aria-labelledby="h1">
-    <div class="hz-copy">
-      <p class="hz-date"><time datetime="${new Date().toISOString()}">${esc(longDate(Date.now()))}</time>${liveNow ? ` <span class="hz-live">${liveNow} live now</span>` : ""}</p>
-      <h1 id="h1">${esc(h1)}</h1>
-      <p class="hz-lede">${pool.length ? "Win probabilities, bookmaker odds and a our pick for each match." : "Matches appear here as soon as the odds feed adds them."}</p>
-      <dl class="hz-stats">${stats}</dl>
-      <p class="hz-upd">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))}</p>
-    </div>
-    ${podHtml}
-  </section>
-  <section class="sec my-matches" id="homeFav" aria-labelledby="h-my" hidden><div class="sec-h"><h2 id="h-my">My matches</h2><a href="/favourites">All saved</a></div><div id="homeFavList" class="favlist"></div></section>
-  ${sponsorSlot("top")}
-  <div class="hz-grid">
-    <div class="hz-main">
-      ${spots.length ? `<section class="sec" aria-labelledby="h-best"><div class="sec-h"><h2 id="h-best">Strongest picks ${esc(when)}</h2><a href="/predictions/banker-picks">All banker picks</a></div><div class="spots5">${spots.map(spotCard).join("")}</div></section>` : ""}
-      <section class="sec" id="matches" aria-labelledby="h-matches"><div class="sec-h"><h2 id="h-matches">${isToday ? "Today's football matches" : "Football matches this week"}</h2><a href="/football-predictions-today">Open the full list</a></div>
-        ${dayTabsRemoved([today, addDays(today, 1)], isToday ? today : "")}
-        ${pool.length ? toolbar(groups) + leagueBlocks(groups, { openN: 6, feedAfter: 6, level: 3 }) : `<div class="empty">No matches loaded yet. This page fills itself in when they appear.</div>`}
-      </section>
-      <section class="sec" aria-labelledby="h-types"><div class="sec-h"><h2 id="h-types">Predictions by bet type</h2><a href="/predictions">See all bet types</a></div><p class="sec-sub">Every market we publish, with the number of picks that clear the bar today.</p>${catCards(counts, { level: 3 })}</section>
-      ${slipsTeaser(upcoming)}
-    </div>
-    <aside class="hz-side" aria-label="More from GoalDossier">
-      ${sponsorSlot("side")}
-      ${rec && rec.total ? `<section class="card5"><h2>Our track record</h2>${recStrip(rec)}<p><a href="/track-record">See every settled pick</a></p></section>` : ""}
-      ${joinBlock()}
-    </aside>
-  </div>
-  <section class="ed" aria-labelledby="h-guide"><h2 id="h-guide">Free football predictions, explained</h2><div class="ed-grid">${guide}<div class="ed-b"><h3>Bet types we cover</h3><p>Browse ${typeLinks} and more. Each page lists the matches that clear the bar for that market, strongest first, and shows our chance next to the market's.</p><p>Looking for a league? Every competition has its own page with fixtures, odds, predictions and the table: <a href="/leagues">football leagues</a>.</p></div></div></section>
-  ${homeStory(matches, groups, ctx.liveItems || [], ctx)}
-  ${faqHtml(HOME.faq)}`;
+  const body = homeV9({ ctx, pool, groups, pod, tp: pod ? podPick(pod) : null, spots, when, h1, stats, liveNow, rec, faq: HOME.faq, guide, typeLinks, storyHtml: homeStory(matches, groups, ctx.liveItems || [], ctx), upcoming, isToday });
   const desc = pool.length
     ? cut(`Free football predictions for ${longDate(Date.now())}: ${pool.length} matches with win probabilities, over/under and BTTS picks, odds, live scores and a public track record.`)
     : HOME.desc;
@@ -1201,24 +1229,29 @@ export function leaguePage(ctx, { league, matches, standings, allLeagues, recent
   ];
   const lines = leagueStoryLines(league.name, matches, recent, standings, topPick);
   const notes = lines.length ? `<section class="prose"><h2>${esc(league.name)}: what the numbers say</h2>${lines.map((t) => `<p>${esc(t)}</p>`).join("")}</section>` : "";
+  const others = allLeagues.filter((l) => l.id !== league.id).slice(0, 10).map((l) => `<a href="${leaguePath(l)}">${lgIcon(l)}<span>${esc(l.name)}</span></a>`).join("");
   const body = `${crumbs([["Home", "/"], ["Leagues", "/leagues"], [league.name, path]])}
-  <div class="lgb" style="--lh:${hue}">
-    <header class="lgb-hero">
-      <div class="lgb-id">${lgIcon(league)}<div><small>${esc(league.cn || "")}</small><h1>${esc(league.name)} predictions today</h1><p>Odds, chances, tips and the live table, updated through the day.</p>${nextKo ? `<p class="kickcount">Next kick-off <b data-ko="${nextKo.ts}">${clock(nextKo.ts)}</b> · ${esc(nextKo.home.name)} v ${esc(nextKo.away.name)}</p>` : ""}</div></div>
+  <div class="v9 v-wrap lg9" style="--lh:${hue}">
+    <section class="v-hero lg9-hero" aria-labelledby="lg-h1">
+      <p class="v-date">${esc(league.cn || "")}</p>
+      <div class="lg9-id">${lgIcon(league)}<h1 id="lg-h1" class="v-f">${esc(league.name)} predictions today</h1></div>
+      <p class="v-cap">Odds, chances, tips and the live table, updated through the day.</p>
+      ${nextKo ? `<p class="v-next">Next kick-off <b data-ko="${nextKo.ts}">${clock(nextKo.ts)}</b> · ${esc(nextKo.home.name)} v ${esc(nextKo.away.name)}</p>` : ""}
       ${stats}
-    </header>
+    </section>
     ${leagueLede(league, matches, standings, ctx)}
     ${notes}
-    ${best ? `<section class="lgb-strip"><h2>Strongest our picks</h2>${best}</section>` : ""}
-    <div class="lgb-grid">
-      <div class="lgb-main">
-        <section class="lgb-section"><h2>Fixtures</h2>${leagueFeed(matches, recent)}</section>
+    ${best ? `<section class="v-sec"><h2>Strongest our picks</h2>${best}</section>` : ""}
+    <div class="lg9-grid">
+      <div class="lg9-main">
+        <section class="v-sec"><h2>Fixtures</h2>${leagueFeed(matches, recent)}</section>
         ${weekHtml(league, recent, matches, ctx)}
         ${moversHtml(standings, snapshot)}
       </div>
-      <aside class="lgb-side">
-        ${leagueNumbersHtml(league, recent)}<section class="lgb-table"><h2>Table</h2>${standingsTable(standings) || `<p class="mut">The table for ${esc(league.name)} is not in our data yet. Fixtures and picks still update as usual.</p>`}</section>
-        <section class="lgb-others"><h2>More leagues</h2><div class="leaguegrid">${allLeagues.filter((l) => l.id !== league.id).slice(0, 10).map((l) => `<a class="lgcard" href="${leaguePath(l)}">${lgIcon(l)}<span>${esc(l.name)}</span></a>`).join("")}</div></section>
+      <aside class="lg9-side">
+        ${leagueNumbersHtml(league, recent)}
+        <section class="v-sec lg9-table"><h2>Table</h2>${standingsTable(standings) || `<p class="v-cap">The table for ${esc(league.name)} is not in our data yet. Fixtures and picks still update as usual.</p>`}</section>
+        <section class="v-sec"><h2>More leagues</h2><div class="v-navlg">${others}</div></section>
       </aside>
     </div>
   </div>
@@ -1879,21 +1912,24 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
     ...(tableInfo && row ? [[`Where are ${team.name} in the ${tableInfo.league.name} table?`, `${team.name} are ${ordinal(tableInfo.idx + 1)} with ${row.pts} points from ${row.p} games.`]] : []),
     [`Are ${team.name} predictions free on ${SITE_NAME}?`, `Yes. Every ${team.name} prediction, odds comparison and table is free to read. ${SITE_NAME} does not take bets, and predictions are estimates, not guarantees.`]
   ];
-  const body = `${crumbs([["Home", "/"], ["Teams", "/teams"], [team.name, path]])}
-  ${pageHead(`${team.name} predictions`, esc(`${team.name} fixtures, results, league position, form and our picks.`))}
-  <section class="prose"><h2>About ${esc(team.name)}</h2>${overview}</section>
+  const stats = [...(row ? [["Position", ordinal(tableInfo.idx + 1)], ["Points", row.pts]] : []), ...(playedCount ? [[`Goals, last ${Math.min(10, playedCount)}`, `${goalsFor}-${goalsAgainst}`]] : [])];
+  const hero = `<header class="v9t-hero">${crest({ name: team.name, logo: info && info.badge })}<h1>${esc(`${team.name} predictions`)}</h1><p>${esc(`${team.name} fixtures, results, league position, form and our picks.`)}</p>${stats.length ? `<dl>${stats.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(String(v))}</dd></div>`).join("")}</dl>` : ""}${form.length ? `<p class="v9t-form" aria-label="Recent results, most recent first">${form.map((r) => `<i class="f-${r}">${r}</i>`).join("")}</p>` : ""}</header>`;
+  const groups = [
+    ["matches", "Matches", `<section class="block"><div class="block-head"><h2>Upcoming ${esc(team.name)} matches</h2></div>${upcoming.length ? `<div class="v9">${upcoming.map((m) => `<p class="v9t-d">${esc(shortDate(m.ts))}</p>${v9Row(m)}`).join("")}</div>` : `<div class="empty">No upcoming matches on our list yet.</div>`}</section>${picks.length ? `<section class="block"><div class="block-head"><h2>${esc(team.name)}: strongest our picks</h2></div><div class="catgrid small">${picks.map((x) => `<a class="catcard" href="${matchPath(x.m)}"><b>${esc(x.m.home.name)} vs ${esc(x.m.away.name)}</b><span>${esc(x.tp.label)} · ${Math.round(x.tp.pct)}%</span></a>`).join("")}</div></section>` : ""}`],
+    ["form", "Form", `${formBlock}${teamNumbersHtml(team, past)}${recent.length ? `<section class="block"><div class="block-head"><h2>Recent ${esc(team.name)} results</h2></div><div class="catgrid small">${recent.slice(0, 10).map((m) => `<a class="catcard" href="${matchPath(m)}"><b>${esc(m.home.name)} ${m.score.home}-${m.score.away} ${esc(m.away.name)}</b><span>${esc(m.league.name)} · ${shortDate(m.ts)}</span></a>`).join("")}</div></section>` : ""}`],
+    ["table", "Table", `${tableBlock}`],
+    ["about", "About", `${notes}<section class="prose"><h2>About ${esc(team.name)}</h2>${overview}</section>
   ${factsBlock}
-  ${info && info.description ? `<section class="prose"><h2>About ${esc(team.name)}: club history</h2>${info.badge ? `<p><img src="${esc(info.badge)}" alt="${esc(team.name)} badge" width="96" height="96" loading="lazy"></p>` : ""}<p>${esc(info.description)}</p>${info.capacity ? `<p>Stadium capacity: ${Number(info.capacity).toLocaleString("en-GB")}.</p>` : ""}<p class="src">Club details from TheSportsDB.</p></section>` : ""}
-  ${notes}
-  ${tableBlock}
-  ${formBlock}
-  ${picks.length ? `<section class="block"><div class="block-head"><h2>${esc(team.name)}: strongest our picks</h2></div><div class="catgrid small">${picks.map((x) => `<a class="catcard" href="${matchPath(x.m)}"><b>${esc(x.m.home.name)} vs ${esc(x.m.away.name)}</b><span>${esc(x.tp.label)} · ${Math.round(x.tp.pct)}%</span></a>`).join("")}</div></section>` : ""}
-  <section class="block"><div class="block-head"><h2>Upcoming ${esc(team.name)} matches</h2></div>${upcoming.length ? upcoming.map(matchRow).join("") : `<div class="empty">No upcoming matches on our list yet.</div>`}</section>
-  ${teamNumbersHtml(team, past)}${recent.length ? `<section class="block"><div class="block-head"><h2>Recent ${esc(team.name)} results</h2></div><div class="catgrid small">${recent.slice(0, 10).map((m) => `<a class="catcard" href="${matchPath(m)}"><b>${esc(m.home.name)} ${m.score.home}-${m.score.away} ${esc(m.away.name)}</b><span>${esc(m.league.name)} · ${shortDate(m.ts)}</span></a>`).join("")}</div></section>` : ""}
+  ${info && info.description ? `<section class="prose"><h2>About ${esc(team.name)}: club history</h2>${info.badge ? `<p><img src="${esc(info.badge)}" alt="${esc(team.name)} badge" width="96" height="96" loading="lazy"></p>` : ""}<p>${esc(info.description)}</p>${info.capacity ? `<p>Stadium capacity: ${Number(info.capacity).toLocaleString("en-GB")}.</p>` : ""}<p class="src">Club details from TheSportsDB.</p></section>` : ""}`]
+  ].filter((g) => g[2].trim());
+  const body = `<div class="v9m v9t">${crumbs([["Home", "/"], ["Teams", "/teams"], [team.name, path]])}
+  ${hero}
+  <nav class="v9m-tabs" aria-label="On this team page">${groups.map(([id, label]) => `<a href="#${id}">${label}</a>`).join("")}</nav>
+  ${groups.map(([id, , html]) => `<div id="${id}" class="v9m-s">${html}</div>`).join("")}
   <section class="prose"><h2>How to read ${esc(team.name)} predictions</h2><p>Each pick comes from bookmaker odds with the margin taken out, and our read of the match. Predictions are estimates, not guarantees. See <a href="/how-we-predict">how we predict</a> for what we can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>${leagues.length ? `<p>On our list, ${esc(team.name)} appear in ${leagues.map((l) => esc(l)).join(" and ")}.</p>` : ""}</section>
   ${faqHtml(faq, `${team.name}: frequently asked questions`)}
   ${matesBlock}
-  <section class="block"><div class="block-head"><h2>Keep browsing</h2></div><div class="catgrid small"><a class="catcard" href="/football-predictions-today"><b>Today's predictions</b><span>Every match on today's list</span></a><a class="catcard" href="/football-predictions-tomorrow"><b>Tomorrow's predictions</b><span>Every match on tomorrow's list</span></a><a class="catcard" href="/results"><b>Results</b><span>Finished matches and final scores</span></a><a class="catcard" href="/teams"><b>All club pages</b><span>Every popular club we cover</span></a></div></section>`;
+  <section class="block"><div class="block-head"><h2>Keep browsing</h2></div><div class="catgrid small"><a class="catcard" href="/football-predictions-today"><b>Today's predictions</b><span>Every match on today's list</span></a><a class="catcard" href="/football-predictions-tomorrow"><b>Tomorrow's predictions</b><span>Every match on tomorrow's list</span></a><a class="catcard" href="/results"><b>Results</b><span>Finished matches and final scores</span></a><a class="catcard" href="/teams"><b>All club pages</b><span>Every popular club we cover</span></a></div></section></div>`;
   const indexable = [!!tableInfo, playedCount >= 3, upcoming.length > 0].filter(Boolean).length >= 2;
   return {
     title: `${team.name} Predictions, Fixtures and Results | ${SITE_NAME}`,
@@ -1959,7 +1995,15 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   const faq = [];
   const keep = [...(m.res && (m.res.state === "ft" || m.res.state === "post") ? [["Results archive", `/results/archive/${dayKey(m.ts)}`, "Every match played that day"]] : []), ["Today's predictions", "/football-predictions-today", "Every match on today's list"], ["Tomorrow's predictions", "/football-predictions-tomorrow", "Every match on tomorrow's list"], ["Results", "/results", "Finished matches and how picks landed"], ["Track record", "/track-record", "Every settled pick the site keeps"], ["How we predict", "/how-we-predict", "How we works and what it cannot do"]];
   const clubs = isWomens(m) ? [] : TEAMS.filter((t) => isClub(m.home.name, t) || isClub(m.away.name, t));
-  const body = `${crumbs([["Home", "/"], [m.league.name, lgHref], [`${m.home.name} vs ${m.away.name}`, path]])}
+  const probHtml = `${p ? `<section class="block"><h2>Who will win? Win probability</h2>${pbar(m.home.name, p.home_win_pct, "h")}${pbar("Draw", p.draw_pct, "d")}${pbar(m.away.name, p.away_win_pct, "a")}</section>` : ""}${modelVsMarket(m)}`;
+  const oddsHtml = `<section class="block"><h2>Odds and chances</h2><p class="mnote show">Tap a price to add it to your pick slip.</p>
+    ${groupBlock("Match result", mk["1x2"])}${groupBlock("Goals", mk.goals)}${groupBlock("Both teams to score", mk.btts)}${groupBlock("Double chance <small>(calculated)</small>", mk.dc)}
+  </section>`;
+  const formHtml = `${formBlockHtml(m, past)}${compareTable(m) ? `<section class="block"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: head-to-head numbers</h2><div class="tablewrap">${compareTable(m)}</div><p class="mnote show">The brighter side leads on that line. Edge is chance × odds − 1.</p></section>` : ""}`;
+  const tableHtml = `${matchStageHtml(m, standings, nextFor)}${matchLayoutHtml(m, standings)}${venueHtml(m)}`;
+  const tabs = [["chances", "Chances", probHtml], ["odds", "Odds", oddsHtml], ["form", "Form", formHtml], ["table", "Table", tableHtml], ["analysis", "Analysis", storyHtml]].filter((t) => t[2].trim());
+  const sec = (id, html) => (html.trim() ? `<div id="${id}" class="v9m-s">${html}</div>` : "");
+  const body = `<div class="v9m">${crumbs([["Home", "/"], [m.league.name, lgHref], [`${m.home.name} vs ${m.away.name}`, path]])}
   <header class="mh5">
     <p class="mh5-l"><a href="${lgHref}">${lgIcon(m.league)}<span>${esc(m.league.name)}</span></a><time datetime="${esc(m.kickoff || "")}">${esc(nice)}</time>${waShare(ctx, (() => { const tpk = topPick(m); return `${m.home.name} v ${m.away.name}${tpk ? ` - our pick: ${tpk.label} (${Math.round(tpk.pct)}%)` : ""}`; })(), path, "Share this match on WhatsApp")}</p>
     <h1>${esc(h1)}</h1>
@@ -1972,21 +2016,16 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
   ${bs ? `<section class="vd5" aria-label="Our pick"><div class="vd5-main"><small>Our pick</small><h2>${esc(bs.label)}</h2><p>${Math.round(bs.pct)}% chance${vs !== null && vs !== undefined ? `, ${Math.round(vs)}% market chance` : ""}</p>${rule(bs.pct, vs)}</div><div class="vd5-side">${bs.odd ? `<div><small>Odds</small><b>${fmtOdd(bs.odd)}</b></div>` : ""}${verdictState ? `<div><small>Result</small><span class="pst ${verdictState}">${PICK_TXT[verdictState]}</span></div>` : ""}</div></section>` : ""}
   ${sponsorSlot("match")}
   ${stageBlock(m, bs, verdictState)}
-  <div class="m30"><div class="m30-a">${p ? `<section class="block"><h2>Who will win? Win probability</h2>${pbar(m.home.name, p.home_win_pct, "h")}${pbar("Draw", p.draw_pct, "d")}${pbar(m.away.name, p.away_win_pct, "a")}</section>` : ""}${modelVsMarket(m)}</div>
-  <div class="m30-b"><section class="block"><h2>Odds and chances</h2><p class="mnote show">Tap a price to add it to your pick slip.</p>
-    ${groupBlock("Match result", mk["1x2"])}${groupBlock("Goals", mk.goals)}${groupBlock("Both teams to score", mk.btts)}${groupBlock("Double chance <small>(calculated)</small>", mk.dc)}
-  </section></div></div>
-  ${formBlockHtml(m, past)}${compareTable(m) ? `<section class="block"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: head-to-head numbers</h2><div class="tablewrap">${compareTable(m)}</div><p class="mnote show">The brighter side leads on that line. Edge is chance × odds − 1.</p></section>` : ""}
-  ${matchStageHtml(m, standings, nextFor)}
-  ${matchLayoutHtml(m, standings)}
-  ${venueHtml(m)}<section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${storyHtml}<p class="an5-u">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section>
+  <nav class="v9m-tabs" aria-label="On this match page">${tabs.map(([id, label]) => `<a href="#${id}">${label}</a>`).join("")}</nav>
+  ${sec("chances", probHtml)}${sec("odds", oddsHtml)}${sec("form", formHtml)}${sec("table", tableHtml)}
+  <div id="analysis" class="v9m-s"><section class="block an5"><h2>${esc(m.home.name)} vs ${esc(m.away.name)}: match analysis</h2>${storyHtml}<p class="an5-u">Odds updated ${esc(clock(ctx.updatedAt || Date.now()))} ${esc(TZ_LABEL)}. Odds and chances move before kick-off.</p></section></div>
   ${articleLinkFor(m, ctx)}
   ${faq.length ? faqHtml(faq, `${m.home.name} vs ${m.away.name}: questions and answers`) : ""}
   ${joinBlock()}
-  ${related.length ? `<section class="block"><div class="block-head"><h2>More ${esc(m.league.name)} matches</h2><a href="${lgHref}">League page</a></div><div class="fxg-list">${related.map((x) => matchRow(x)).join("")}</div></section>` : ""}
+  ${related.length ? `<section class="block"><div class="block-head"><h2>More ${esc(m.league.name)} matches</h2><a href="${lgHref}">League page</a></div><div class="v9">${related.map((x) => v9Row(x)).join("")}</div></section>` : ""}
   ${clubs.length ? `<section class="block"><div class="block-head"><h2>Club pages</h2></div><div class="catgrid small">${clubs.map((t) => `<a class="catcard" href="/team/${t.slug}"><b>${esc(t.name)}</b><span>Upcoming matches and results</span></a>`).join("")}</div></section>` : ""}
   <section class="block"><div class="block-head"><h2>Keep browsing</h2></div><div class="catgrid small">${keep.map(([n, h, s]) => `<a class="catcard" href="${h}"><b>${esc(n)}</b><span>${esc(s)}</span></a>`).join("")}</div></section>
-  <section class="block"><div class="block-head"><h2>More prediction types</h2><a href="/predictions">All</a></div><div class="catgrid small">${CATEGORIES.slice(0, 6).map((c) => `<a class="catcard" href="/predictions/${c.slug}"><b>${esc(c.name)}</b><span>${esc(c.short)}</span></a>`).join("")}</div></section>`;
+  <section class="block"><div class="block-head"><h2>More prediction types</h2><a href="/predictions">All</a></div><div class="catgrid small">${CATEGORIES.slice(0, 6).map((c) => `<a class="catcard" href="/predictions/${c.slug}"><b>${esc(c.name)}</b><span>${esc(c.short)}</span></a>`).join("")}</div></section></div>`;
   const base = `${m.home.name} vs ${m.away.name}`;
   const title = fitTitle([`${base} Prediction, Odds & Tips | ${SITE_NAME}`, `${base} Prediction & Odds | ${SITE_NAME}`, `${base} Prediction | ${SITE_NAME}`, `${base} Prediction`]);
   const desc = cut(`${base} (${m.league.name}, ${nice}): free prediction${b ? ` - ${b.label} at ${Math.round(b.pct)}%` : ""}, win probabilities, over/under and both teams to score odds. Updated ${clock(Date.now())} ${TZ_LABEL}.`);
@@ -2037,11 +2076,12 @@ export function trackRecordPage(ctx, { record }) {
       <span class="tr-s ${r.state}">${r.state === "won" ? "Won" : r.state === "lost" ? "Lost" : "Open"}</span></div>`).join("");
   const body = `${crumbs([["Home", "/"], ["Track record", "/track-record"]])}
   ${pageHead("Our track record", `Every published pick we settled between ${from || "–"} and ${to || "–"}. Nothing is removed, win or lose.`)}
+  ${total ? `<nav class="v9m-tabs v9-jump" aria-label="On this page"><a href="#overall">Overall</a>${monthRows ? `<a href="#months">By month</a>` : ""}${recent ? `<a href="#recent">Recent picks</a>` : ""}</nav>` : ""}
   <div class="mx">
-    <section class="mx-card"><h2>Overall</h2>${total ? tiles : `<p class="mut">We are still building the record. Settled picks appear here as matches finish.</p>`}
+    <section class="mx-card v9-board v9-s" id="overall"><h2>Overall</h2>${total ? tiles : `<p class="mut">We are still building the record. Settled picks appear here as matches finish.</p>`}
       <p class="mut" style="font-size:.82rem;margin:.8rem 0 0">A win rate is only one part of the story. Check the odds next to each pick, because a 40% pick at 2.60 can be worth more than a 70% pick at 1.20.</p></section>
-    ${monthRows ? `<section class="mx-card"><h2>By month</h2><div class="tablewrap"><table class="stand"><thead><tr><th class="l">Month</th><th>Won</th><th>Picks</th><th>Rate</th></tr></thead><tbody>${monthRows}</tbody></table></div></section>` : ""}
-    ${recent ? `<section class="mx-card"><h2>Recent picks</h2><div class="tr-list">${recent}</div></section>` : ""}
+    ${monthRows ? `<section class="mx-card v9-s" id="months"><h2>By month</h2><div class="tablewrap"><table class="stand"><thead><tr><th class="l">Month</th><th>Won</th><th>Picks</th><th>Rate</th></tr></thead><tbody>${monthRows}</tbody></table></div></section>` : ""}
+    ${recent ? `<section class="mx-card v9-s" id="recent"><h2>Recent picks</h2><div class="tr-list">${recent}</div></section>` : ""}
   </div>`;
   return {
     title: `Track Record: Every Published Pick | ${SITE_NAME}`,
@@ -2058,8 +2098,9 @@ export function resultsPage(ctx, { results }) {
   const body = `${crumbs([["Home", "/"], ["Results", "/results"]])}
   ${pageHead("Football results", "How our picks did, and the latest final scores.")}
   <p class="mut" style="margin:0 0 14px"><a href="/results/archive">Browse the full results archive, day by day &rarr;</a></p>
-  ${ctx.record && ctx.record.total ? `<section class="block"><div class="block-head"><h2>Our picks</h2></div>${recStrip(ctx.record)}<div class="reclist">${ctx.record.list.map(recCard).join("")}</div></section>` : ""}
-  <div class="block-head"><h2>All final scores</h2></div>
+  ${ctx.record && ctx.record.total ? `<nav class="v9m-tabs v9-jump" aria-label="On this page"><a href="#our-picks">Our picks</a><a href="#final-scores">Final scores</a></nav>` : ""}
+  ${ctx.record && ctx.record.total ? `<section class="block v9-s" id="our-picks"><div class="block-head"><h2>Our picks</h2></div>${recStrip(ctx.record)}<div class="reclist">${ctx.record.list.map(recCard).join("")}</div></section>` : ""}
+  <div class="block-head v9-s" id="final-scores"><h2>All final scores</h2></div>
   ${groups.length ? groups.map((g) => `<section class="lgblock"><h3 class="lghead"><span>${lgIcon(g.league)}<span>${esc(g.league.name)}</span></span><span class="n">${g.matches.length}</span></h3>${rows(g)}</section>`).join("") : `<div class="empty">No recent results to show yet.</div>`}`;
   return { title: `Football Results: Latest Final Scores | ${SITE_NAME}`, desc: "Latest football results and final scores from leagues around the world.", path: "/results", body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Results", "/results"]])] };
 }

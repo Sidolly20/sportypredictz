@@ -1197,6 +1197,7 @@ const sendAsset = (file, type) => (req, res) => {
   res.sendFile(file, { root: __dirname });
 };
 app.get("/styles.css", sendAsset("styles.css", "text/css"));
+app.get("/v9.css", sendAsset("v9.css", "text/css"));
 app.get("/app.js", sendAsset("app.js", "application/javascript"));
 app.get("/festive.js", sendAsset("festive.js", "application/javascript"));
 app.get("/scout.js", sendAsset("scout.js", "application/javascript"));
