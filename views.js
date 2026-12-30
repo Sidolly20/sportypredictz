@@ -25,6 +25,7 @@ import { sponsorFor, MEDIA_KIT, PLACEMENTS } from "./sponsors.js";
 import { resolveAcca } from "./accas.js";
 import { whereOf } from "./league-country.js";
 import { introFor } from "./intros.js";
+import { matchIntro, teamIntro } from "./pageintros.js";
 import { matchStory, leagueStoryLines, teamStoryLines, sameClub } from "./writeups.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
@@ -1980,6 +1981,7 @@ export function teamPage(ctx, { team, matches, past = [], tables = [], mates = [
   ].filter((g) => g[2].trim());
   const body = `<div class="v9m v9t">${crumbs([["Home", "/"], ["Teams", "/teams"], [team.name, path]])}
   ${hero}
+  <p class="gd-intro">${esc(teamIntro(team.name, { standings: tableInfo ? { groups: [{ rows: tableInfo.rows }] } : null, past: recent, next, leagueName: tableInfo ? tableInfo.league.name : "", same: (n) => isClub(n, team) }))}</p>
   <nav class="v9m-tabs" aria-label="On this team page">${groups.map(([id, label]) => `<a href="#${id}">${label}</a>`).join("")}</nav>
   ${groups.map(([id, , html]) => `<div id="${id}" class="v9m-s">${html}</div>`).join("")}
   <section class="prose"><h2>How to read ${esc(team.name)} predictions</h2><p>Each pick comes from bookmaker odds with the margin taken out, and our read of the match. Predictions are estimates, not guarantees. See <a href="/how-we-predict">how we predict</a> for what we can and cannot do, and the <a href="/track-record">track record</a> for how past picks landed.</p>${leagues.length ? `<p>On our list, ${esc(team.name)} appear in ${leagues.map((l) => esc(l)).join(" and ")}.</p>` : ""}</section>
@@ -2069,6 +2071,7 @@ export function matchPage(ctx, { m, related, standings = null, nextFor = null, p
       <div class="mh5-t">${crest(m.away)}<span>${esc(m.away.name)}</span></div>
     </div>
   </header>
+  ${rs.state === "pre" ? `<p class="gd-intro">${esc(matchIntro(m, standings, past))}</p>` : ""}
   ${bs ? `<section class="vd5" aria-label="Our pick"><div class="vd5-main"><small>Our pick</small><h2>${esc(bs.label)}</h2><p>${Math.round(bs.pct)}% chance${vs !== null && vs !== undefined ? `, ${Math.round(vs)}% market chance` : ""}</p>${rule(bs.pct, vs)}</div><div class="vd5-side">${bs.odd ? `<div><small>Odds</small><b>${fmtOdd(bs.odd)}</b></div>` : ""}${verdictState ? `<div><small>Result</small><span class="pst ${verdictState}">${PICK_TXT[verdictState]}</span></div>` : ""}</div></section>` : ""}
   ${sponsorSlot("match")}
   ${stageBlock(m, bs, verdictState)}
