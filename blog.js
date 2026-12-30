@@ -386,8 +386,8 @@ export function newsIndexPage(ctx, pageNo = 1) {
   const meta = (p) => `<time datetime="${esc(String(p.publishedAt).slice(0, 10))}">${esc(dateShort(p.publishedAt))}</time> · ${readMins(p.body)} min read`;
   const chip = (p) => { const t = tagOf(p).label.toLowerCase(); return `<span class="nchip">${esc(leagueOf(p) || t.charAt(0).toUpperCase() + t.slice(1))}</span>`; };
   const sec = (title, sub, inner, id) => inner ? `<section class="nsec" id="${id}"><h2>${title}</h2>${sub ? `<p class="nsub">${sub}</p>` : ""}${inner}</section>` : "";
-  const leadHtml = lead ? `<a class="nf" href="/news/${lead.slug}"><img class="nf-img" src="/news/${lead.slug}/banner.png?w=800&v=3" width="800" height="420" loading="eager" fetchpriority="high" alt=""><span class="nf-body">${chip(lead)}<h2 class="nf-title">${esc(lead.title)}</h2><span class="nf-sum">${esc(lead.summary)}</span><small>${meta(lead)}</small></span></a>` : "";
-  const row = (p) => `<li><a href="/news/${p.slug}"><img class="nl-thumb" src="/news/${p.slug}/banner.png?w=300&v=3" width="120" height="66" loading="lazy" alt=""><span class="nl-text">${chip(p)}<h3>${esc(p.title)}</h3><small>${meta(p)}</small></span></a></li>`;
+  const leadHtml = lead ? `<a class="nf" href="/news/${lead.slug}"><img class="nf-img" src="/news/${lead.slug}/banner.png?w=800&v=6" width="800" height="420" loading="eager" fetchpriority="high" alt=""><span class="nf-body">${chip(lead)}<h2 class="nf-title">${esc(lead.title)}</h2><span class="nf-sum">${esc(lead.summary)}</span><small>${meta(lead)}</small></span></a>` : "";
+  const row = (p) => `<li><a href="/news/${p.slug}"><img class="nl-thumb" src="/news/${p.slug}/banner.png?w=300&v=6" width="120" height="66" loading="lazy" alt=""><span class="nl-text">${chip(p)}<h3>${esc(p.title)}</h3><small>${meta(p)}</small></span></a></li>`;
   const list = (arr) => arr.length ? `<ul class="nl">${arr.map(row).join("")}</ul>` : "";
   const archRow = (p) => `<li><a href="/news/${p.slug}"><h3>${esc(p.title)}</h3><small>${esc(leagueOf(p) || "Match preview")} · ${esc(dateShort(p.publishedAt))}</small></a></li>`;
   const archHtml = archPage.length ? `<ul class="na">${archPage.map(archRow).join("")}</ul>` : "";
@@ -410,13 +410,13 @@ export function newsPostPage(ctx, slug) {
   const srcHtml = src.length ? `<h2>Sources</h2><ul>${src.map((s) => `<li>${s.url ? `<a href="${esc(s.url)}" rel="nofollow noopener noreferrer" target="_blank">${esc(s.name)}</a>` : esc(s.name)}</li>`).join("")}</ul>` : "";
   const matchHtml = p.matchPath ? `<p><strong>Related:</strong> <a href="${esc(p.matchPath)}">${esc(p.matchLabel || "Match prediction and odds")}</a></p>` : "";
   const moreHtml = ""; // the "Read next" box already lists the other articles
-  const body = `${crumbHtml([["Home", "/"], ["News", "/news"], [p.title, `/news/${p.slug}`]])}<article class="prose page news-post"><img class="news-banner" src="/news/${p.slug}/banner.png?v=3" width="1200" height="630" alt="${esc(p.title)} - GoalDossier News"><h1>${esc(p.title)}</h1>
+  const body = `${crumbHtml([["Home", "/"], ["News", "/news"], [p.title, `/news/${p.slug}`]])}<article class="prose page news-post"><img class="news-banner" src="/news/${p.slug}/banner.png?v=6" width="1200" height="630" alt="${esc(p.title)} - GoalDossier News"><h1>${esc(p.title)}</h1>
 <p class="byline"><span class="tag ${tagOf(p).cls}">${tagOf(p).label}</span><small>${esc(dateLong(p.publishedAt))} · ${readMins(p.body)} min read</small></p>
 ${renderMarkdown(p.body)}${matchHtml}${srcHtml}${relatedReadsHtml(ctx, p)}
 <p><small>Predictions are estimates, not promises. GoalDossier is for adults aged 18 and over. Please read our <a href="/responsible-gambling">responsible gambling</a> page.</small></p>${moreHtml}</article>`;
-  const ld = [{ "@context": "https://schema.org", "@type": "Article", headline: p.title, description: p.summary, datePublished: p.publishedAt, dateModified: p.updatedAt, mainEntityOfPage: url, image: [`${ctx.origin}/news/${p.slug}/banner.png?v=3`],
+  const ld = [{ "@context": "https://schema.org", "@type": "Article", headline: p.title, description: p.summary, datePublished: p.publishedAt, dateModified: p.updatedAt, mainEntityOfPage: url, image: [`${ctx.origin}/news/${p.slug}/banner.png?v=6`],
     author: { "@type": "Organization", name: "GoalDossier" }, publisher: { "@type": "Organization", name: "GoalDossier", logo: { "@type": "ImageObject", url: `${ctx.origin}/assets/icon-512.png` } } }];
-  return { title: `${p.title} | GoalDossier News`, desc: p.summary, path: `/news/${p.slug}`, body, noindex: false, ld, image: `${ctx.origin}/news/${p.slug}/banner.png?v=3`, imageAlt: `${p.title} - GoalDossier News`, ogType: "article" };
+  return { title: `${p.title} | GoalDossier News`, desc: p.summary, path: `/news/${p.slug}`, body, noindex: false, ld, image: `${ctx.origin}/news/${p.slug}/banner.png?v=6`, imageAlt: `${p.title} - GoalDossier News`, ogType: "article" };
 }
 
 // ---------- helpers for the admin screens ----------

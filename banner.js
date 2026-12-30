@@ -182,10 +182,10 @@ export function renderBanner({ title, tag, slug, art = null, width = 1200 }) {
 
   if (art?.kind) drawAuto(x, art);
   else if (two) {
-    // two big badges at the top, the second one overlapping the first, then the names underneath
-    const r = 118, cy2 = 262, gap = 78;
+    // two big badges side by side with a clear gap, then the names underneath
+    const r = 112, cy2 = 262, gap = 170;
     crest(x, art.home.img, art.home.name, 600 - gap, cy2, r);
-    crest(x, art.away.img, art.away.name, 600 + gap, cy2, r, true);
+    crest(x, art.away.img, art.away.name, 600 + gap, cy2, r);
     x.textAlign = "center";
     const vsW = 70, hn = art.home.name, an = art.away.name;
     let sz = 62; for (; sz >= 40; sz -= 2) { x.font = `bold ${sz}px ${SANS}`; if (x.measureText(hn).width + x.measureText(an).width + vsW <= 1056) break; }

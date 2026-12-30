@@ -585,6 +585,30 @@ function noticeBar(n) {
   const style = ["info", "promo", "warning"].includes(n.style) ? n.style : "info";
   return `<div class="gd-notice gd-n-${style}" role="status" data-notice="${noticeHash(n.text + (n.link || ""))}"><p>${esc(n.text)}${link}</p>${n.dismissible === false ? "" : `<button type="button" class="gd-notice-x" aria-label="Dismiss this notice">&times;</button>`}</div>`;
 }
+// Home page blog: two articles share one banner, joined by a slanted stitched seam.
+export function blogPairs(ctx) {
+  const posts = (ctx.articles || []).slice(0, 4);
+  if (!posts.length) return "";
+  const KIND = { review: "The weekend", shock: "Where we missed", preview: "Worth watching", streak: "The run", report: "Report card" };
+  const COLOURS = { arsenal: "#c8102e", brentford: "#c8102e", newcastle: "#111111", liverpool: "#a50f2d", chelsea: "#034694", "aston villa": "#6c1d45", burnley: "#6c1d45", wolves: "#c98a00", pyramids: "#1b3a6b", hilal: "#1f3fb5", altrincham: "#c8102e", barrow: "#0b4ea2" };
+  const SPARE = ["#c8102e", "#0b4ea2", "#00695c", "#5b2a86", "#b45309", "#111111"];
+  const colourOf = (name) => (Object.entries(COLOURS).find(([k]) => String(name).toLowerCase().includes(k)) || [])[1] || SPARE[[...String(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % SPARE.length];
+  const crestOf = (name, logo) => `<i style="background:${colourOf(name)}">${esc(String(name).replace(/^(al[- ]|fc |afc )/i, "").slice(0, 3).toUpperCase())}${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</i>`;
+  const half = (p, n) => {
+    const id = String(p.matchPath || "").split("/")[2];
+    const m = id && (ctx.matches || []).find((x) => String(x.id) === id);
+    const names = m ? [m.home.name, m.away.name] : String(p.matchLabel || "").split(/\s+vs?\s+/i);
+    const crests = names.length === 2 ? `<span class="gdp-c">${crestOf(names[0], m && m.home.logo)}${crestOf(names[1], m && m.away.logo)}</span>` : `<span class="gdp-c"><i style="background:#3d195b">${/premier league/i.test(p.title) ? "EPL" : "GD"}</i></span>`;
+    return `<a class="gdp-h gdp-${n}" href="/news/${esc(p.slug)}"><em>${esc((p.auto && KIND[p.auto.kind]) || (p.matchPath ? "Match preview" : "Analysis"))}</em>${crests}<b>${esc(String(p.title).replace(/\s*(prediction\s*(&|and)\s*match analysis|match preview)\s*$/i, ""))}</b></a>`;
+  };
+  const rows = [];
+  for (let i = 0; i < posts.length; i += 2) {
+    const two = posts[i + 1];
+    rows.push(`<div class="gd-pair${two ? "" : " solo"}">${half(posts[i], i)}${two ? half(two, i + 1) + '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="s1" d="M56 0L44 100"/><path class="s2" d="M56 0L44 100"/></svg>' : ""}</div>`);
+  }
+  return `<h2>From the blog</h2>${rows.join("")}<a class="v-more" href="/news">All articles</a>`;
+}
+
 // Puts the page's introduction straight under its heading block.
 function withIntro(o) {
   const body = String(o.body || "");
@@ -824,7 +848,7 @@ function homeV9(o) {
   ${pod && pod.ts > Date.now() ? `<h2>Your call</h2><div class="v-call" data-mid="${pod.id}"><b>${esc(pod.home.name)} v ${esc(pod.away.name)}</b><br><span class="v-cmsg">Who wins? Vote to see what others think.</span><div class="v-b3">${[["h", pod.home.name], ["d", "Draw"], ["a", pod.away.name]].map(([k, t]) => `<button type="button" data-vote="${k}">${esc(t)}<b></b></button>`).join("")}</div></div>` : ""}
   ${yesterdayBlock(ctx.yday)}
   ${(ctx.streaks || []).length ? `<h2>Streak corner</h2><div class="v-st2">${ctx.streaks.map((x) => `<div><b>${x.n}</b>${esc(x.name)} ${x.text}</div>`).join("")}</div>` : ""}
-  ${(ctx.articles || []).length ? `<h2>From the blog</h2>${ctx.articles.slice(0, 4).map((p, i) => `<a class="gd-news${i ? "" : " gd-lead"}" href="/news/${esc(p.slug)}"><img src="/news/${esc(p.slug)}/banner.png?w=${i ? 300 : 800}&v=3" width="800" height="420" loading="lazy" alt=""><b>${esc(p.title)}</b></a>`).join("")}<a class="v-more" href="/news">All articles</a>` : ""}
+  ${blogPairs(ctx)}
   ${rec && rec.total ? `<div class="v-note"><b>Track record</b> · ${rec.won} of ${rec.total} settled picks won · <a href="/track-record">See every settled pick</a></div>` : ""}
   ${extrasHtml({ ctx, matches: o.matches, groups, upcoming, pod, rec, guide, typeLinks, storyHtml })}
   <div class="v-mine" id="gdMine" hidden></div>
