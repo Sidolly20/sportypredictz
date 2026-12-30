@@ -576,13 +576,7 @@ export function layout(ctx, o) {
   const nav = (href, label, extra = "") => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${extra}</a>`;
   const dc = ctx.dayCounts || {};
   const dayTab = (href, label, n) => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${n ? `<small>${n}</small>` : ""}</a>`;
-  const chrome = `<header class="top"><div class="top-in">
-  <a class="logo" href="/" aria-label="${SITE_NAME} home"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a>
-  <div class="top-right">${betTypesPanel(ctx)}<a class="top-ico top-ico-gold" href="/build-slip" aria-label="AI slip" title="AI slip">${ICO_BRAIN}</a><a class="saved${active("/favourites")}" href="/favourites" aria-label="Saved matches"><span aria-hidden="true">★</span><i class="count" id="favCount" hidden>0</i></a><span class="age" title="18 or older only">18+</span></div>
-  <nav class="daysw" aria-label="Choose a day">${dayTab("/football-predictions-today", "Today", dc.today)}${dayTab("/football-predictions-tomorrow", "Tomorrow", dc.tomorrow)}${dayTab("/predictions/weekend-match-predictions", "Weekend", dc.weekend)}</nav>
-  <nav class="linkrow" aria-label="More">${nav("/the-know-how", `<svg class="nv-i" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h9l5 5v11H5zM14 4v5h5"/></svg><span>Guides</span>`)}${nav("/leagues", `<svg class="nv-i" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v5M8 20h8"/></svg><span>Leagues</span>`)}${nav("/results", `<svg class="nv-i" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span>Results</span>`)}${nav("/news", `<svg class="nv-i" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg><span>Blog</span>`)}</nav>
-</div></header>
-`;
+  const chrome = `<div class="v9 v-wrap v-chrome"><header class="v-header"><a class="v-mono v-f" href="/" aria-label="GoalDossier home">GD</a><a class="v-name v-f" href="/">GoalDossier</a><a class="v-ib" href="/track-record" aria-label="Track record">📅</a><a class="v-ib" href="/build-slip" aria-label="AI slip">★</a><details class="v-menu"><summary class="v-ib" aria-label="Menu">☰</summary><nav aria-label="Menu">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/live", "Live scores"], ["/results", "Results"], ["/leagues", "Leagues"], ["/predictions", "All bet types"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</nav></details><span class="v-ib">18+</span></header></div>`;
   const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -602,7 +596,7 @@ ${(ctx.verify || []).join("\n")}
 <meta name="theme-color" content="#0a1020"><meta name="color-scheme" content="dark"><link rel="manifest" href="/site.webmanifest"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="icon" href="${FAV_ICON}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Saira+Semi+Condensed:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css?v=${ctx.v}">
 <link rel="stylesheet" href="/v9.css?v=${ctx.v}">
 <script src="/editor.js?v=${ctx.v}" defer></script>
@@ -755,7 +749,7 @@ function homeV9(o) {
   const posts = (ctx.articles || []).slice(0, 4).map((a) => `<a class="v-post" href="/news/${esc(a.slug)}"><b>${esc(a.title)}</b></a>`).join("");
   return `
   <div class="v9 v-wrap">
-  <header class="v-header"><a class="v-mono v-f" href="/" aria-label="GoalDossier home">GD</a><a class="v-name v-f" href="/">GoalDossier</a><a class="v-ib" href="/track-record" aria-label="Track record">📅</a><a class="v-ib" href="/build-slip" aria-label="AI slip">★</a></header>
+  
   <section class="v-hero" aria-labelledby="h1">
     <p class="v-date">${esc(dateLbl)}${liveNow ? ` · <a href="/live">${liveNow} live now</a>` : ""}</p>
     <h1 id="h1" class="v-f">${esc(h1)}</h1>

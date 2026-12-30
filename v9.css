@@ -506,3 +506,36 @@ html[data-theme=light] .v9-site .v9t-hero{background:#fff}
 .v9-site .news-banner{display:block;width:100%;height:auto;border-bottom:4px solid var(--acid)}
 .v9-site .know-how table{display:block;overflow-x:auto}
 .v9-site .related-reads{background:var(--panel);border:1px solid var(--line);padding:12px;margin-top:16px}
+
+/* fixes: header menu, day bar, stats, accumulators, blog list */
+.v9 .v-header{position:relative}
+.v9 .v-menu summary{list-style:none;cursor:pointer}
+.v9 .v-menu summary::-webkit-details-marker{display:none}
+.v9 .v-menu nav{position:absolute;right:0;top:100%;z-index:50;width:220px;max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--accent)}
+.v9 .v-menu nav a{display:block;padding:11px 14px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.v9 .v-hero{display:block}
+.v9 .v-hero .v-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 0}
+.v9 .v-hero .v-stats div{padding:8px 4px}
+.v9 .v-status a{flex:1;text-align:center;white-space:nowrap;padding:8px 6px;font-weight:600}
+.v9 .v-status a.v-on{background:var(--accent);color:var(--on)}
+.v9 a.v-pod{display:block;color:var(--on);padding:12px 14px}
+.v9 .v-lh small{margin-left:auto;color:var(--dim)}
+.v9 .v-lh span{margin-left:0;font-size:13px;color:var(--text)}
+.v9 .v-slips{gap:6px}
+.v9 a.v-slip{flex:0 0 80%;padding:10px 12px}
+.v9 .v-slip b,.v9 .v-slip span,.v9 .v-slip strong{display:block}
+.v9 .v-slip strong{color:var(--accent);font-size:20px}
+.v9 a.v-post{display:block;padding:10px 0}
+.v9 a.v-more{display:block;padding:8px;margin:8px 0}
+
+/* one header on every page */
+.v9.v-wrap.v-chrome{padding-bottom:0;background:none;position:relative;z-index:40}
+/* missing colour that left old navy bars */
+.v9-site{--panel2:#1b424a}
+html[data-theme=light] .v9-site{--panel2:#d3e5e6}
+/* match page: readable text on the pink pick card */
+.v9-site .vd5 small,.v9-site .vd5 p,.v9-site .vd5 h2,.v9-site .vd5 b{color:var(--on);opacity:1}
+/* headings touching the box edge */
+.v9-site .sec,.v9-site .block{padding:10px 12px}
+/* slip builder: headings readable on cream paper */
+.v9-site .pg-build-slip h1,.v9-site .pg-build-slip h2,.v9-site .pg-build-slip h3{color:inherit}
