@@ -185,7 +185,7 @@ export function morningText(picks, now = Date.now()) {
   const out = [`<b>🌅 GoalDossier picks · ${esc(longDate(now))}</b>`];
   if (picks.banker.length) {
     out.push("", "<b>Banker picks</b>");
-    picks.banker.forEach((p, i) => out.push(`${i + 1}. <b>${esc(p.home)} v ${esc(p.away)}</b> (${esc(clock(p.ts))})`, `    ${esc(p.label)} · ${p.pct}% model${p.odd ? ` · odds ${esc(fmtOdd(p.odd))}` : ""}`));
+    picks.banker.forEach((p, i) => out.push(`${i + 1}. <b>${esc(p.home)} v ${esc(p.away)}</b> (${esc(clock(p.ts))})`, `    ${esc(p.label)} · ${p.pct}% chance${p.odd ? ` · odds ${esc(fmtOdd(p.odd))}` : ""}`));
   }
   if (picks.acca) {
     out.push("", `<b>2 odds accumulator · total ${picks.acca.total.toFixed(2)}</b>`);
@@ -496,7 +496,7 @@ export async function postNotes(upcoming, { force = false } = {}) {
   const rows = potdRank((upcoming || []).filter((m) => dayKey(m.ts) === today && m.ts > Date.now())).filter((r) => Number(r.x.odd) >= 1.15).slice(0, 4); // skip near-certain picks priced 1.03 and the like
   if (!rows.length) return { skipped: "no games to write about" };
   state.notesDay = today; await saveState();
-  const lines = rows.map(({ m, x }) => { const { h, a } = gameName(m); return `⚽ <b>${esc(h)} v ${esc(a)}</b> · ${esc(clock(m.ts))}\n    Model leans: ${esc(x.label)} (${Number(x.pct) || 0}%)${Number(x.odd) > 1 ? ` · odds ${esc(fmtOdd(x.odd))}` : ""}`; });
+  const lines = rows.map(({ m, x }) => { const { h, a } = gameName(m); return `⚽ <b>${esc(h)} v ${esc(a)}</b> · ${esc(clock(m.ts))}\n    We lean: ${esc(x.label)} (${Number(x.pct) || 0}%)${Number(x.odd) > 1 ? ` · odds ${esc(fmtOdd(x.odd))}` : ""}`; });
   const text = `<b>📝 GoalDossier match notes · ${esc(longDate(Date.now()))}</b>\n\n${lines.join("\n\n")}\n\nFull previews: ${SITE}\n\n<i>${esc(FOOT)}</i>`;
   try { await sendText(text); return { posted: true }; } catch (e) { state.notesDay = null; await saveState(); throw e; }
 }

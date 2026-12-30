@@ -27,6 +27,7 @@ import { whereOf } from "./league-country.js";
 import { introFor } from "./intros.js";
 import { matchIntro, teamIntro } from "./pageintros.js";
 import { matchStory, leagueStoryLines, teamStoryLines, sameClub } from "./writeups.js";
+import { extrasHtml } from "./gd-extras.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
 const ADSENSE_CLIENT = (() => { let v = String(process.env.ADSENSE_CLIENT || "").trim().replace(/^["']+|["']+$/g, "").trim().toLowerCase(); if (/^pub-\d{10,20}$/.test(v)) v = "ca-" + v; return /^ca-pub-\d{10,20}$/.test(v) ? v : ""; })();
@@ -825,7 +826,7 @@ function homeV9(o) {
   ${(ctx.streaks || []).length ? `<h2>Streak corner</h2><div class="v-st2">${ctx.streaks.map((x) => `<div><b>${x.n}</b>${esc(x.name)} ${x.text}</div>`).join("")}</div>` : ""}
   ${(ctx.articles || []).length ? `<h2>From the blog</h2>${ctx.articles.slice(0, 4).map((p, i) => `<a class="gd-news${i ? "" : " gd-lead"}" href="/news/${esc(p.slug)}"><img src="/news/${esc(p.slug)}/banner.png?w=${i ? 300 : 800}&v=3" width="800" height="420" loading="lazy" alt=""><b>${esc(p.title)}</b></a>`).join("")}<a class="v-more" href="/news">All articles</a>` : ""}
   ${rec && rec.total ? `<div class="v-note"><b>Track record</b> · ${rec.won} of ${rec.total} settled picks won · <a href="/track-record">See every settled pick</a></div>` : ""}
-  <section class="v-sec"><h2>Explanations and FAQ</h2>${guide}<p class="v-cap">Bet types: ${typeLinks}.</p>${storyHtml}${faqHtml(faq)}</section>
+  ${extrasHtml({ ctx, matches: o.matches, groups, upcoming, pod, rec, guide, typeLinks, storyHtml })}
   <div class="v-mine" id="gdMine" hidden></div>
   </div>`;
 }
@@ -867,7 +868,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   const guide = HOME.guide.map((g, i) => `<div class="ed-b"><h3>${esc(g.h)}</h3>${g.p.map((t) => `<p>${esc(t)}</p>`).join("")}${i === 0 ? `<p>Want the full method? Read <a href="/how-we-predict">how our football predictions work</a>.</p>` : ""}${i === 2 ? `<p>See the <a href="/track-record">full track record</a> or the latest <a href="/results">football results</a>.</p>` : ""}</div>`).join("");
   const typeLinks = ["banker-picks", "over-2-5-goals", "both-teams-to-score", "double-chance", "value-bets", "accumulator-tips"].map((s) => CAT_BY_SLUG[s]).filter(Boolean).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name.toLowerCase())}</a>`).join(", ");
 
-  const body = homeV9({ ctx, pool, groups, pod, tp: pod ? podPick(pod) : null, spots, when, h1, stats, liveNow, rec, faq: HOME.faq, guide, typeLinks, storyHtml: homeStory(matches, groups, ctx.liveItems || [], ctx), upcoming, isToday });
+  const body = homeV9({ ctx, matches, pool, groups, pod, tp: pod ? podPick(pod) : null, spots, when, h1, stats, liveNow, rec, faq: HOME.faq, guide, typeLinks, storyHtml: homeStory(matches, groups, ctx.liveItems || [], ctx), upcoming, isToday });
   const desc = pool.length
     ? cut(`Free football predictions for ${longDate(Date.now())}: ${pool.length} matches with win probabilities, over/under and BTTS picks, odds, live scores and a public track record.`)
     : HOME.desc;

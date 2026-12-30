@@ -13,7 +13,7 @@ const ANSWERS = [
   { id: "notes", re: /\b(note|notes|mic|microphone|speak|voice|talk)\b/, a: "Notes have a microphone. Tap it, speak, and your words are typed out. Everything stays in your browser.", link: ["/notes", "Open notes"] },
   { id: "slip", re: /\b(slip|slips|combo|combos|combination|accumulator|acca|build|builder)\b/, a: "Yes. The AI slip builder asks three quick questions and builds the slip for you, with the reasons shown.", link: ["/build-slip", "Open the AI slip builder"] },
   { id: "matches", re: /\b(today|tomorrow|match|matches|fixture|fixtures)\b/ },
-  { id: "how", re: /\b(how|work|works|odds|margin|model|built|made)\b/, a: "I read the bookmaker's odds, take out their built-in margin to estimate the market's own chance, and set that beside the model's read. You get the numbers, and you decide what to make of them.", link: ["/ai-football-predictions", "Read how it works"] }
+  { id: "how", re: /\b(how|work|works|odds|margin|model|built|made)\b/, a: "I read the bookmaker's odds, take out their built-in margin to estimate the market's own chance, and set that beside our own read. You get the numbers, and you decide what to make of them.", link: ["/ai-football-predictions", "Read how it works"] }
 ];
 const FALLBACK = { a: "I'm not sure about that one. Try asking for today's matches, the odds, notes or the AI slip builder." };
 const CHIPS = ["Build an AI slip", "Today's matches", "Tomorrow's matches", "How accurate?", "Is it free?", "Can it guarantee wins?", "How does it work?", "Open notes"];
@@ -61,7 +61,7 @@ if (fab && panel) {
     const box = document.createElement("div");
     box.className = "scout-msg bot scout-list";
     const head = document.createElement("div");
-    head.textContent = `${tomorrow ? "Tomorrow" : "Today"}: strongest model picks first.`;
+    head.textContent = `${tomorrow ? "Tomorrow" : "Today"}: strongest picks first.`;
     box.append(head);
     rows.forEach(({ m, top }) => {
       const a = document.createElement("a");
@@ -70,7 +70,7 @@ if (fab && panel) {
       const name = document.createElement("b");
       name.textContent = `${m.h} v ${m.a}`;
       const pick = document.createElement("span");
-      pick.textContent = `${top.pick} · ${top.pct}% model · ${top.odd.toFixed(2)}`;
+      pick.textContent = `${top.pick} · ${top.pct}% chance · ${top.odd.toFixed(2)}`;
       a.append(name, pick);
       box.append(a);
     });

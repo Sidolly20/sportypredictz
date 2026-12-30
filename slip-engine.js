@@ -221,9 +221,9 @@ export function oneIn(total) { return total ? Math.round(total) : null; }
 export function priceNote(leg) {
   if (!good(leg.fair)) return "The price is listed without a market comparison.";
   const gap = leg.pct - leg.fair;
-  if (gap >= 4) return "The model rates this higher than the bookmaker's price suggests.";
-  if (gap <= -4) return "The bookmaker's price is more generous than the model's chance.";
-  return "The model and the bookmaker's price agree closely.";
+  if (gap >= 4) return "We rate this higher than the bookmaker's price suggests.";
+  if (gap <= -4) return "The bookmaker's price is more generous than our chance.";
+  return "Our chance and the bookmaker's price agree closely.";
 }
 
 // =====================================================================================

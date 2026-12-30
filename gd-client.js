@@ -184,6 +184,22 @@
     const hit = $$(".v-m").find((m) => m.dataset.name.includes(v));
     if (hit) { menu(false); hit.scrollIntoView({ block: "center" }); } else location.href = "/teams";
   };
+  // lower homepage: tabs and the slip reality check
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("button[data-gx]");
+    if (!t) return;
+    const group = t.dataset.gx;
+    toggle($$(`button[data-gx="${group}"]`), t);
+    $$(`[data-pane="${group}"]`).forEach((p, i) => { p.hidden = i !== Number(t.dataset.i); });
+  });
+  const n = $("#gxN");
+  if (n) n.oninput = () => {
+    const k = Number(n.value);
+    $("#gxG").textContent = k;
+    $("#gxO").textContent = Math.pow(1.5, k).toFixed(2);
+    $("#gxC").textContent = Math.round(Math.pow(2 / 3, k) * 100) + "%";
+  };
+
   mine();
   addEventListener("storage", mine);
 })();

@@ -76,7 +76,7 @@ function render() {
   if (!S.data) { m.innerHTML = S.loadErr
     ? `<div class="cr-paper cr-pad"><h2 class="cr-h">Matches are loading</h2><p class="cr-p">Our data source is waking up. Try again in a moment.</p><button class="cr-btn cr-btn-ink" data-act="retry">Try again</button></div>`
     : `<div class="cr-paper cr-pad cr-center"><div class="cr-dots" aria-hidden="true"><i></i><i></i><i></i></div><p class="cr-p">Pulling today's files…</p></div>`; return; }
-  if (!live().length) { m.innerHTML = `<div class="cr-paper cr-pad cr-center"><h2 class="cr-h">No prices yet</h2><p class="cr-p">There are no games with odds and model chances for today or tomorrow right now. Check back later.</p></div>`; return; }
+  if (!live().length) { m.innerHTML = `<div class="cr-paper cr-pad cr-center"><h2 class="cr-h">No prices yet</h2><p class="cr-p">There are no games with odds and our chances for today or tomorrow right now. Check back later.</p></div>`; return; }
   const n = S.archive.length, badge = $("#crArchN"); if (badge) { badge.hidden = !n; badge.textContent = n; }
   if (S.tab === "new") m.innerHTML = viewNew();
   else if (S.tab === "cases") m.innerHTML = viewCase();
@@ -183,7 +183,7 @@ function openCase(legs, meta) {
 }
 
 function investHtml() {
-  const lines = ["Reading today's prices…", "Checking the model's chances…", "Comparing with each bookmaker price…", "Looking for the weakest link…"];
+  const lines = ["Reading today's prices…", "Checking our chances…", "Comparing with each bookmaker price…", "Looking for the weakest link…"];
   return `<div class="cr-paper cr-pad cr-invest" aria-live="polite"><div class="cr-lens" aria-hidden="true"></div><h2 class="cr-h">Investigating</h2><ul class="cr-typed">${lines.map((l, i) => `<li style="--d:${(i * 0.28).toFixed(2)}s">${l}</li>`).join("")}</ul></div>`;
 }
 
@@ -216,7 +216,7 @@ function gridHtml() {
   const fails = s.tries - s.won, w = s.worstLeg >= 0 ? S.cas.legs[s.worstLeg] : null;
   return `<div class="cr-grid" role="img" aria-label="${s.won} of ${s.tries} simulated tickets landed">${cells}</div>
     ${missLine()}
-    <p class="cr-p"><b>${s.won} of ${s.tries}</b> tickets landed in this run. The model chance is ${s.exact}%, so a run can come out higher or lower.</p>
+    <p class="cr-p"><b>${s.won} of ${s.tries}</b> tickets landed in this run. Our chance is ${s.exact}%, so a run can come out higher or lower.</p>
     ${w && fails ? `<p class="cr-p">Most failed tickets died at game ${s.worstLeg + 1}: ${esc(w.match.h)} v ${esc(w.match.a)} (${esc(w.pick)}).</p>` : ""}`;
 }
 
@@ -259,7 +259,7 @@ function viewCase() {
   const t = totalsOf(c.legs), v = verdictOf(c.legs), weakKey = t.weakest ? legKey(t.weakest) : "";
   const filed = S.savedId && S.archive.some((x) => x.id === S.savedId);
   const slam = S.animate && !REDUCED;
-  const note = [c.fallback ? `Some picks are at a lower model chance, because the list was short of strong options.` : "", c.legs.some((l) => l.locked) ? "Locked picks stay when you rebuild." : ""].filter(Boolean).join(" ");
+  const note = [c.fallback ? `Some picks are at a lower chance, because the list was short of strong options.` : "", c.legs.some((l) => l.locked) ? "Locked picks stay when you rebuild." : ""].filter(Boolean).join(" ");
   const originTxt = c.origin === "paste" ? "From a pasted slip" : c.origin === "pick" ? "Hand-picked" : `Target ${fmt(c.target)} odds · ${riskName(c.risk)}`;
   return `<div class="cr-case${slam ? " fresh" : ""}">
     <section class="cr-paper cr-sheet" aria-label="Case file">
@@ -279,7 +279,7 @@ function viewCase() {
     <aside class="cr-side">
       ${weakHtml(t)}
       <section class="cr-paper cr-pad"><h3 class="cr-h3">100 tries</h3><div id="crTries">${gridHtml()}</div><button type="button" class="cr-btn" data-act="retry100">Run 100 more</button></section>
-      <section class="cr-paper cr-pad"><h3 class="cr-h3">Match-day replay</h3><p class="cr-hint">Watch one possible day unfold. Each game lands by its model chance. It is a simulation.</p><div id="crReplay">${replayHtml()}</div></section>
+      <section class="cr-paper cr-pad"><h3 class="cr-h3">Match-day replay</h3><p class="cr-hint">Watch one possible day unfold. Each game lands by its chance. It is a simulation.</p><div id="crReplay">${replayHtml()}</div></section>
       <section class="cr-paper cr-pad"><h3 class="cr-h3">Stake guard</h3>${stakeHtml(t)}</section>
     </aside></div>`;
 }
@@ -299,7 +299,7 @@ function afterCaseRender() {
 function caseText(c) {
   const t = totalsOf(c.legs), v = verdictOf(c.legs);
   const lines = c.legs.map((l, i) => `${i + 1}. ${l.match.h} v ${l.match.a}${l.match.lg ? ` (${whereOf(l.match.lg)})` : ""}: ${l.pick}${kickOf(l.match.t) ? ` · ${kickOf(l.match.t)}` : ""} @ ${fmt(l.odd)}`);
-  return [`GoalDossier case No. ${pad(c.no)}`, ...lines, `Total odds ${fmt(t.total)} · model chance ${t.chance}%`, `Estimates, not guarantees. 18+ · Bet responsibly.`, `${location.origin}/build-slip`].join("\n");
+  return [`GoalDossier case No. ${pad(c.no)}`, ...lines, `Total odds ${fmt(t.total)} · our chance ${t.chance}%`, `Estimates, not guarantees. 18+ · Bet responsibly.`, `${location.origin}/build-slip`].join("\n");
 }
 
 // ---------- case actions ----------
@@ -630,7 +630,7 @@ function renderGlance() {
   if (!box || !S.data) return;
   const all = live(), today = all.filter((m) => m.d === S.data.today), tomorrow = all.filter((m) => m.d === S.data.tomorrow);
   const top = all.map((m) => ({ m, best: legsOf(m).sort((a, b) => b.pct - a.pct)[0] })).filter((x) => x.best).sort((a, b) => b.best.pct - a.best.pct).slice(0, 3);
-  box.innerHTML = `<h3>Matches with prices</h3><div class="sb-stat2"><div><b>${today.length}</b><span>today</span></div><div><b>${tomorrow.length}</b><span>tomorrow</span></div></div><h3>Strongest model picks</h3>${top.length ? `<ul class="sb-top3">${top.map((x) => `<li><a href="/match/${esc(x.m.id)}"><b>${esc(x.m.h)} vs ${esc(x.m.a)}</b><span>${esc(x.best.pick)} · ${x.best.pct}% model</span></a></li>`).join("")}</ul>` : `<p class="sb-q-sub">No picks above the minimum right now.</p>`}`;
+  box.innerHTML = `<h3>Matches with prices</h3><div class="sb-stat2"><div><b>${today.length}</b><span>today</span></div><div><b>${tomorrow.length}</b><span>tomorrow</span></div></div><h3>Strongest picks</h3>${top.length ? `<ul class="sb-top3">${top.map((x) => `<li><a href="/match/${esc(x.m.id)}"><b>${esc(x.m.h)} vs ${esc(x.m.a)}</b><span>${esc(x.best.pick)} · ${x.best.pct}% chance</span></a></li>`).join("")}</ul>` : `<p class="sb-q-sub">No picks above the minimum right now.</p>`}`;
 }
 function wireCalc() {
   const o = $("#calcOdds"), s = $("#calcStake"), out = $("#calcOut");

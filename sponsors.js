@@ -42,7 +42,7 @@ export const PLACEMENTS = [
   { slot: "top", name: "Top banner", where: "Under the menu on the home page, the today and tomorrow pages and every bet-type page.", size: "728x90 on desktop, 320x100 on phones" },
   { slot: "feed", name: "In-feed card", where: "Inside the match list, after the sixth match, so it sits between the fixtures people are reading.", size: "600x200" },
   { slot: "side", name: "Sidebar card", where: "Right-hand column on desktop, under today's strongest picks.", size: "300x250" },
-  { slot: "match", name: "Match page card", where: "Under the model pick on every match page, the page people open just before kick-off.", size: "600x200" }
+  { slot: "match", name: "Match page card", where: "Under our pick on every match page, the page people open just before kick-off.", size: "600x200" }
 ];
 
 const live = (s) => !s.ends || new Date(s.ends + "T23:59:59Z").getTime() > Date.now();

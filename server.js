@@ -31,6 +31,7 @@ import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
 import { pickRecovered } from "./recover.js";
 import { meetingsFor, allFinished } from "./h2h.js";
+import { scorecard, fromResults } from "./gd-extras.js";
 import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores, clubResults } from "./fixtures.js";
 import { sameClub } from "./writeups.js";
 import { knowHowIndexPage, knowHowGuidePage, loadGuides } from "./knowHow.js";
@@ -97,6 +98,7 @@ const ASSET_V = crypto.createHash("md5")
   .update(fs.readFileSync(path.join(__dirname, "styles.css")))
   .update(fs.readFileSync(path.join(__dirname, "v9.css")))
   .update(fs.readFileSync(path.join(__dirname, "gd-client.js")))
+  .update(fs.readFileSync(path.join(__dirname, "gd-extras.js")))
   .update(fs.readFileSync(path.join(__dirname, "app.js")))
   .update(fs.readFileSync(path.join(__dirname, "festive.js")))
   .update(fs.readFileSync(path.join(__dirname, "case.css")))
@@ -253,6 +255,7 @@ const dayList = (board) => {
 
 // ---------- pages ----------
 // "Yesterday in 10 seconds" and "Streak corner", from saved picks and stored results only.
+let cardMemo = { at: 0, v: [] };
 async function homeExtras(matches) {
   const yKey = dayKey(Date.now() - 864e5);
   const picks = await withTimeout(picksBetween(Date.now() - 3 * 864e5, Date.now()).catch(() => []), 4000, []);
@@ -275,7 +278,18 @@ async function homeExtras(matches) {
     }
     return top;
   }).filter(Boolean);
-  return { yday, streaks: best };
+  // Lower homepage: scorecard (30 days of saved picks, read at most every 6 hours to stay light), form and goals, one table.
+  if (Date.now() - cardMemo.at > 6 * 3600e3) {
+    const month = await withTimeout(picksBetween(Date.now() - 30 * 864e5, Date.now()).catch(() => null), 4000, null);
+    if (month) cardMemo = { at: Date.now(), v: scorecard(month) };
+  }
+  let table = null;
+  const ids = [...new Map(matches.map((m) => [m.league.id, m.league])).values()].sort(byLeague).slice(0, 2);
+  for (const league of ids) {
+    const standings = await withTimeout(getStandings(league).catch(() => null), 3000, null);
+    if (standings) { table = { league, standings }; break; }
+  }
+  return { yday, streaks: best, extra: { card: cardMemo.v, res: fromResults(all, matches), table } };
 }
 app.get("/", route(async ({ ctx, board, live }) => { Object.assign(ctx, await homeExtras(board.matches)); return V.homePage(ctx, { matches: board.matches, live: live.matches || [], updatedAt: board.updatedAt }); }, { needsBoard: true, needsRecord: true, maxAge: 20 }));
 

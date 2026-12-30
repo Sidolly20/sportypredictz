@@ -37,7 +37,7 @@
 
   // ---------- bet-type tabs (match result / goals / both teams score / double chance) ----------
   const NOTES = {
-    "1x2": "Outlined price = the model's pick. Tap a price to add it to your pick slip.",
+    "1x2": "Outlined price = our pick. Tap a price to add it to your pick slip.",
     dc: "Double chance prices are worked out from the match result odds. They are a guide (marked ~), not a quoted bookmaker price.",
     goals: "Over and under refer to total goals in normal time.",
     btts: "Both teams to score: each side must score at least once."
