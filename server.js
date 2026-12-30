@@ -15,7 +15,7 @@ import { dayKey, keyToTs, todayKey, addDays, matchPath, leaguePath, parseLeagueS
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
 import { groupLeagues, canonLeagueKey, countryOf } from "./league-country.js";
 import * as V from "./views.js";
-import { logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
+import { picksBetween, logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, egressStats, startStoreJanitor, loadSnapshotNear, loadMatchesBetween, loadFinishedDays, loadFinishedOnDay } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
 import { publicCard, ideasDue, dmIdeas, ownerChatId } from "./telegram.js";
@@ -30,7 +30,7 @@ import { loadSettings, settingsStatus, getNotice, getNoticeRaw, getPotd, allPotd
 import { SITE_URL } from "./siteUrl.js";
 import { loadTeamInfo, refreshTeamInfo, getTeamInfo, hasTeamInfo, teamInfoStatus } from "./sportsDb.js";
 import { pickRecovered } from "./recover.js";
-import { meetingsFor } from "./h2h.js";
+import { meetingsFor, allFinished } from "./h2h.js";
 import { fixtureMatches, getFixtureMatch, FIXTURE_ID_OFFSET, codeForLeague, attachFixtureScores, clubResults } from "./fixtures.js";
 import { sameClub } from "./writeups.js";
 import { knowHowIndexPage, knowHowGuidePage, loadGuides } from "./knowHow.js";
@@ -95,6 +95,8 @@ if (oddsApi) app.use("/odds-api", oddsApi.app);
 // Version tag for the css/js files so phones always pick up new versions.
 const ASSET_V = crypto.createHash("md5")
   .update(fs.readFileSync(path.join(__dirname, "styles.css")))
+  .update(fs.readFileSync(path.join(__dirname, "v9.css")))
+  .update(fs.readFileSync(path.join(__dirname, "gd-client.js")))
   .update(fs.readFileSync(path.join(__dirname, "app.js")))
   .update(fs.readFileSync(path.join(__dirname, "festive.js")))
   .update(fs.readFileSync(path.join(__dirname, "case.css")))
@@ -1198,6 +1200,7 @@ const sendAsset = (file, type) => (req, res) => {
 };
 app.get("/styles.css", sendAsset("styles.css", "text/css"));
 app.get("/v9.css", sendAsset("v9.css", "text/css"));
+app.get("/gd-client.js", sendAsset("gd-client.js", "application/javascript"));
 app.get("/app.js", sendAsset("app.js", "application/javascript"));
 app.get("/festive.js", sendAsset("festive.js", "application/javascript"));
 app.get("/scout.js", sendAsset("scout.js", "application/javascript"));
@@ -1218,6 +1221,53 @@ const slipMatchesOf = (board) => {
     .filter((m) => m.odds && m.prediction && (!m.res || m.res.state === "pre") && m.ts - Date.now() > 15 * 60 * 1000 && [today, tomorrow].includes(dayKeyOf(m.ts)))
     .map((m) => ({ id: m.id, lg: m.league?.name || "", h: m.home.name, a: m.away.name, t: m.kickoff || new Date(m.ts).toISOString(), d: dayKeyOf(m.ts), o: keep(m.odds, SLIP_ODDS), p: keep(m.prediction, SLIP_PRED) }));
 };
+// Calendar: our saved picks for one month, won out of settled, per day.
+app.get("/api/month", async (req, res) => {
+  try {
+    const today = todayKey();
+    const m = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.m) ? req.query.m : today.slice(0, 7);
+    const [y, mo] = m.split("-").map(Number);
+    const count = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    const picks = await picksBetween(Date.UTC(y, mo - 1, 1) - 864e5, Date.UTC(y, mo, 1) + 864e5);
+    const days = Array.from({ length: count }, (_, i) => {
+      const key = `${m}-${String(i + 1).padStart(2, "0")}`;
+      const list = picks.filter((p) => dayKey(p.ts) === key && (p.result === "won" || p.result === "lost"));
+      return { key, total: list.length, won: list.filter((p) => p.result === "won").length };
+    });
+    const title = new Date(Date.UTC(y, mo - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    res.set("Cache-Control", "public, max-age=300").json({ title, offset: (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 6) % 7, days });
+  } catch { res.status(503).json({}); }
+});
+// Form: each side's last four stored results.
+app.get("/api/form", async (req, res) => {
+  try {
+    const board = await getBoard();
+    const match = board.matches.find((x) => String(x.id) === String(req.query.mid));
+    if (!match) return res.status(404).json({});
+    const all = await withTimeout(allFinished(), 5000, []);
+    const norm = (n) => String(n || "").toLowerCase().replace(/\b(fc|cf)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    const side = (name) => ({ name, rows: all.filter((x) => norm(x.home.name) === norm(name) || norm(x.away.name) === norm(name)).slice(-4).reverse().map((x) => {
+      const home = norm(x.home.name) === norm(name);
+      const f = home ? x.score.home : x.score.away, a = home ? x.score.away : x.score.home;
+      return { r: f > a ? "W" : f < a ? "L" : "D", vs: home ? x.away.name : x.home.name, f, a };
+    }) });
+    res.set("Cache-Control", "public, max-age=600").json({ home: side(match.home.name), away: side(match.away.name) });
+  } catch { res.status(503).json({}); }
+});
+// Votes are held in memory, so they start again when the server restarts.
+const votes = new Map();
+app.post("/api/vote", express.json({ limit: "1kb" }), async (req, res) => {
+  try {
+    const { mid, side } = req.body || {};
+    const match = (await getBoard()).matches.find((x) => x.id === Number(mid));
+    if (!match || !["h", "d", "a"].includes(side) || match.ts <= Date.now()) return res.status(400).json({});
+    const v = votes.get(match.id) || { h: 0, d: 0, a: 0, who: new Map() };
+    const old = v.who.get(req.ip);
+    if (old) v[old]--;
+    v[side]++; v.who.set(req.ip, side); votes.set(match.id, v);
+    res.json({ h: v.h, d: v.d, a: v.a });
+  } catch { res.status(503).json({}); }
+});
 app.get("/api/slip-data", async (req, res, next) => {
   try {
     const board = await getBoard();

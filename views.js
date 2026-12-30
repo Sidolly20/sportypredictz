@@ -576,7 +576,14 @@ export function layout(ctx, o) {
   const nav = (href, label, extra = "") => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${extra}</a>`;
   const dc = ctx.dayCounts || {};
   const dayTab = (href, label, n) => `<a class="${active(href).trim()}" href="${href}"${active(href) ? ' aria-current="page"' : ""}>${label}${n ? `<small>${n}</small>` : ""}</a>`;
-  const chrome = `<div class="v9 v-wrap v-chrome"><header class="v-header"><a class="v-mono v-f" href="/" aria-label="GoalDossier home">GD</a><a class="v-name v-f" href="/">GoalDossier</a><a class="v-ib" href="/track-record" aria-label="Track record">📅</a><a class="v-ib" href="/build-slip" aria-label="AI slip">★</a><details class="v-menu"><summary class="v-ib" aria-label="Menu">☰</summary><nav aria-label="Menu">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/live", "Live scores"], ["/results", "Results"], ["/leagues", "Leagues"], ["/predictions", "All bet types"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</nav></details><span class="v-ib">18+</span></header></div>`;
+  const link = (h, t, i = "") => `<a href="${h}">${i}${t}</a>`;
+  const chrome = `<div class="v9 v-wrap"><header class="v-header"><a class="v-mono v-f" href="/" aria-label="GoalDossier home">GD</a><a class="v-name v-f" href="/">GoalDossier</a><button type="button" class="v-ib" id="gdCalBtn" aria-label="Month record">📅</button><button type="button" class="v-ib" id="gdTheme" aria-label="Change theme">☀</button><button type="button" class="v-ib" id="gdMenuBtn" aria-label="Menu">☰</button></header></div>
+<div class="v9 v-menu" id="gdMenu" hidden><div class="v-sheet"><div class="v-nh"><span class="v-mono v-f">GD</span><button type="button" class="v-ib" data-close>✕ Close</button></div>
+<input id="gdQ" class="v-q" type="search" placeholder="Search a team" aria-label="Search a team">
+<div class="v-big"><a class="v-hot" href="/live"><b>${(ctx.liveItems || []).length}</b>Live right now ›</a><a href="/#pod"><b>★</b>Pick of the day ›</a><a href="/#slips"><b>2·3·5</b>Odds slips ›</a><button type="button" data-cal><b>📅</b>Month record ›</button></div>
+<h3>Markets</h3><div class="v-markets">${[["home-wins", "Home wins", "1"], ["draws", "Draws", "X"], ["away-wins", "Away wins", "2"], ["over-1-5-goals", "Over 1.5", "1.5"], ["over-2-5-goals", "Over 2.5", "2.5"], ["under-2-5-goals", "Under 2.5", "U2.5"], ["both-teams-to-score", "Both score", "BTS"], ["double-chance", "Double chance", "1X"]].map(([h, t, i]) => link(`/predictions/${h}`, t, `<i>${i}</i>`)).join("")}</div>
+<details><summary>Every prediction page</summary><div class="v-links">${link("/predictions", "All bet types")}${CATEGORIES.map((c) => link(`/predictions/${c.slug}`, esc(c.name))).join("")}</div></details>
+<h3>Site</h3><div class="v-links">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/results", "Results"], ["/leagues", "Leagues"], ["/teams", "Clubs"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"], ["/build-slip", "AI slip builder"], ["/contact", "Contact"]].map(([h, t]) => link(h, t)).join("")}</div></div></div>`;
   const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -597,6 +604,7 @@ ${(ctx.verify || []).join("\n")}
 <link rel="icon" href="${FAV_ICON}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Saira+Semi+Condensed:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("gd-theme")||"dark"}catch(e){}</script>
 <link rel="stylesheet" href="/styles.css?v=${ctx.v}">
 <link rel="stylesheet" href="/v9.css?v=${ctx.v}">
 <script src="/editor.js?v=${ctx.v}" defer></script>
@@ -637,6 +645,7 @@ ${o.body}
   </div>
 </div>
 <script src="/app.js?v=${ctx.v}" defer></script>
+<script src="/gd-client.js?v=${ctx.v}" defer></script>
 <script src="/festive.js?v=${ctx.v}" defer></script>
 <script type="module" src="/scout.js?v=${ctx.v}"></script>
 ${GC_CODE ? `<script data-goatcounter="https://${GC_CODE}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>` : ""}
@@ -717,10 +726,10 @@ function v9Row(m) {
   const sc = fin ? `<b class="sc">${r.h}</b> - <b class="sc">${r.a}</b>` : "v";
   const st = r.state === "ft" ? "FT" : r.state === "pre" ? "" : esc(r.label || "Live");
   const odd = tp && tp.odd ? oddBtn(m, { k: tp.k, odd: tp.odd, pick: tp.label, calc: tp.calc }, " v-od") : "";
-  return `<article class="v-m" ${rowAttrs(m, tp ? tp.k : "")}>
+  return `<article class="v-m" ${rowAttrs(m, tp ? tp.k : "")} data-ts="${m.ts}" data-lg="${esc(m.league.name)}" data-name="${esc(`${m.home.name} ${m.away.name} ${m.league.name}`.toLowerCase())}">
     <div class="v-cl">${esc(m.league.name)}</div>
     <a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${crest(m.home)}${esc(m.home.name)}</span><span class="v-sc">${sc}</span><span class="v-tm">${crest(m.away)}${esc(m.away.name)}</span></a>
-    <div class="v-foot">${timeEl(m)}${st ? `<span class="w-top">${st}</span>` : ""}<span class="v-p">${tp ? esc(tp.label) : "No clear pick"}${odd}</span>${starBtn(m)}</div>
+    <div class="v-foot">${timeEl(m)}${st ? `<span class="w-top">${st}</span>` : ""}<span class="v-p">${tp ? esc(tp.label) : "No clear pick"}${odd}</span><button type="button" class="v-fb">Form ▾</button>${starBtn(m)}</div>
   </article>`;
 }
 
@@ -747,23 +756,27 @@ function homeV9(o) {
     return `<a class="v-slip" href="/predictions/${c.slug}"><b class="v-f">${esc(c.name)}</b><span>${a.legs.length} picks · combined chance about ${chance}%</span><strong>${a.total.toFixed(2)}</strong></a>`;
   }).join("");
   const posts = (ctx.articles || []).slice(0, 4).map((a) => `<a class="v-post" href="/news/${esc(a.slug)}"><b>${esc(a.title)}</b></a>`).join("");
+  const nLive = pool.filter((m) => resOf(m).state === "live").length;
+  const dayLink = (off, href, on) => { const d = new Date(Date.now() + off * 864e5); return `<a class="${on ? "v-on" : ""}" href="${href || `/results/archive/${dayKey(d.getTime())}`}"><i>${d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "Africa/Lagos" }).toUpperCase()}</i>${Number(dayKey(d.getTime()).slice(8))}</a>`; };
+  const leagueBtns = groups.map((g) => `<button type="button" data-lg="${esc(g.league.name)}">${lgIcon(g.league)}${esc(g.league.name)}</button>`).join("");
+  const accas = CATEGORIES.filter((c) => c.kind === "acca").map((c) => ({ c, a: resolveAcca(c, upcoming) })).filter((x) => x.a);
+  const tabs = accas.map(({ c, a }, i) => `<button type="button" data-tab="${i}" class="${i ? "" : "v-on"}">${esc(c.name)}<small>${a.legs.length} picks</small></button>`).join("");
+  const slides = accas.map(({ c, a }) => `<div class="v-slip"><a class="v-top" href="/predictions/${c.slug}"><b class="v-f">${esc(c.name)}</b><span>${a.legs.length} picks</span></a>${a.legs.map((l, i) => `<a class="v-leg" href="${l.m ? matchPath(l.m) : `/predictions/${c.slug}`}"><i>${i + 1}</i><div>${l.m ? `<b>${esc(l.m.home.name)} v ${esc(l.m.away.name)}</b>` : ""}<em>${esc(l.label || l.pick || "")}</em></div>${l.odd ? `<div class="v-odd">${fmtOdd(l.odd)}</div>` : ""}</a>`).join("")}<div class="v-leg"><div><b>Total odds</b></div><div class="v-odd">${a.total.toFixed(2)}</div></div></div>`).join("");
   return `
-  <div class="v9 v-wrap">
-  
-  <section class="v-hero" aria-labelledby="h1">
-    <p class="v-date">${esc(dateLbl)}${liveNow ? ` · <a href="/live">${liveNow} live now</a>` : ""}</p>
-    <h1 id="h1" class="v-f">${esc(h1)}</h1>
-    <dl class="v-stats">${stats}</dl>
-  </section>
-  <nav class="v-row2 v-status" aria-label="Choose a day"><a class="${isToday ? "v-on" : ""}" href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend</a><a href="/live">Live</a><a href="/results">Results</a></nav>
-  ${podBlock}
-  <section class="v-sec" id="matches" aria-labelledby="h-matches"><h2 id="h-matches">${isToday ? "Today's football matches" : "Football matches this week"}</h2><a class="v-more" href="/football-predictions-today">Open the full list</a>${jumpHtml}${groupsHtml}</section>
-  ${spotsHtml}
-  <section class="v-sec" id="slips"><h2>Accumulators</h2><div class="v-slips">${slipCards}</div></section>
-  <section class="v-sec" aria-labelledby="h-types"><h2 id="h-types">Predictions by bet type</h2><p class="v-cap">Every market we publish, with the number of picks that clear the bar today. <a href="/predictions">See all bet types</a></p></section>
-  ${posts ? `<section class="v-sec"><h2>From the blog</h2>${posts}<a class="v-more" href="/news">All articles</a></section>` : ""}
-  ${rec && rec.total ? `<section class="v-note"><b>Track record</b> · ${rec.won} of ${rec.total} settled picks won · <a href="/track-record">See every settled pick</a></section>` : ""}
+  <div class="v9 v-home">
+  <div id="gdCal" class="v-cal" hidden></div>
+  <div class="v-hero"><h1 id="h1">${esc(h1)}</h1><nav class="v-days" aria-label="Choose a day">${dayLink(-1)}${dayLink(0, "/football-predictions-today", true)}${dayLink(1, "/football-predictions-tomorrow")}</nav></div>
+  <div class="v-bar"><div class="v-row2 v-status"><button type="button" data-st="all" class="v-on">All ${pool.length}</button><button type="button" data-st="live">Live${nLive ? ` ${nLive}` : ""}</button><button type="button" data-st="ft">Finished</button><button type="button" data-st="pre">Upcoming</button><button type="button" data-st="saved">★ Saved</button></div><button type="button" id="gdFil" aria-expanded="true">Filter ▴</button></div>
+  <div id="gdMore"><div class="v-row2 v-leagues"><button type="button" data-lg="all" class="v-on">All leagues</button>${leagueBtns}</div><div class="v-row2 v-view"><button type="button" data-by="league" class="v-on">By league</button><button type="button" data-by="time">By time</button></div></div>
+  <div id="pod"></div>${pod ? `<a class="v-ticket" href="${matchPath(pod)}"><div>PICK OF THE DAY · ${timeEl(pod, "")}<br><b>${esc(pod.home.name)} v ${esc(pod.away.name)}</b><br>${esc(tp.label)}</div>${tp.odd ? `<div class="v-o">${fmtOdd(tp.odd)}</div>` : ""}</a>` : ""}
+  <section id="matches" aria-label="Matches"><div id="gdList">${groups.map((g) => `<div class="v-group"><div class="v-lh">${lgIcon(g.league)}<a href="${leaguePath(g.league)}">${esc(g.league.name)}</a><span>${plural(g.matches.length, "match")}</span></div>${g.matches.map(v9Row).join("")}</div>`).join("")}</div>
+  <div class="v-note" id="gdNone" ${groups.length ? "hidden" : ""}>No match here. Try another filter.</div></section>
+  ${accas.length ? `<div id="slips"></div><h2>Accumulators</h2><div class="v-tabs">${tabs}</div><div class="v-slips" id="gdSlips">${slides}</div>` : ""}
+  ${pod && pod.ts > Date.now() ? `<h2>Your call</h2><div class="v-call" data-mid="${pod.id}"><b>${esc(pod.home.name)} v ${esc(pod.away.name)}</b><br><span class="v-cmsg">Who wins? Vote to see what others think.</span><div class="v-b3">${[["h", pod.home.name], ["d", "Draw"], ["a", pod.away.name]].map(([k, t]) => `<button type="button" data-vote="${k}">${esc(t)}<b></b></button>`).join("")}</div></div>` : ""}
+  ${(ctx.articles || []).length ? `<h2>From the blog</h2>${ctx.articles.slice(0, 4).map((a) => `<a class="v-post" href="/news/${esc(a.slug)}"><b>${esc(a.title)}</b></a>`).join("")}` : ""}
+  ${rec && rec.total ? `<div class="v-note"><b>Track record</b> · ${rec.won} of ${rec.total} settled picks won · <a href="/track-record">See every settled pick</a></div>` : ""}
   <section class="v-sec"><h2>Explanations and FAQ</h2>${guide}<p class="v-cap">Bet types: ${typeLinks}.</p>${storyHtml}${faqHtml(faq)}</section>
+  <div class="v-mine" id="gdMine" hidden></div>
   </div>`;
 }
 
