@@ -27,7 +27,6 @@ import { whereOf } from "./league-country.js";
 import { introFor } from "./intros.js";
 import { matchIntro, teamIntro } from "./pageintros.js";
 import { matchStory, leagueStoryLines, teamStoryLines, sameClub } from "./writeups.js";
-import { extrasHtml } from "./gd-extras.js";
 
 // Optional analytics (GoatCounter: no cookies, counts visits only). Off unless GOATCOUNTER_CODE is set in Render.
 const ADSENSE_CLIENT = (() => { let v = String(process.env.ADSENSE_CLIENT || "").trim().replace(/^["']+|["']+$/g, "").trim().toLowerCase(); if (/^pub-\d{10,20}$/.test(v)) v = "ca-" + v; return /^ca-pub-\d{10,20}$/.test(v) ? v : ""; })();
@@ -42,7 +41,7 @@ function whenBit(m) {
   const r = resOf(m);
   if (r.state !== "pre") return `<span class="fx-when live"><span class="w-top">${esc(r.label)}</span></span>`;
   const day = dayKey(m.ts) === todayKey() ? "" : `<span class="fx-day">${esc(shortDate(m.ts))}</span>`;
-  const cd = Number.isFinite(Number(m.ts)) && m.ts ? `<span class="cd" data-cd="${Number(m.ts)}" hidden></span>` : "";
+  const cd = Number.isFinite(Number(m.ts)) && m.ts ? `<span class="cd" data-cd="${Number(m.ts)}" hidden></span>` : `<span class="gdp-c"><i>⚽</i></span>`;
   return `<span class="fx-when">${day}<time class="w-top" datetime="${esc(m.kickoff || "")}" data-t="hm">${clock(m.ts)}</time>${cd}</span>`;
 }
 // A small WhatsApp logo that shares a pick or a match. It opens WhatsApp with the text ready; nothing is sent by us.
@@ -585,6 +584,27 @@ function noticeBar(n) {
   const style = ["info", "promo", "warning"].includes(n.style) ? n.style : "info";
   return `<div class="gd-notice gd-n-${style}" role="status" data-notice="${noticeHash(n.text + (n.link || ""))}"><p>${esc(n.text)}${link}</p>${n.dismissible === false ? "" : `<button type="button" class="gd-notice-x" aria-label="Dismiss this notice">&times;</button>`}</div>`;
 }
+// Home page blog: two articles share one banner, joined by a slanted stitched seam.
+export function blogPairs(ctx) {
+  const posts = (ctx.articles || []).slice(0, 4);
+  if (!posts.length) return "";
+  const KIND = { review: "The weekend", shock: "Where we missed", preview: "Worth watching", streak: "The run", report: "Report card" };
+  const crestOf = (name, logo) => `<i>${esc(String(name).split(/\s+/).map((w) => w[0]).join("").slice(0, 3).toUpperCase())}${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</i>`;
+  const half = (p, n) => {
+    const id = String(p.matchPath || "").split("/")[2];
+    const m = id && (ctx.matches || []).find((x) => String(x.id) === id);
+    const names = m ? [m.home.name, m.away.name] : String(p.matchLabel || "").split(/\s+vs?\s+/i);
+    const crests = names.length === 2 ? `<span class="gdp-c">${crestOf(names[0], m && m.home.logo)}${crestOf(names[1], m && m.away.logo)}</span>` : `<span class="gdp-c"><i>⚽</i></span>`;
+    return `<a class="gdp-h gdp-${n}" href="/news/${esc(p.slug)}"><em>${esc((p.auto && KIND[p.auto.kind]) || (p.matchPath ? "Match preview" : "Analysis"))}</em>${crests}<b>${esc(p.title)}</b></a>`;
+  };
+  const rows = [];
+  for (let i = 0; i < posts.length; i += 2) {
+    const two = posts[i + 1];
+    rows.push(`<div class="gd-pair${two ? "" : " solo"}">${half(posts[i], i)}${two ? half(two, i + 1) + '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="s1" d="M56 0L44 100"/><path class="s2" d="M56 0L44 100"/></svg>' : ""}</div>`);
+  }
+  return `<h2>From the blog</h2>${rows.join("")}<a class="v-more" href="/news">All articles</a>`;
+}
+
 // Puts the page's introduction straight under its heading block.
 function withIntro(o) {
   const body = String(o.body || "");
@@ -824,9 +844,9 @@ function homeV9(o) {
   ${pod && pod.ts > Date.now() ? `<h2>Your call</h2><div class="v-call" data-mid="${pod.id}"><b>${esc(pod.home.name)} v ${esc(pod.away.name)}</b><br><span class="v-cmsg">Who wins? Vote to see what others think.</span><div class="v-b3">${[["h", pod.home.name], ["d", "Draw"], ["a", pod.away.name]].map(([k, t]) => `<button type="button" data-vote="${k}">${esc(t)}<b></b></button>`).join("")}</div></div>` : ""}
   ${yesterdayBlock(ctx.yday)}
   ${(ctx.streaks || []).length ? `<h2>Streak corner</h2><div class="v-st2">${ctx.streaks.map((x) => `<div><b>${x.n}</b>${esc(x.name)} ${x.text}</div>`).join("")}</div>` : ""}
-  ${(ctx.articles || []).length ? `<h2>From the blog</h2>${ctx.articles.slice(0, 4).map((p, i) => `<a class="gd-news${i ? "" : " gd-lead"}" href="/news/${esc(p.slug)}"><img src="/news/${esc(p.slug)}/banner.png?w=${i ? 300 : 800}&v=3" width="800" height="420" loading="lazy" alt=""><b>${esc(p.title)}</b></a>`).join("")}<a class="v-more" href="/news">All articles</a>` : ""}
+  ${blogPairs(ctx)}
   ${rec && rec.total ? `<div class="v-note"><b>Track record</b> · ${rec.won} of ${rec.total} settled picks won · <a href="/track-record">See every settled pick</a></div>` : ""}
-  ${extrasHtml({ ctx, matches: o.matches, groups, upcoming, pod, rec, guide, typeLinks, storyHtml })}
+  <section class="v-sec"><h2>Explanations and FAQ</h2>${guide}<p class="v-cap">Bet types: ${typeLinks}.</p>${storyHtml}${faqHtml(faq)}</section>
   <div class="v-mine" id="gdMine" hidden></div>
   </div>`;
 }
@@ -868,7 +888,7 @@ export function homePage(ctx, { matches, live, updatedAt }) {
   const guide = HOME.guide.map((g, i) => `<div class="ed-b"><h3>${esc(g.h)}</h3>${g.p.map((t) => `<p>${esc(t)}</p>`).join("")}${i === 0 ? `<p>Want the full method? Read <a href="/how-we-predict">how our football predictions work</a>.</p>` : ""}${i === 2 ? `<p>See the <a href="/track-record">full track record</a> or the latest <a href="/results">football results</a>.</p>` : ""}</div>`).join("");
   const typeLinks = ["banker-picks", "over-2-5-goals", "both-teams-to-score", "double-chance", "value-bets", "accumulator-tips"].map((s) => CAT_BY_SLUG[s]).filter(Boolean).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name.toLowerCase())}</a>`).join(", ");
 
-  const body = homeV9({ ctx, matches, pool, groups, pod, tp: pod ? podPick(pod) : null, spots, when, h1, stats, liveNow, rec, faq: HOME.faq, guide, typeLinks, storyHtml: homeStory(matches, groups, ctx.liveItems || [], ctx), upcoming, isToday });
+  const body = homeV9({ ctx, pool, groups, pod, tp: pod ? podPick(pod) : null, spots, when, h1, stats, liveNow, rec, faq: HOME.faq, guide, typeLinks, storyHtml: homeStory(matches, groups, ctx.liveItems || [], ctx), upcoming, isToday });
   const desc = pool.length
     ? cut(`Free football predictions for ${longDate(Date.now())}: ${pool.length} matches with win probabilities, over/under and BTTS picks, odds, live scores and a public track record.`)
     : HOME.desc;
