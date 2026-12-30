@@ -849,3 +849,60 @@ body:has(.v-mine:not([hidden])) #scout{bottom:64px}
 .v9 .v-ticket time{display:inline;margin:0;font:inherit;color:inherit}
 .v9.v-home .v-lh{justify-content:flex-start;text-align:left}
 .v9.v-home .v-lh a{flex:1}
+
+/* ---- readability and fit ---- */
+html[data-theme=light] .prose,html[data-theme=light] .prose :is(p,li,td,h2,h3,h4){color:var(--text,#072428)}
+html[data-theme=light] :is(.v-cap,.v-date,.mut,.empty){color:#35565c}
+.v9.lg9 .lg9-hero{display:block}
+.v9.lg9 .lg9-hero>*{max-width:100%;margin:0 0 8px}
+.lg9 .lg9-id{display:flex;align-items:center;gap:10px}
+.lg9 h1,main h1,.v9 .v-hero h1,.ph5 h1{font-size:clamp(18px,5vw,28px);line-height:1.2;overflow-wrap:anywhere}
+main h2,.v9 h2{font-size:clamp(15px,4.3vw,21px);line-height:1.25}
+.v9 .v-m .v-tm{min-width:0;font-size:13px;overflow-wrap:anywhere}
+.v9 .v-m :is(.v-p,.v-od,time){font-size:12px}
+.cx-pick b{font-size:clamp(13px,3.8vw,17px)}
+.cx-pct{font-size:clamp(20px,6.5vw,30px)!important}
+@media(max-width:380px){.v9.v-home{font-size:13px}.v9 .v-status button{font-size:11px;padding-left:4px;padding-right:4px}}
+/* ---- blog cards on the home page ---- */
+.v9 .gd-news{display:flex;gap:10px;align-items:center;margin:0 0 8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;color:var(--text)}
+.v9 .gd-news img{width:110px;height:64px;object-fit:cover;flex:none}
+.v9 .gd-news b{font-size:13px;padding:6px 8px 6px 0}
+.v9 .gd-lead{display:block}.v9 .gd-lead img{width:100%;height:auto;aspect-ratio:40/21;display:block}.v9 .gd-lead b{display:block;padding:10px;font-size:15px}
+/* ---- track record ---- */
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kp>div{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--acid);border-radius:8px;padding:12px}
+.kp>div b{display:block;font-size:24px;color:var(--text)}.kp>div span{font-size:12px;color:var(--mute)}
+.kp>div:first-child{grid-column:1/-1;text-align:center;background:linear-gradient(135deg,var(--acid),var(--acid-d));border:0}
+.kp>div:first-child :is(b,span){color:var(--on)}.kp>div:first-child b{font-size:44px}
+#overall,#months,#recent{border-radius:12px;padding:14px;margin-bottom:14px}
+/* ---- each market gets its own colour and mark ---- */
+main[data-cat]{--cat:#0f766e;--sym:"%"}
+main[data-cat] .ph5{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--cat),#06191d 150%);border-bottom-color:var(--cat)}
+main[data-cat] .ph5 :is(h1,.ph5-s,.ph5-d){position:relative;z-index:1;color:#fff}
+main[data-cat] .ph5::after{content:var(--sym);position:absolute;right:8px;bottom:-14px;font:800 76px/1 sans-serif;color:#fff;opacity:.17}
+main[data-cat] .cx-pct{color:var(--cat)}
+main[data-cat] .cx-read{border-left:4px solid var(--cat);padding-left:10px}
+main[data-cat="home-wins"]{--cat:#1d4ed8;--sym:"1"}
+main[data-cat="away-wins"]{--cat:#7c3aed;--sym:"2"}
+main[data-cat="draws"]{--cat:#a16207;--sym:"X"}
+main[data-cat="over-1-5-goals"]{--cat:#047857;--sym:"1.5+"}
+main[data-cat="over-2-5-goals"]{--cat:#15803d;--sym:"2.5+"}
+main[data-cat="over-3-5-goals"]{--cat:#3f6212;--sym:"3.5+"}
+main[data-cat="under-2-5-goals"]{--cat:#0e7490;--sym:"U2.5"}
+main[data-cat="under-3-5-goals"]{--cat:#155e75;--sym:"U3.5"}
+main[data-cat="both-teams-to-score"]{--cat:#c2410c;--sym:"GG"}
+main[data-cat="both-teams-not-to-score"]{--cat:#9a3412;--sym:"NG"}
+main[data-cat="double-chance"]{--cat:#4338ca;--sym:"1X2"}
+main[data-cat="double-chance-1x"]{--cat:#4338ca;--sym:"1X"}
+main[data-cat="double-chance-x2"]{--cat:#6d28d9;--sym:"X2"}
+main[data-cat="double-chance-12"]{--cat:#5b21b6;--sym:"12"}
+main[data-cat="banker-picks"]{--cat:#b8124f;--sym:"★"}
+main[data-cat="value-bets"]{--cat:#854d0e;--sym:"£"}
+main[data-cat="accumulator-tips"]{--cat:#9d174d;--sym:"×"}
+main[data-cat="acca-2-odds"]{--cat:#9d174d;--sym:"2x"}
+main[data-cat="acca-3-odds"]{--cat:#86198f;--sym:"3x"}
+main[data-cat="acca-5-odds"]{--cat:#6b21a8;--sym:"5x"}
+main[data-cat="acca-10-odds"]{--cat:#581c87;--sym:"10x"}
+html:not([data-theme=light]) main[data-cat] .cx-pct{filter:brightness(1.9)}
+html[data-theme=light] .v9 .v-sec :is(p,li,h3,h4,summary,dd,td){color:#072428!important}
+html[data-theme=light] :is(.faq5-i,.an5) p{color:#072428!important}

@@ -616,7 +616,7 @@ ${ADSENSE_CLIENT ? `<script async src="https://pagead2.googlesyndication.com/pag
 ${ctx.demo ? `<div class="demo-banner"><b>Demo data.</b> Not connected to odds-api yet. Set <code>ODDS_API_KEY_SPORTY</code> on Render for real matches.</div>` : ""}
 ${o.bare ? "" : noticeBar(ctx.notice)}
 ${o.bare ? "" : chrome}
-<main class="wrap pg-${esc(String(o.path || "").split("/")[1] || "home")}" id="main">
+<main class="wrap pg-${esc(String(o.path || "").split("/")[1] || "home")}"${/^\/predictions\/./.test(o.path || "") ? ` data-cat="${esc(o.path.split("/")[2])}"` : ""} id="main">
 ${o.body}
 </main>
 <footer class="foot foot-card">
@@ -733,6 +733,14 @@ function v9Row(m) {
   </article>`;
 }
 
+function yesterdayBlock(y) {
+  if (!y || !y.list.length) return "";
+  const won = y.list.filter((p) => p.result === "won"), lost = y.list.filter((p) => p.result === "lost");
+  const cell = (n, word, p) => `<div><b>${n} ${word}</b>${p ? `${esc(p.home)} v ${esc(p.away)}, ${esc(p.label)}` : "None"}</div>`;
+  const best = won.slice().sort((a, b) => Number(b.odd || 0) - Number(a.odd || 0))[0];
+  return `<h2>Yesterday in 10 seconds</h2><a class="v-yd" href="/results/archive/${y.key}">${cell(won.length, "won", won[0])}${cell(lost.length, "lost", lost[0])}${best && best.odd ? `<div><b>Best price</b>${esc(best.home)} v ${esc(best.away)} at ${esc(best.odd)}</div>` : ""}</a>`;
+}
+
 function homeV9(o) {
   const { ctx, pool, groups, pod, tp, spots, when, h1, stats, liveNow, rec, faq, guide, typeLinks, storyHtml, upcoming, isToday } = o;
   const dateLbl = longDate(Date.now());
@@ -773,7 +781,9 @@ function homeV9(o) {
   <div class="v-note" id="gdNone" ${groups.length ? "hidden" : ""}>No match here. Try another filter.</div></section>
   ${accas.length ? `<div id="slips"></div><h2>Accumulators</h2><div class="v-tabs">${tabs}</div><div class="v-slips" id="gdSlips">${slides}</div>` : ""}
   ${pod && pod.ts > Date.now() ? `<h2>Your call</h2><div class="v-call" data-mid="${pod.id}"><b>${esc(pod.home.name)} v ${esc(pod.away.name)}</b><br><span class="v-cmsg">Who wins? Vote to see what others think.</span><div class="v-b3">${[["h", pod.home.name], ["d", "Draw"], ["a", pod.away.name]].map(([k, t]) => `<button type="button" data-vote="${k}">${esc(t)}<b></b></button>`).join("")}</div></div>` : ""}
-  ${(ctx.articles || []).length ? `<h2>From the blog</h2>${ctx.articles.slice(0, 4).map((a) => `<a class="v-post" href="/news/${esc(a.slug)}"><b>${esc(a.title)}</b></a>`).join("")}` : ""}
+  ${yesterdayBlock(ctx.yday)}
+  ${(ctx.streaks || []).length ? `<h2>Streak corner</h2><div class="v-st2">${ctx.streaks.map((x) => `<div><b>${x.n}</b>${esc(x.name)} ${x.text}</div>`).join("")}</div>` : ""}
+  ${(ctx.articles || []).length ? `<h2>From the blog</h2>${ctx.articles.slice(0, 4).map((p, i) => `<a class="gd-news${i ? "" : " gd-lead"}" href="/news/${esc(p.slug)}"><img src="/news/${esc(p.slug)}/banner.png?w=${i ? 300 : 800}&v=3" width="800" height="420" loading="lazy" alt=""><b>${esc(p.title)}</b></a>`).join("")}<a class="v-more" href="/news">All articles</a>` : ""}
   ${rec && rec.total ? `<div class="v-note"><b>Track record</b> · ${rec.won} of ${rec.total} settled picks won · <a href="/track-record">See every settled pick</a></div>` : ""}
   <section class="v-sec"><h2>Explanations and FAQ</h2>${guide}<p class="v-cap">Bet types: ${typeLinks}.</p>${storyHtml}${faqHtml(faq)}</section>
   <div class="v-mine" id="gdMine" hidden></div>

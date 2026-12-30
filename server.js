@@ -252,7 +252,32 @@ const dayList = (board) => {
 };
 
 // ---------- pages ----------
-app.get("/", route(({ ctx, board, live }) => V.homePage(ctx, { matches: board.matches, live: live.matches || [], updatedAt: board.updatedAt }), { needsBoard: true, needsRecord: true, maxAge: 20 }));
+// "Yesterday in 10 seconds" and "Streak corner", from saved picks and stored results only.
+async function homeExtras(matches) {
+  const yKey = dayKey(Date.now() - 864e5);
+  const picks = await withTimeout(picksBetween(Date.now() - 3 * 864e5, Date.now()).catch(() => []), 4000, []);
+  const yday = { key: yKey, list: picks.filter((p) => dayKey(p.ts) === yKey && (p.result === "won" || p.result === "lost")) };
+  const all = await withTimeout(allFinished().catch(() => []), 4000, []);
+  const norm = (n) => String(n || "").toLowerCase().replace(/\b(fc|cf)\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const names = new Set(matches.filter((m) => dayKey(m.ts) >= todayKey()).flatMap((m) => [m.home.name, m.away.name]));
+  const kinds = [["wins in a row", (f, a) => f > a], ["games unbeaten", (f, a) => f >= a], ["games with both teams scoring", (f, a) => f > 0 && a > 0]];
+  const best = kinds.map(([text, ok]) => {
+    let top = null;
+    for (const name of names) {
+      let n = 0;
+      for (let i = all.length - 1; i >= 0; i--) {
+        const x = all[i], home = norm(x.home.name) === norm(name);
+        if (!home && norm(x.away.name) !== norm(name)) continue;
+        if (!ok(home ? x.score.home : x.score.away, home ? x.score.away : x.score.home)) break;
+        n++;
+      }
+      if (n >= 3 && (!top || n > top.n)) top = { n, name, text };
+    }
+    return top;
+  }).filter(Boolean);
+  return { yday, streaks: best };
+}
+app.get("/", route(async ({ ctx, board, live }) => { Object.assign(ctx, await homeExtras(board.matches)); return V.homePage(ctx, { matches: board.matches, live: live.matches || [], updatedAt: board.updatedAt }); }, { needsBoard: true, needsRecord: true, maxAge: 20 }));
 
 app.get("/football-predictions-today", route(({ ctx, board }) => V.dayPage(ctx, { matches: board.matches, days: dayList(board), key: todayKey() }), { needsBoard: true }));
 app.get("/football-predictions-tomorrow", route(({ ctx, board }) => V.dayPage(ctx, { matches: board.matches, days: dayList(board), key: addDays(todayKey(), 1) }), { needsBoard: true }));

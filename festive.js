@@ -20,6 +20,4 @@ el("style","","",document.head).textContent=css;
 const f=el("div","gdfx","",document.body);f.setAttribute("aria-hidden","true");
 const col=x?["#ff4b4b","#ffd25a","#48d17a","#5aa9ff"]:["#ffd98a","#fff2cc"];
 for(let i=0;i<Math.ceil(innerWidth/60);i++){el("i","wire",`left:${i*60}px`,f);const c=col[i%col.length];el("i","bulb",`left:${i*60+27}px;background:${c};box-shadow:0 0 9px 2px ${c};animation-delay:-${(i%4)*.3}s`,f)}
-const w=el("i","walker","",f);el("i","tag","",w).textContent=x?"Merry Christmas!":`Happy New Year ${year}!`;
-if(x)w.insertAdjacentHTML("beforeend",santa);
 })();
