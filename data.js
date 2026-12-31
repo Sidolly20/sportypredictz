@@ -97,6 +97,7 @@ async function loadBoard() {
         for (const raw of data.matches || []) if (raw && raw.id != null) fresh.set(Number(raw.id), normMatch(raw));
         gotAny = true;
         board.pages++;
+        console.log(`[board] ${day} page ${page}: ${(data.matches || []).length} matches, has_more=${!!data.has_more}`);
         // Show something as soon as the first page of a cold start arrives.
         if (!board.matches.length) {
           board.matches = [...fresh.values()].sort((a, b) => a.ts - b.ts);

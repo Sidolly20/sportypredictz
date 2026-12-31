@@ -646,7 +646,7 @@ export function layout(ctx, o) {
 <div class="v-big"><a class="v-hot" href="/live"><b>${(ctx.liveItems || []).length}</b>Live right now ›</a><a href="/#pod"><b>★</b>Pick of the day ›</a><a href="/#slips"><b>2·3·5</b>Odds slips ›</a><button type="button" data-cal><b>📅</b>Month record ›</button></div>
 <h3>Markets</h3><div class="v-markets">${[["home-wins", "Home wins", "1"], ["draws", "Draws", "X"], ["away-wins", "Away wins", "2"], ["over-1-5-goals", "Over 1.5", "1.5"], ["over-2-5-goals", "Over 2.5", "2.5"], ["under-2-5-goals", "Under 2.5", "U2.5"], ["both-teams-to-score", "Both score", "BTS"], ["double-chance", "Double chance", "1X"]].map(([h, t, i]) => link(`/predictions/${h}`, t, `<i>${i}</i>`)).join("")}</div>
 <details><summary>Every prediction page</summary><div class="v-links">${link("/predictions", "All bet types")}${CATEGORIES.map((c) => link(`/predictions/${c.slug}`, esc(c.name))).join("")}</div></details>
-<h3>Tools and specials</h3><div class="v-markets">${[["/tonight-football-predictions", "Tonight", "T"], ["/midnight-football-predictions", "Midnight", "00"], ["/3pm-kickoff-predictions", "3pm kick-offs", "15"], ["/correct-score-predictions", "Correct score", "2-1"], ["/draw-no-bet-predictions", "Draw no bet", "DNB"], ["/accumulator-calculator", "Accumulator calculator", "∑"], ["/glossary", "Betting terms", "A-Z"]].map(([h, t, ic]) => link(h, t, `<i>${ic}</i>`)).join("")}</div><h3>Site</h3><div class="v-links">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/results", "Results"], ["/leagues", "Leagues"], ["/teams", "Clubs"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"], ["/build-slip", "AI slip builder"], ["/contact", "Contact"]].map(([h, t]) => link(h, t)).join("")}</div></div></div>`;
+<h3>Tools and specials</h3><div class="v-markets">${[["/tonight-football-predictions", "Tonight", "T"], ["/midnight-football-predictions", "Midnight", "00"], ["/3pm-kickoff-predictions", "3pm kick-offs", "15"], ["/draw-no-bet-predictions", "Draw no bet", "DNB"], ["/accumulator-calculator", "Accumulator calculator", "∑"], ["/glossary", "Betting terms", "A-Z"]].map(([h, t, ic]) => link(h, t, `<i>${ic}</i>`)).join("")}</div><h3>Site</h3><div class="v-links">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/results", "Results"], ["/leagues", "Leagues"], ["/teams", "Clubs"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"], ["/build-slip", "AI slip builder"], ["/contact", "Contact"]].map(([h, t]) => link(h, t)).join("")}</div></div></div>`;
   const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -685,7 +685,7 @@ ${withIntro(o)}
 <footer class="foot foot-card">
   <div class="foot-grid">
     <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join foot-soc"><button type="button" class="soc ic-telegram" data-contact="channel" aria-label="Telegram channel" title="Telegram channel">${cIcon("channel", 20)}</button><button type="button" class="soc ic-whatsapp" data-contact="whatsapp" aria-label="WhatsApp" title="WhatsApp">${cIcon("whatsapp", 20)}</button><button type="button" class="soc ic-email" data-contact="email" aria-label="Email us" title="Email us">${cIcon("email", 20)}</button>${CONTACT.xLink ? `<a class="soc ic-x" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">${cIcon("x", 18)}</a>` : ""}</p><p class="foot-tel"><a href="tel:${CONTACT.phoneIntl}" aria-label="Call or WhatsApp ${CONTACT.whatsapp}"><span aria-hidden="true">&#9742;</span> ${CONTACT.whatsapp}</a></p></div>
-    <div class="foot-col"><h5>Predictions</h5><a href="/tonight-football-predictions">Tonight</a><a href="/midnight-football-predictions">Midnight games</a><a href="/3pm-kickoff-predictions">3pm kick-offs</a><a href="/correct-score-predictions">Correct score</a><a href="/draw-no-bet-predictions">Draw no bet</a><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
+    <div class="foot-col"><h5>Predictions</h5><a href="/tonight-football-predictions">Tonight</a><a href="/midnight-football-predictions">Midnight games</a><a href="/3pm-kickoff-predictions">3pm kick-offs</a><a href="/draw-no-bet-predictions">Draw no bet</a><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
     <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(topLeagues.filter((o) => o.name === l.name).length > 1 ? whereOf(l.name) : l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
     <div class="foot-col"><h5>Site</h5><a href="/accumulator-calculator">Accumulator calculator</a><a href="/glossary">Betting terms</a><a href="/the-know-how">The Know-How</a><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
   </div>
@@ -848,8 +848,7 @@ function homeV9(o) {
     <a href="/tonight-football-predictions"><span>Tonight's predictions</span></a>
     <a href="/midnight-football-predictions"><span>Midnight games</span></a>
     <a href="/3pm-kickoff-predictions"><span>3pm kick-offs</span></a>
-    <a href="/correct-score-predictions"><span>Correct score</span></a>
-    <a href="/draw-no-bet-predictions"><span>Draw no bet</span></a>
+        <a href="/draw-no-bet-predictions"><span>Draw no bet</span></a>
     <a href="/accumulator-calculator"><span>Accumulator calculator</span></a>
     <a href="/glossary"><span>Betting terms explained</span></a>
   </nav></section>
@@ -1103,7 +1102,7 @@ export function categoryPage(ctx, { cat, matches }) {
     count = acca ? 1 : 0;
     list = accaHtml(cat.name, acca);
   } else {
-    const items = rankPicks(cat.slug, matches).slice(0, 40);
+    const items = rankPicks(cat.slug, matches).slice().sort((a, b) => b.pct - a.pct);
     count = items.length;
     thin = items.length < 3;
     listLd = items.length ? itemListLd(ctx, cat.name, items.slice(0, 15).map((it) => it.m)) : null;
@@ -2384,7 +2383,7 @@ export function correctScorePage(ctx, { matches }) {
   return {
     title: "Correct Score Predictions Today: Most Likely Scores | GoalDossier",
     desc: `Most likely correct scores for ${rows.length} football matches today, with kick-off times. Exact scores are hard to hit, so read them as the centre of the range.`,
-    path: "/correct-score-predictions", body, noindex: rows.length < 3,
+    path: "/correct-score-predictions", body, noindex: true,
     ld: [crumbLd(ctx.origin, [["Home", "/"], ["Correct score predictions", "/correct-score-predictions"]]), faqLd(faq)]
   };
 }

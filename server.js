@@ -1189,7 +1189,7 @@ app.get("/sitemap.xml", async (req, res) => {
   const board = await getBoard();
   const today = todayKey();
   const urls = [
-    ["/", 1.0], ["/build-slip", 0.9], ["/football-predictions-today", 0.9], ["/football-predictions-tomorrow", 0.9], ["/tonight-football-predictions", 0.9], ["/midnight-football-predictions", 0.9], ["/3pm-kickoff-predictions", 0.9], ["/glossary", 0.6], ["/correct-score-predictions", 0.8], ["/draw-no-bet-predictions", 0.8], ["/accumulator-calculator", 0.8], ["/predictions", 0.8],
+    ["/", 1.0], ["/build-slip", 0.9], ["/football-predictions-today", 0.9], ["/football-predictions-tomorrow", 0.9], ["/tonight-football-predictions", 0.9], ["/midnight-football-predictions", 0.9], ["/3pm-kickoff-predictions", 0.9], ["/glossary", 0.6], ["/draw-no-bet-predictions", 0.8], ["/accumulator-calculator", 0.8], ["/predictions", 0.8],
     ...CATEGORIES.filter((c) => c.kind === "acca" || c.kind === "acca-hub" || rankPicks(c.slug, board.matches.filter((m) => !m.res || m.res.state === "pre")).length >= 3).map((c) => [`/predictions/${c.slug}`, 0.8]),
     ["/predictions/weekend-match-predictions", 0.9],
     ["/leagues", 0.7], ["/results", 0.5], ["/results/archive", 0.5], ["/track-record", 0.6], ["/odds-converter", 0.6], ["/advertise", 0.3],
