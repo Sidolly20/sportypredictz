@@ -1038,3 +1038,12 @@ html[data-theme=light] :is(.faq5-i,.an5) p{color:#072428!important}
 .v9-site .calc-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
 .v9-site .calc-row b{font-family:'Chakra Petch',sans-serif;color:var(--acid)}
 
+
+/* ---- v9 combo market pages: chance and fair price cells ---- */
+.v9-site .cmb-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.v9-site .cmb-cell{border:1px solid var(--line);background:var(--panel);padding:8px;display:grid;gap:2px}
+.v9-site .cmb-lbl{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.5px}
+.v9-site .cmb-p{font-family:'Chakra Petch',sans-serif;font-size:20px;color:var(--acid)}
+.v9-site .cmb-fair{font-size:12px;color:var(--text)}
+
+.v9-site .cmb-tag{margin-left:6px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--acid);border:1px solid var(--acid);padding:1px 5px}

@@ -644,9 +644,9 @@ export function layout(ctx, o) {
 <div class="v9 v-menu" id="gdMenu" hidden><div class="v-sheet"><div class="v-nh"><span class="v-mono v-f">GD</span><button type="button" class="v-ib" data-close>✕ Close</button></div>
 <input id="gdQ" class="v-q" type="search" placeholder="Search a team" aria-label="Search a team">
 <div class="v-big"><a class="v-hot" href="/live"><b>${(ctx.liveItems || []).length}</b>Live right now ›</a><a href="/#pod"><b>★</b>Pick of the day ›</a><a href="/#slips"><b>2·3·5</b>Odds slips ›</a><button type="button" data-cal><b>📅</b>Month record ›</button></div>
-<h3>Markets</h3><div class="v-markets">${[["home-wins", "Home wins", "1"], ["draws", "Draws", "X"], ["away-wins", "Away wins", "2"], ["over-1-5-goals", "Over 1.5", "1.5"], ["over-2-5-goals", "Over 2.5", "2.5"], ["under-2-5-goals", "Under 2.5", "U2.5"], ["both-teams-to-score", "Both score", "BTS"], ["double-chance", "Double chance", "1X"]].map(([h, t, i]) => link(`/predictions/${h}`, t, `<i>${i}</i>`)).join("")}</div>
+<h3>Markets</h3><div class="v-markets">${[["/double-chance-over-1-5-goals", "1X & Over 1.5", "1X"], ["/multi-goals-2-4-goals", "2-4 goals", "2-4"], ["/win-either-half", "Win either half", "½"]].map(([h, t, ic]) => link(h, t, `<i>${ic}</i>`)).join("")}${[["home-wins", "Home wins", "1"], ["draws", "Draws", "X"], ["away-wins", "Away wins", "2"], ["over-1-5-goals", "Over 1.5", "1.5"], ["over-2-5-goals", "Over 2.5", "2.5"], ["under-2-5-goals", "Under 2.5", "U2.5"], ["both-teams-to-score", "Both score", "BTS"], ["double-chance", "Double chance", "1X"]].map(([h, t, i]) => link(`/predictions/${h}`, t, `<i>${i}</i>`)).join("")}</div>
 <details><summary>Every prediction page</summary><div class="v-links">${link("/predictions", "All bet types")}${CATEGORIES.map((c) => link(`/predictions/${c.slug}`, esc(c.name))).join("")}</div></details>
-<h3>Tools and specials</h3><div class="v-markets">${[["/tonight-football-predictions", "Tonight", "T"], ["/midnight-football-predictions", "Midnight", "00"], ["/3pm-kickoff-predictions", "3pm kick-offs", "15"], ["/draw-no-bet-predictions", "Draw no bet", "DNB"], ["/accumulator-calculator", "Accumulator calculator", "∑"], ["/glossary", "Betting terms", "A-Z"]].map(([h, t, ic]) => link(h, t, `<i>${ic}</i>`)).join("")}</div><h3>Site</h3><div class="v-links">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/results", "Results"], ["/leagues", "Leagues"], ["/teams", "Clubs"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"], ["/build-slip", "AI slip builder"], ["/contact", "Contact"]].map(([h, t]) => link(h, t)).join("")}</div></div></div>`;
+<h3>Tools and specials</h3><div class="v-markets">${[["/tonight-football-predictions", "Tonight", "T"], ["/midnight-football-predictions", "Midnight", "00"], ["/3pm-kickoff-predictions", "3pm kick-offs", "15"], ["/early-kick-offs", "Early kick-offs", "11"], ["/draw-no-bet-predictions", "Draw no bet", "DNB"], ["/accumulator-calculator", "Accumulator calculator", "∑"], ["/glossary", "Betting terms", "A-Z"]].map(([h, t, ic]) => link(h, t, `<i>${ic}</i>`)).join("")}</div><h3>Site</h3><div class="v-links">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/results", "Results"], ["/leagues", "Leagues"], ["/teams", "Clubs"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"], ["/build-slip", "AI slip builder"], ["/contact", "Contact"]].map(([h, t]) => link(h, t)).join("")}</div></div></div>`;
   const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -685,7 +685,7 @@ ${withIntro(o)}
 <footer class="foot foot-card">
   <div class="foot-grid">
     <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join foot-soc"><button type="button" class="soc ic-telegram" data-contact="channel" aria-label="Telegram channel" title="Telegram channel">${cIcon("channel", 20)}</button><button type="button" class="soc ic-whatsapp" data-contact="whatsapp" aria-label="WhatsApp" title="WhatsApp">${cIcon("whatsapp", 20)}</button><button type="button" class="soc ic-email" data-contact="email" aria-label="Email us" title="Email us">${cIcon("email", 20)}</button>${CONTACT.xLink ? `<a class="soc ic-x" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">${cIcon("x", 18)}</a>` : ""}</p><p class="foot-tel"><a href="tel:${CONTACT.phoneIntl}" aria-label="Call or WhatsApp ${CONTACT.whatsapp}"><span aria-hidden="true">&#9742;</span> ${CONTACT.whatsapp}</a></p></div>
-    <div class="foot-col"><h5>Predictions</h5><a href="/tonight-football-predictions">Tonight</a><a href="/midnight-football-predictions">Midnight games</a><a href="/3pm-kickoff-predictions">3pm kick-offs</a><a href="/draw-no-bet-predictions">Draw no bet</a><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
+    <div class="foot-col"><h5>Predictions</h5><a href="/tonight-football-predictions">Tonight</a><a href="/midnight-football-predictions">Midnight games</a><a href="/3pm-kickoff-predictions">3pm kick-offs</a><a href="/early-kick-offs">Early kick-offs</a><a href="/draw-no-bet-predictions">Draw no bet</a><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
     <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(topLeagues.filter((o) => o.name === l.name).length > 1 ? whereOf(l.name) : l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
     <div class="foot-col"><h5>Site</h5><a href="/accumulator-calculator">Accumulator calculator</a><a href="/glossary">Betting terms</a><a href="/the-know-how">The Know-How</a><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
   </div>
@@ -746,7 +746,7 @@ function homeStory(matches, groups, liveItems, ctx) {
   const ahead = matches.filter((m) => !m.res || m.res.state === "pre");
   const done = matches.filter((m) => m.res && m.res.state === "ft");
   const best = rankPicks("banker-picks", ahead).slice(0, 3);
-  const todayN = matches.filter((m) => dayKey(m.ts) === todayKey()).length || matches.length;
+  const todayN = matches.filter((m) => dayKey(m.ts) === todayKey()).length;
   const seed = `home|${todayKey()}`;
   const ps = [say(seed, [
     `${plural(todayN, "match")} across ${plural(groups.length, "league")} on the board for ${longDate(Date.now())}${liveItems.length ? `, and ${liveItems.length} ${liveItems.length === 1 ? "is" : "are"} live right now` : ""}.`,
@@ -794,7 +794,7 @@ function v9Row(m) {
   return `<article class="v-m" data-x="${esc(JSON.stringify(od))}" ${rowAttrs(m, tp ? tp.k : "")} data-ts="${m.ts}" data-lg="${esc(m.league.name)}" data-name="${esc(`${m.home.name} ${m.away.name} ${m.league.name}`.toLowerCase())}">
     <div class="v-cl">${esc(m.league.name)}</div>
     <a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${crest(m.home)}${esc(m.home.name)}</span><span class="v-sc">${sc}</span><span class="v-tm">${crest(m.away)}${esc(m.away.name)}</span></a>
-    <div class="v-foot">${timeEl(m)}${st ? `<span class="w-top">${st}</span>` : ""}<span class="v-p">${tp ? esc(tp.label) : "No clear pick"}${odd}</span>${tp ? `<b class="gd-pc" title="Our chance">${Math.round(tp.pct)}%</b>` : ""}<button type="button" class="v-fb">Stats ▾</button>${starBtn(m)}</div>
+    <div class="v-foot">${timeEl(m)}${st ? `<span class="w-top">${st}</span>` : ""}${m.ht && r.state === "ft" ? `<span class="w-top">HT ${m.ht.h}-${m.ht.a}</span>` : ""}<span class="v-p">${tp ? esc(tp.label) : "No clear pick"}${odd}</span>${tp ? `<b class="gd-pc" title="Our chance">${Math.round(tp.pct)}%</b>` : ""}<button type="button" class="v-fb">Stats ▾</button>${starBtn(m)}</div>
   </article>`;
 }
 
@@ -847,7 +847,7 @@ function homeV9(o) {
   <section class="v-sec" id="tools" aria-labelledby="h-tools"><h2 id="h-tools">Tools and specials</h2><nav class="v-navlg" aria-label="Tools and specials">
     <a href="/tonight-football-predictions"><span>Tonight's predictions</span></a>
     <a href="/midnight-football-predictions"><span>Midnight games</span></a>
-    <a href="/3pm-kickoff-predictions"><span>3pm kick-offs</span></a>
+    <a href="/3pm-kickoff-predictions"><span>3pm kick-offs</span></a><a href="/early-kick-offs"><span>Early kick-offs</span></a>
         <a href="/draw-no-bet-predictions"><span>Draw no bet</span></a>
     <a href="/accumulator-calculator"><span>Accumulator calculator</span></a>
     <a href="/glossary"><span>Betting terms explained</span></a>
@@ -866,7 +866,7 @@ function homeV9(o) {
 export function homePage(ctx, { matches, live, updatedAt }) {
   const today = todayKey();
   const todays = matches.filter((m) => dayKey(m.ts) === today);
-  const pool = (todays.length ? todays : matches).slice().sort((a, b) => a.ts - b.ts);
+  const pool = todays.slice().sort((a, b) => a.ts - b.ts);
   const upcoming = matches.filter((m) => !m.res || m.res.state === "pre");
   const groups = groupByLeague(pool);
   const liveNow = (ctx.liveItems || []).length;
@@ -2474,5 +2474,98 @@ export function calculatorPage(ctx) {
     desc: "Free accumulator calculator. Enter the odds for each game to see total odds, return and profit. Optionally add win chances for a combined chance.",
     path: "/accumulator-calculator", body, noindex: false,
     ld: [crumbLd(ctx.origin, [["Home", "/"], ["Accumulator calculator", "/accumulator-calculator"]]), faqLd(faq)]
+  };
+}
+
+
+// ---------- Poisson combo markets (model estimates from the feed's 1X2 and Over 2.5 chances) ----------
+const poisTable = (l) => { const t = []; let p = Math.exp(-l); for (let k = 0; k <= 10; k++) { t.push(p); p *= l / (k + 1); } return t; };
+const comboCache = new Map();
+function comboModel(m) {
+  const pr = m && m.prediction;
+  if (!pr) return null;
+  const key = Number(m.id);
+  if (comboCache.has(key)) return comboCache.get(key);
+  const H = num(pr.home_win_pct), D = num(pr.draw_pct), A = num(pr.away_win_pct), O = num(pr.over_25_pct);
+  if ([H, D, A, O].some((x) => x === null)) { comboCache.set(key, null); return null; }
+  const h = H / 100, d = D / 100, a = A / 100, o = O / 100;
+  let best = null;
+  for (let lh = 0.2; lh <= 4.0001; lh += 0.05) for (let la = 0.2; la <= 4.0001; la += 0.05) {
+    const ph = poisTable(lh), pa = poisTable(la);
+    let hw = 0, dr = 0, aw = 0, ov = 0;
+    for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) { const p = ph[i] * pa[j]; if (i > j) hw += p; else if (i === j) dr += p; else aw += p; if (i + j > 2) ov += p; }
+    const err = (hw - h) ** 2 + (dr - d) ** 2 + (aw - a) ** 2 + (ov - o) ** 2;
+    if (!best || err < best.err) best = { lh, la, err };
+  }
+  const ph = poisTable(best.lh), pa = poisTable(best.la);
+  let dcO15h = 0, dcO15a = 0, g24 = 0;
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
+    const p = ph[i] * pa[j];
+    if (i >= j && i + j >= 2) dcO15h += p;
+    if (j >= i && i + j >= 2) dcO15a += p;
+    if (i + j >= 2 && i + j <= 4) g24 += p;
+  }
+  // Each half: half the expected goals. Home (or away) wins at least one half, halves treated as independent.
+  const hh = poisTable(best.lh / 2), ha = poisTable(best.la / 2);
+  let hwH = 0, awH = 0;
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) { const p = hh[i] * ha[j]; if (i > j) hwH += p; if (j > i) awH += p; }
+  const res = {
+    dc1xO15: Math.round(dcO15h * 1000) / 10,
+    dcX2O15: Math.round(dcO15a * 1000) / 10,
+    g24: Math.round(g24 * 1000) / 10,
+    homeHalf: Math.round((1 - (1 - hwH) ** 2) * 1000) / 10,
+    awayHalf: Math.round((1 - (1 - awH) ** 2) * 1000) / 10
+  };
+  comboCache.set(key, res);
+  return res;
+}
+const COMBO = {
+  dc1xo15: { path: "/double-chance-over-1-5-goals", title: "Double Chance & Over 1.5 Goals", h1: "Double chance & over 1.5 goals today", intro: "Home or draw with at least two goals (1X & Over 1.5), and draw or away with at least two goals (X2 & Over 1.5). These are model estimates. Our feed gives no bookmaker price for combo markets, so each shows a fair price instead: 100 divided by the chance.", cols: [["1X & Over 1.5", "dc1xO15"], ["X2 & Over 1.5", "dcX2O15"]] },
+  g24: { path: "/multi-goals-2-4-goals", title: "Multi-Goals 2-4 Goals", h1: "2 to 4 goals today", intro: "The chance that a match ends with 2, 3 or 4 goals in total. These are model estimates from our expected-goals model, with a fair price of 100 divided by the chance.", cols: [["2-4 goals", "g24"]] },
+  half: { path: "/win-either-half", title: "Win Either Half", h1: "Win either half today", intro: "The chance that a team wins at least one half of the match. This is a model estimate that assumes goals are spread evenly across the two halves. Fair price is 100 divided by the chance.", cols: [["Home wins a half", "homeHalf"], ["Away wins a half", "awayHalf"]] }
+};
+export function comboPage(ctx, { matches, market }) {
+  const spec = COMBO[market];
+  const rows = matches
+    .filter((m) => comboModel(m) && m.ts > Date.now() - 3 * 3600 * 1000)
+    .sort((a, b) => a.ts - b.ts)
+    .map((m) => {
+      const c = comboModel(m);
+      const cells = spec.cols.map(([label, k]) => {
+        const p = c[k];
+        const fair = p > 0 ? (100 / p).toFixed(2) : "–";
+        return `<div class="cmb-cell"><span class="cmb-lbl">${esc(label)}</span><b class="cmb-p">${p}%</b><span class="cmb-fair">Fair price ${fair}</span></div>`;
+      }).join("");
+      return `<article class="v-m"><div class="v-cl">${lgIcon(m.league)} ${esc(m.league.name)} · ${clock(m.ts)}</div><a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${esc(m.home.name)}</span><span class="v-sc">v</span><span class="v-tm">${esc(m.away.name)}</span></a><div class="cmb-row">${cells}</div><div class="v-foot"><span class="v-p">Model estimate</span></div></article>`;
+    });
+  const list = rows.length ? rows.join("") : `<p class="v-cap">No matches are listed for this market right now. This page fills in as fixtures are added.</p>`;
+  const faq = [
+    ["What is the fair price?", "It is 100 divided by the model chance. A 50% chance gives a fair price of 2.00. A bookmaker price is different, because it includes their margin."],
+    ["Are these picks?", "They are model estimates, shown so you can compare chances. They are not guaranteed results, and every estimate can be wrong."]
+  ];
+  const body = `${crumbs([["Home", "/"], [spec.title, spec.path]])}
+  <div class="v9 v-wrap gl9">
+    <h1 class="v-f">${esc(spec.h1)}</h1>
+    <p class="v-cap">${esc(spec.intro)}</p>
+    ${list}
+  </div>
+  ${faqHtml(faq, `${spec.title}: frequently asked questions`)}`;
+  return {
+    title: `${spec.title} Predictions Today: Model Chances | GoalDossier`,
+    desc: `${spec.title} model estimates for today's football matches, with each chance and a fair price.`,
+    path: spec.path, body, noindex: rows.length < 3,
+    ld: [crumbLd(ctx.origin, [["Home", "/"], [spec.title, spec.path]]), faqLd(faq)]
+  };
+}
+
+export function cornersPage(ctx, { rows }) {
+  const list = rows.length ? rows.sort((a, b) => a.m.ts - b.m.ts).map(({ m, c }) => `<article class="v-m"><div class="v-cl">${lgIcon(m.league)} ${esc(m.league.name)} · ${clock(m.ts)} <span class="cmb-tag">Model Estimate</span></div><a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${esc(m.home.name)}</span><span class="v-sc">v</span><span class="v-tm">${esc(m.away.name)}</span></a><div class="cmb-row"><div class="cmb-cell"><span class="cmb-lbl">Over 8.5 corners</span><b class="cmb-p">${c.over85}%</b></div><div class="cmb-cell"><span class="cmb-lbl">Over 9.5 corners</span><b class="cmb-p">${c.over95}%</b></div></div></article>`).join("") : `<p class="v-cap">No corner picks clear 60% today. Corner stats cover the Premier League, Championship, La Liga, Serie A, Bundesliga and Ligue 1 only.</p>`;
+  const faq = [["Where do the corner numbers come from?", "From football-data.co.uk match files for the six leagues it covers. Each team's last 10 home and away games set its averages."], ["Why only some leagues?", "Other leagues are not in those files, so we have no corner history for them."]];
+  return {
+    title: "Corner Predictions Today: Over 8.5 and 9.5 Corners | GoalDossier",
+    desc: "Model estimates for over 8.5 and over 9.5 corners in today's football matches, from each team's recent corner history.",
+    path: "/corners-predictions", noindex: rows.length < 3,
+    body: `${crumbs([["Home", "/"], ["Corner predictions", "/corners-predictions"]])}<div class="v9 v-wrap gl9"><h1 class="v-f">Corner predictions today</h1><p class="v-cap">Model estimates from recent corner history. Shown only where a market clears 60%.</p>${list}</div>${faqHtml(faq, "Corner predictions: frequently asked questions")}`,
+    ld: [crumbLd(ctx.origin, [["Home", "/"], ["Corner predictions", "/corners-predictions"]]), faqLd(faq)]
   };
 }

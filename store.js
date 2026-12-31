@@ -281,3 +281,18 @@ export async function loadFinishedPairRows(days = 900) {
     } catch (e) { fail(e); return []; }
   });
 }
+
+// Corner stats (team_corner_stats). Saved after each daily sync and loaded at startup.
+export async function saveCornerStats(list) {
+  if (!STORE_ON || !list || !list.length) return;
+  const now = new Date().toISOString();
+  const rows = list.map((s) => ({ team: s.team, league: s.league, home_corners_for: s.home_corners_for, home_corners_against: s.home_corners_against, home_n: s.home_n, away_corners_for: s.away_corners_for, away_corners_against: s.away_corners_against, away_n: s.away_n, updated_at: now }));
+  for (let i = 0; i < rows.length; i += 100) {
+    await sb("team_corner_stats?on_conflict=team", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows.slice(i, i + 100)) });
+  }
+}
+export async function loadCornerStats() {
+  if (!STORE_ON) return [];
+  const rows = await sb("team_corner_stats?select=*");
+  return Array.isArray(rows) ? rows : [];
+}

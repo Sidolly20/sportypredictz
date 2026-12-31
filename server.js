@@ -15,6 +15,8 @@ import { dayKey, keyToTs, todayKey, addDays, matchPath, leaguePath, parseLeagueS
 import { CATEGORIES, CAT_BY_SLUG, PAGES, TEAMS, TEAM_BY_SLUG } from "./content.js";
 import { groupLeagues, canonLeagueKey, countryOf } from "./league-country.js";
 import * as V from "./views.js";
+import { startCornerSync, cornerProbs, cornerStatsSize } from "./corners.js";
+import { saveCornerStats, loadCornerStats } from "./store.js";
 import { picksBetween, logPicks, settleFinished, status as logStatus, LOG_ON } from "./pickLog.js";
 import { storeStatus, egressStats, startStoreJanitor, loadSnapshotNear, loadMatchesBetween, loadFinishedDays, loadFinishedOnDay } from "./store.js";
 import { accaStatus, loadAccas, setAccaContext, resolveAcca, recordFor, addLeg, removeLeg, resetAuto } from "./accas.js";
@@ -307,6 +309,12 @@ app.get("/midnight-football-predictions", route(({ ctx, board }) => {
   const page = V.dayPage(ctx, { matches: late, days: dayList(board), key: todayKey() });
   return { ...page, title: "Midnight Football Predictions: Late-Night Tips | GoalDossier", desc: `Midnight football predictions: ${late.length} matches kicking off between 22:00 and 04:59 West Africa Time, with odds and win chances.`, path: "/midnight-football-predictions", noindex: late.length < 3 };
 }, { needsBoard: true }));
+app.get("/early-kick-offs", route(({ ctx, board }) => {
+  const minuteOfDay = (ts) => { const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).formatToParts(new Date(ts)); const h = Number(parts.find((p) => p.type === "hour").value), mi = Number(parts.find((p) => p.type === "minute").value); return h * 60 + mi; };
+  const early = board.matches.filter((m) => { const t = minuteOfDay(m.ts); return t >= 690 && t <= 870; });
+  const page = V.dayPage(ctx, { matches: early, days: dayList(board), key: todayKey() });
+  return { ...page, title: "Early Kick-Off Football Predictions (11:30 to 14:30 WAT) | GoalDossier", desc: `Early kick-off football predictions: ${early.length} matches starting between 11:30 and 14:30 West Africa Time, with odds and win chances.`, path: "/early-kick-offs", noindex: early.length < 3 };
+}, { needsBoard: true }));
 app.get("/3pm-kickoff-predictions", route(({ ctx, board }) => {
   const hourOf = (ts) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).format(new Date(ts)));
   const three = board.matches.filter((m) => hourOf(m.ts) === 15);
@@ -316,6 +324,13 @@ app.get("/3pm-kickoff-predictions", route(({ ctx, board }) => {
 app.get("/correct-score-predictions", route(({ ctx, board }) => V.correctScorePage(ctx, { matches: board.matches }), { needsBoard: true }));
 app.get("/draw-no-bet-predictions", route(({ ctx, board }) => V.drawNoBetPage(ctx, { matches: board.matches }), { needsBoard: true }));
 app.get("/accumulator-calculator", route(({ ctx }) => V.calculatorPage(ctx)));
+app.get("/double-chance-over-1-5-goals", route(({ ctx, board }) => V.comboPage(ctx, { matches: board.matches, market: "dc1xo15" }), { needsBoard: true }));
+app.get("/multi-goals-2-4-goals", route(({ ctx, board }) => V.comboPage(ctx, { matches: board.matches, market: "g24" }), { needsBoard: true }));
+app.get("/win-either-half", route(({ ctx, board }) => V.comboPage(ctx, { matches: board.matches, market: "half" }), { needsBoard: true }));
+app.get("/corners-predictions", route(({ ctx, board }) => {
+  const rows = board.matches.map((m) => ({ m, c: cornerProbs(m.home.name, m.away.name) })).filter((x) => x.c && (x.c.over85 >= 60 || x.c.over95 >= 60) && x.m.ts > Date.now() - 3 * 3600 * 1000);
+  return V.cornersPage(ctx, { rows });
+}, { needsBoard: true }));
 app.get("/glossary", route(({ ctx }) => V.glossaryPage(ctx)));
 app.get("/football-predictions/:date", route(({ req, ctx, board }) => {
   const key = req.params.date;
@@ -1189,7 +1204,7 @@ app.get("/sitemap.xml", async (req, res) => {
   const board = await getBoard();
   const today = todayKey();
   const urls = [
-    ["/", 1.0], ["/build-slip", 0.9], ["/football-predictions-today", 0.9], ["/football-predictions-tomorrow", 0.9], ["/tonight-football-predictions", 0.9], ["/midnight-football-predictions", 0.9], ["/3pm-kickoff-predictions", 0.9], ["/glossary", 0.6], ["/draw-no-bet-predictions", 0.8], ["/accumulator-calculator", 0.8], ["/predictions", 0.8],
+    ["/", 1.0], ["/build-slip", 0.9], ["/football-predictions-today", 0.9], ["/football-predictions-tomorrow", 0.9], ["/tonight-football-predictions", 0.9], ["/midnight-football-predictions", 0.9], ["/3pm-kickoff-predictions", 0.9], ["/early-kick-offs", 0.9], ["/double-chance-over-1-5-goals", 0.8], ["/multi-goals-2-4-goals", 0.8], ["/win-either-half", 0.8], ["/corners-predictions", 0.8], ["/glossary", 0.6], ["/draw-no-bet-predictions", 0.8], ["/accumulator-calculator", 0.8], ["/predictions", 0.8],
     ...CATEGORIES.filter((c) => c.kind === "acca" || c.kind === "acca-hub" || rankPicks(c.slug, board.matches.filter((m) => !m.res || m.res.state === "pre")).length >= 3).map((c) => [`/predictions/${c.slug}`, 0.8]),
     ["/predictions/weekend-match-predictions", 0.9],
     ["/leagues", 0.7], ["/results", 0.5], ["/results/archive", 0.5], ["/track-record", 0.6], ["/odds-converter", 0.6], ["/advertise", 0.3],
@@ -1412,6 +1427,7 @@ async function pingIndexNow() {
 }
 setInterval(pingIndexNow, 60 * 60 * 1000).unref();
 
+if (!DEMO) startCornerSync({ save: saveCornerStats, load: loadCornerStats });
 app.listen(PORT, () => {
   console.log(`GoalDossier running on port ${PORT}`);
   console.log(DEMO ? "ODDS_API_KEY_SPORTY is not set: showing DEMO data (and hiding from Google)." : `Using odds-api at ${API_BASE}`);

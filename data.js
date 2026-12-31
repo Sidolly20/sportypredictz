@@ -17,7 +17,7 @@ export const DEMO = !API_KEY;
 
 const UPSTREAM_TIMEOUT_MS = 70 * 1000;
 const BOARD_DAYS = Number(process.env.BOARD_DAYS || 3);     // today + next 2 days
-const BOARD_PAGES = Number(process.env.BOARD_PAGES || 3);   // 20 matches per page per day
+const BOARD_PAGES = Number(process.env.BOARD_PAGES || 5);   // 20 matches per page per day (up to 100 a day)
 const BOARD_TTL_MS = Number(process.env.BOARD_TTL_MS || 15 * 60 * 1000);
 const KEEP_STARTED_MS = 10 * 3600 * 1000; // matches stay listed for 10 hours after kick-off
 
@@ -206,6 +206,16 @@ function liveTtlSeconds() {
   return busy ? 45 : 300;
 }
 export const upstreamBackoff = () => Date.now() < liveBackoffUntil;
+// Half-time scores: recorded while a match is at half-time, then saved with the result (no extra columns).
+const htScores = new Map();
+function captureHalftime(list) {
+  for (const m of list || []) {
+    const r = m && m.res;
+    if (!r || r.state !== "live" || !/ht|half|break/i.test(String(r.label || ""))) continue;
+    if (Number.isFinite(r.h) && Number.isFinite(r.a)) htScores.set(Number(m.id), { h: r.h, a: r.a });
+  }
+}
+
 export async function getLive() {
   if (DEMO) return demoLive();
   if (Date.now() < liveBackoffUntil) return lastGoodLive || { matches: [], error: true, backoff: true };
@@ -221,6 +231,7 @@ export async function getLive() {
     const playing = (m) => m.ts && Date.now() >= m.ts && Date.now() - m.ts < 2.75 * 3600e3;
     const matches = fresh ? (d.matches || []).map(normMatch).map(matchToBoard).filter(playing) : [];
     hydrateStarted(matches);
+    captureHalftime(matches);
     // Shown on /api/status so we can see WHY a started match has no score (no keys in it).
     status.live = { at: new Date().toISOString(), source: d.source ?? null, count: matches.length, withScore: matches.filter((m) => m.score && m.score.home != null).length, odds_api_says: d.diag ?? null, ignoredAsOld: !fresh };
     lastGoodLive = { ...d, matches };
@@ -241,6 +252,7 @@ export async function getResults() {
     // Backup results (football-data) use their own ids. Map them to our board ids by team names, like live scores.
     const results = (d.results || []).map(normMatch).map(matchToBoard);
     hydrateStarted(results.filter((x) => x.ts >= Date.now() - 24 * 3600e3));
+    results.forEach((r) => { const ht = htScores.get(Number(r.id)); if (ht && !r.ht) r.ht = ht; });
     saveResults(results);
     return { ...d, results: await withStoredResults(results) };
   } catch {
