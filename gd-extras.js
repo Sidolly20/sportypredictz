@@ -70,8 +70,9 @@ function leagues(groups, all) {
 }
 
 function markets(upcoming) {
+  const today = upcoming.filter((m) => dayKey(m.ts) === todayKey() && (!m.res || m.res.state === "pre"));
   const sets = [["over-2-5-goals", "Over 2.5"], ["both-teams-to-score", "Both score"], ["double-chance", "Double chance"]]
-    .map(([slug, name]) => ({ slug, name, l: rankPicks(slug, upcoming).slice(0, 3) })).filter((x) => x.l.length);
+    .map(([slug, name]) => ({ slug, name, l: rankPicks(slug, today).filter((p) => slug !== "double-chance" || p.odd == null || Number(p.odd) >= 1.18).slice(0, 3) })).filter((x) => x.l.length);
   if (!sets.length) return "";
   return `${head("Today by market")}<div class="gx-tabs">${sets.map((s, i) => `<button type="button" data-gx="mk" data-i="${i}" class="${i ? "" : "v-on"}">${s.name}</button>`).join("")}</div>${sets.map((s, i) => `<div data-pane="mk"${i ? " hidden" : ""}>${rows(s.l.map((it) => ({ href: matchPath(it.m), a: teams(it.m), b: `${clock(it.m.ts)} · ${esc(it.m.league.name)}`, c: `${Math.round(it.pct)}%` })))}${more(`/predictions/${s.slug}`, "Every pick in this market")}</div>`).join("")}`;
 }

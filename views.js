@@ -87,7 +87,7 @@ const scEl = (m, side) => `<b class="sc" data-side="${side}">${scNum(m, side)}</
 const pstEl = (m, k) => {
   if (!k) return "";
   const ps = pickState(m, k);
-  return `<span class="pst ${ps || "pend"}">${ps ? PICK_TXT[ps] : resOf(m).state === "wait" ? (resOf(m).label === "LIVE" ? "In play" : (m.ts && Date.now() - m.ts > 3 * 36e5 ? "Result pending" : "Score updating")) : "Pending"}</span>`;
+  return `<span class="pst ${ps || "pend"}">${ps ? PICK_TXT[ps] : resOf(m).state === "wait" ? (resOf(m).label === "LIVE" ? "In play" : (m.ts && Date.now() - m.ts > 3 * 36e5 ? "Result pending" : "Result pending")) : "Pending"}</span>`;
 };
 function whenEl(m, k, withChip = true) {
   const r = resOf(m);
@@ -587,7 +587,7 @@ function noticeBar(n) {
 }
 // Home page blog: two articles share one banner, joined by a slanted stitched seam.
 export function blogPairs(ctx) {
-  const posts = (ctx.articles || []).slice(0, 4);
+  const posts = [...new Map((ctx.articles || []).map((p) => [p.slug, p])).values()].slice(0, 4);
   if (!posts.length) return "";
   const KIND = { review: "The weekend", shock: "Where we missed", preview: "Worth watching", streak: "The run", report: "Report card" };
   const COLOURS = { arsenal: "#c8102e", brentford: "#c8102e", newcastle: "#111111", liverpool: "#a50f2d", chelsea: "#034694", "aston villa": "#6c1d45", burnley: "#6c1d45", wolves: "#c98a00", pyramids: "#1b3a6b", hilal: "#1f3fb5", altrincham: "#c8102e", barrow: "#0b4ea2" };
@@ -743,7 +743,7 @@ function heroTiles(ctx, pod, liveItems, upcoming) {
 }
 
 function homeStory(matches, groups, liveItems, ctx) {
-  const ahead = matches.filter((m) => !m.res || m.res.state === "pre");
+  const ahead = matches.filter((m) => (!m.res || m.res.state === "pre") && dayKey(m.ts) === todayKey());
   const done = matches.filter((m) => m.res && m.res.state === "ft");
   const best = rankPicks("banker-picks", ahead).slice(0, 3);
   const todayN = matches.filter((m) => dayKey(m.ts) === todayKey()).length;
@@ -828,7 +828,7 @@ function homeV9(o) {
     const chance = Math.round(a.legs.reduce((p, l) => p * (l.pct / 100), 1) * 100);
     return `<a class="v-slip" href="/predictions/${c.slug}"><b class="v-f">${esc(c.name)}</b><span>${a.legs.length} picks · combined chance about ${chance}%</span><strong>${a.total.toFixed(2)}</strong></a>`;
   }).join("");
-  const posts = (ctx.articles || []).slice(0, 4).map((a) => `<a class="v-post" href="/news/${esc(a.slug)}"><b>${esc(a.title)}</b></a>`).join("");
+  const posts = [...new Map((ctx.articles || []).map((p) => [p.slug, p])).values()].slice(0, 4).map((a) => `<a class="v-post" href="/news/${esc(a.slug)}"><b>${esc(a.title)}</b></a>`).join("");
   const nLive = pool.filter((m) => resOf(m).state === "live").length;
   const dayLink = (off, href, on) => { const d = new Date(Date.now() + off * 864e5); return `<a class="${on ? "v-on" : ""}" href="${href || `/results/archive/${dayKey(d.getTime())}`}"><i>${d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "Africa/Lagos" }).toUpperCase()}</i>${Number(dayKey(d.getTime()).slice(8))}</a>`; };
   const leagueBtns = groups.map((g) => `<button type="button" data-lg="${esc(g.league.name)}">${lgIcon(g.league)}${esc(g.league.name)}</button>`).join("");
@@ -2390,13 +2390,14 @@ export function correctScorePage(ctx, { matches }) {
 
 export function drawNoBetPage(ctx, { matches }) {
   const rows = matches
-    .filter((m) => m.prediction && num(m.prediction.home_win_pct) !== null && num(m.prediction.away_win_pct) !== null && m.ts > Date.now() - 3 * 3600 * 1000)
+    .filter((m) => m.prediction && num(m.prediction.home_win_pct) !== null && num(m.prediction.away_win_pct) !== null && m.ts > Date.now())
     .map((m) => {
       const h = num(m.prediction.home_win_pct), a = num(m.prediction.away_win_pct), sum = h + a;
       const homeDnb = sum > 0 ? Math.round((h / sum) * 100) : 50;
       const side = homeDnb >= 50 ? m.home.name : m.away.name;
       return { m, side, chance: Math.max(homeDnb, 100 - homeDnb) };
     })
+    .filter((r) => r.chance >= 55 && r.chance <= 80)
     .sort((x, y) => y.chance - x.chance);
   const faq = [
     ["What does draw no bet mean?", "If the match ends in a draw, your stake is returned. You are betting only on which team wins."],

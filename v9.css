@@ -1047,3 +1047,107 @@ html[data-theme=light] :is(.faq5-i,.an5) p{color:#072428!important}
 .v9-site .cmb-fair{font-size:12px;color:var(--text)}
 
 .v9-site .cmb-tag{margin-left:6px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--acid);border:1px solid var(--acid);padding:1px 5px}
+
+/* ---- home: accumulator tabs as one rail, slips with fixed width ---- */
+.v9-site .v-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+.v9-site .v-tabs::-webkit-scrollbar{display:none}
+.v9-site .v-tabs>*{flex:0 0 auto;scroll-snap-align:start}
+.v9-site .v-slips{display:block}
+.v9-site .v-slip{width:100%;box-sizing:border-box;margin:0}
+
+/* ---- accumulator tabs: always one horizontal line (rail), never wrapping ---- */
+.v9-site .v-home .v-tabs,
+.v9-site .v-tabs,
+.v9 .v-tabs {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: 8px !important;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  align-items: stretch;
+}
+.v9-site .v-home .v-tabs::-webkit-scrollbar,
+.v9-site .v-tabs::-webkit-scrollbar { display: none; }
+.v9-site .v-home .v-tabs > *,
+.v9-site .v-tabs > *,
+.v9 .v-tabs > * {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 120px;
+  scroll-snap-align: start;
+  white-space: nowrap;
+}
+
+/* ===== Homepage repair: colour and spacing only (structure unchanged) ===== */
+/* One accent (pink) only for the pick of the day and the primary button. */
+.v9-site .v-home .v-on,
+.v9-site .v-home .v-tabs button.v-on,
+.v9-site .v-home .v-row2 button.v-on,
+.v9-site .v-home .v-days a.v-on {
+  background: var(--text-primary) !important;
+  color: var(--surface-0, #06191d) !important;
+  border-color: var(--text-primary) !important;
+}
+.v9-site .v-home .v-ticket {
+  background: var(--panel) !important;
+  color: var(--text-primary) !important;
+  border: 0.5px solid var(--border) !important;
+  border-left: 3px solid var(--acid) !important;
+  border-radius: 8px;
+}
+.v9-site .v-home .v-ticket .v-o,
+.v9-site .v-home .v-ticket b { color: var(--text-primary) !important; }
+/* Match rows: hairline dividers instead of a box per match. */
+.v9-site .v-home .v-m {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 0.5px solid var(--border) !important;
+  border-radius: 0 !important;
+  padding: 10px 0 !important;
+}
+.v9-site .v-home .v-lh { color: var(--text-secondary); font-size: 13px; font-weight: 500; padding: 8px 0 4px; }
+.v9-site .v-home .v-lh span { color: var(--text-muted); }
+/* Status: plain text colour only, no coloured boxes. */
+.v9-site .v-home .pst.won { color: var(--text-success) !important; background: none !important; }
+.v9-site .v-home .pst.lost { color: var(--text-danger) !important; background: none !important; }
+.v9-site .v-home .pst.pend,
+.v9-site .v-home .pst { background: none !important; color: var(--text-muted); }
+/* Slips: one neutral header instead of pink stripes. */
+.v9-site .v-home .v-slip { border: 0.5px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+.v9-site .v-home .v-slip .v-top,
+.v9-site .v-home .v-slip > header { background: var(--bg-neutral) !important; color: var(--text-primary) !important; }
+.v9-site .v-home .v-leg { border-bottom: 0.5px solid var(--border); padding: 10px 14px; }
+/* Tools: equal tiles on the same line, neutral. */
+.v9-site .v-home .v-navlg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.v9-site .v-home .v-navlg a {
+  border: 0.5px solid var(--border-strong) !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  border-radius: 8px;
+  min-height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; font-size: 13px; font-weight: 500;
+}
+/* Blog: calmer cards, no diagonal colour stripe. */
+.v9-site .v-home .gd-pair svg { display: none !important; }
+.v9-site .v-home .gdp-h { border-radius: 8px !important; background: var(--surface-2) !important; color: var(--text-primary) !important; border: 0.5px solid var(--border); }
+.v9-site .v-home .gdp-h b { color: var(--text-primary) !important; }
+.v9-site .v-home .gdp-h em { color: var(--text-muted) !important; font-style: normal; }
+/* Section headings: one size, one colour. */
+.v9-site .v-home h2 { font-size: 15px; font-weight: 500; color: var(--text-primary); letter-spacing: 0; text-transform: none; margin: 18px 0 8px; }
+/* Spacing between sections. */
+.v9-site .v-home section { margin-bottom: 12px; }
+
+/* ===== Homepage: remove pink noise (accent variable neutralised on the homepage only) ===== */
+.v9-site .v-home,
+html[data-theme=light] .v9-site .v-home,
+html[data-theme=dark] .v9-site .v-home {
+  --acid: #8fa3a7;
+}
+html[data-theme=light] .v9-site .v-home { --acid: #4d6c71; }
+.v9-site .v-home .v-ticket { border-left-color: var(--text-primary) !important; }
+.v9-site .v-home .v-more,
+.v9-site .v-home a.v-more { color: var(--text-secondary) !important; border-color: var(--border-strong) !important; background: transparent !important; }
+.v9-site .v-home .v-rank i,
+.v9-site .v-home .v-rank b { color: var(--text-secondary) !important; }

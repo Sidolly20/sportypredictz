@@ -151,7 +151,7 @@ export function topPick(m) {
     ...mk.goals.filter((d) => ["O2.5", "U2.5"].includes(d.k) && ok(d, PICK_MIN.goals)),
     ...mk.btts.filter((d) => d.k === "GG" && ok(d, PICK_MIN.btts) || d.k === "NG" && ok(d, PICK_MIN.btts + 5))
   ].sort((a, b) => b.pct - a.pct)[0];
-  const dcs = mk.dc.filter((d) => ok(d, PICK_MIN.dc)).sort((a, b) => b.pct - a.pct)[0];
+  const dcs = mk.dc.filter((d) => ok(d, PICK_MIN.dc) && (num(d.odd) === null || num(d.odd) >= 1.18)).sort((a, b) => b.pct - a.pct)[0];
   const d = mk1 || others || dcs;
   return d ? { k: d.k, label: d.pick, pct: d.pct, odd: num(d.odd), calc: !!d.calc } : null;
 }
@@ -258,7 +258,7 @@ export function scoreInfo(m, lv, rs, now = Date.now()) {
     const [h, a] = scoreOfRaw(done);
     if (h !== null && a !== null) return { state: "ft", h, a, label: "FT" };
   }
-  if (m.ts && m.ts <= now) return { state: "wait", h: null, a: null, label: now - m.ts < PLAY_MS ? "LIVE" : "Score updating" };
+  if (m.ts && m.ts <= now) return { state: "wait", h: null, a: null, label: now - m.ts < PLAY_MS ? "LIVE" : "Result pending" };
   return { state: "pre", h: null, a: null, label: "" };
 }
 
