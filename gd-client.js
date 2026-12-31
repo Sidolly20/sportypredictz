@@ -203,3 +203,17 @@
   mine();
   addEventListener("storage", mine);
 })();
+
+/* Slip track: height follows the slip that is showing (no empty space under short slips) */
+(function () {
+  const track = document.getElementById("gdSlips");
+  if (!track) return;
+  const fit = () => {
+    const i = Math.round(track.scrollLeft / (track.clientWidth || 1));
+    const el = track.children[i] || track.children[0];
+    if (el) track.style.height = el.offsetHeight + "px";
+  };
+  track.addEventListener("scroll", () => requestAnimationFrame(fit), { passive: true });
+  window.addEventListener("resize", fit);
+  fit();
+})();

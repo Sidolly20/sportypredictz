@@ -1196,3 +1196,150 @@ html[data-theme=light] .v9-site .v-home .v-ticket { background: #fbfefe !importa
 html[data-theme=light] .v9-site .v-home .v-m { border-bottom-color: #c6dbdc !important; }
 html[data-theme=light] .v9-site .v-home .v-navlg a,
 html[data-theme=light] .v9-site .v-home .gx-more { color: #072428 !important; border-color: #8fb0b4 !important; }
+
+/* ===== Homepage fixes from the dark screenshot ===== */
+.v9-site .v-home .v-status button[data-st="all"],
+.v9-site .v-home .v-status button.v-on {
+  background: var(--text-primary) !important;
+  color: var(--surface-0, #06191d) !important;
+  border: 0 !important;
+}
+.v9-site .v-home .w-top,
+.v9-site .v-home .pst.pend,
+.v9-site .v-home .pst:not(.won):not(.lost) {
+  color: var(--text-muted) !important;
+  background: none !important;
+  border: 0 !important;
+  font-weight: 400;
+}
+.v9-site .v-home .v-ticket {
+  border-left: 0 !important;
+  border-radius: 8px !important;
+  box-shadow: inset 0 0 0 0.5px var(--border);
+}
+
+/* ===== Homepage full pass (dark + light) ===== */
+.v9-site .v-home,
+html[data-theme=light] .v9-site .v-home,
+html[data-theme=dark] .v9-site .v-home { --accent:#8fa3a7; --acid:#8fa3a7; }
+html[data-theme=light] .v9-site .v-home { --accent:#4d6c71; --acid:#4d6c71; }
+/* Odds: quiet outline, no bright white box */
+.v9-site .v-home .v-od,
+.v9-site .v-home .v-m .price,
+.v9-site .v-home .v-m button[data-odd],
+.v9-site .v-home .v-m .odd { border: 0.5px solid var(--border-strong) !important; background: transparent !important; color: var(--text-primary) !important; border-radius: 6px !important; }
+/* Match rows: tighter, hairline dividers only */
+.v9-site .v-home .v-m { padding: 8px 0 !important; margin: 0 !important; }
+.v9-site .v-home .v-m .v-line { padding: 4px 0; }
+/* League heading: plain text with a hairline, no solid band */
+.v9-site .v-home .v-lh,
+.v9-site .v-home .v-group > div:first-child { background: transparent !important; border-bottom: 0.5px solid var(--border) !important; border-radius: 0 !important; padding: 8px 0 !important; }
+/* Slider and every remaining pink control becomes neutral */
+.v9-site .v-home input[type=range] { accent-color: var(--text-secondary); }
+.v9-site .v-home [class*="gx-more"],
+.v9-site .v-home [class*="gx-ai"],
+.v9-site .v-home [class*="gx-week"] > * { border-color: var(--border-strong) !important; color: var(--text-primary) !important; background: transparent !important; }
+.v9-site .v-home [class*="gx-hot"] { border-color: var(--border-strong) !important; }
+/* Blog: no coloured blocks behind headlines */
+.v9-site .v-home .gdp-h { background: var(--surface-2) !important; }
+
+/* ===== Colour fixes: active tab readable, slip numbers readable (dark + light) ===== */
+.v9-site button.v-on,
+.v9-site [data-st].v-on,
+.v9-site [data-tab].v-on {
+  background: var(--text-primary) !important;
+  color: var(--surface-0, #06191d) !important;
+  border-color: var(--text-primary) !important;
+}
+html[data-theme=light] .v9-site button.v-on,
+html[data-theme=light] .v9-site [data-st].v-on,
+html[data-theme=light] .v9-site [data-tab].v-on {
+  background: #072428 !important;
+  color: #fbfefe !important;
+  border-color: #072428 !important;
+}
+.v9-site .v-home .v-leg i {
+  color: var(--text-primary) !important;
+  background: transparent !important;
+  border: 0.5px solid var(--border-strong) !important;
+  border-radius: 50% !important;
+}
+
+/* ===================================================================
+   COLOUR SYSTEM: one token set for DARK and LIGHT, applied site-wide.
+   Text on any background meets WCAG AA (4.5:1). Accent = teal for links
+   and active states. Pink is removed from content. Yellow = live only.
+   =================================================================== */
+.v9, .v9-site, .v9-site .v-home {
+  --ink:#06191d; --bg:#06191d; --panel:#0c272d; --card:#0c272d; --panel2:#10323a;
+  --line:#1b424a; --line2:#2b5a63; --border:#1b424a; --border-strong:#3d6b74;
+  --text:#e8f6f5; --text-primary:#e8f6f5; --dim:#9fbcc0; --text-secondary:#9fbcc0;
+  --mute:#7f9fa4; --text-muted:#7f9fa4;
+  --accent:#7fd1d6; --acid:#7fd1d6; --accent-ink:#06191d;
+  --win:#6ee7a8; --loss:#ff8a75; --live:#ffd84d;
+  --text-success:#6ee7a8; --text-danger:#ff8a75;
+  --bg-neutral:#10323a; --surface-0:#06191d; --surface-1:#0c272d; --surface-2:#0c272d;
+  --on:#06191d; --brass:#d8b467;
+}
+html[data-theme=light] .v9, html[data-theme=light] .v9-site, html[data-theme=light] .v9-site .v-home {
+  --ink:#eef5f5; --bg:#eef5f5; --panel:#ffffff; --card:#ffffff; --panel2:#f3f8f8;
+  --line:#c6dbdc; --line2:#9dbcbf; --border:#c6dbdc; --border-strong:#7fa3a8;
+  --text:#0b2226; --text-primary:#0b2226; --dim:#3d5a5f; --text-secondary:#3d5a5f;
+  --mute:#587376; --text-muted:#587376;
+  --accent:#0f6b74; --acid:#0f6b74; --accent-ink:#ffffff;
+  --win:#0a7a4f; --loss:#b3361c; --live:#8a5a00;
+  --text-success:#0a7a4f; --text-danger:#b3361c;
+  --bg-neutral:#e3eeee; --surface-0:#eef5f5; --surface-1:#ffffff; --surface-2:#ffffff;
+  --on:#ffffff; --brass:#7a5a14;
+}
+/* Page and text */
+html[data-theme=light] body.v9-site, body.v9-site { background: var(--ink); color: var(--text); }
+.v9-site a { color: var(--accent); }
+.v9-site .v-home a { color: var(--text); text-decoration: none; }
+.v9-site .v-home a:hover, .v9-site .v-home a:focus-visible { color: var(--accent); }
+/* Active states: inverse of the page (light on dark, dark on light) */
+.v9-site button.v-on, .v9-site [data-st].v-on, .v9-site [data-tab].v-on, .v9-site [data-lg].v-on,
+.v9-site .v-home .v-on {
+  background: var(--text) !important; color: var(--ink) !important; border-color: var(--text) !important;
+}
+/* Cards, rows, tiles: panel + hairline only */
+.v9-site .v-home .v-ticket, .v9-site .v-home .v-slip, .v9-site .v-home .gdp-h, .v9-site .v-home .v-navlg a {
+  background: var(--panel) !important; color: var(--text) !important; border: 0.5px solid var(--line) !important; border-radius: 8px !important;
+}
+.v9-site .v-home .v-ticket { border-left: 3px solid var(--text) !important; }
+.v9-site .v-home .v-m { border-bottom: 0.5px solid var(--line) !important; background: transparent !important; }
+.v9-site .v-home .v-m .v-od, .v9-site .v-home .v-m .price, .v9-site .v-home .v-m .odd,
+.v9-site .v-home .v-m button[data-odd] { border: 0.5px solid var(--border-strong) !important; background: transparent !important; color: var(--text) !important; }
+.v9-site .v-home .v-lh { color: var(--dim); background: transparent !important; border-bottom: 0.5px solid var(--line) !important; }
+.v9-site .v-home .v-leg-num {
+  color: var(--text) !important; background: transparent !important; border: 0.5px solid var(--line2) !important;
+}
+/* Status: colour only where it means something */
+.v9-site .v-home .pst.won, .v9-site .v-home .w-won { color: var(--win) !important; background: none !important; }
+.v9-site .v-home .pst.lost, .v9-site .v-home .w-lost { color: var(--loss) !important; background: none !important; }
+.v9-site .v-home .pst.pend, .v9-site .v-home .w-top, .v9-site .v-home .pst:not(.won):not(.lost) { color: var(--mute) !important; background: none !important; border: 0 !important; }
+.v9-site .v-home .w-live, .v9-site .v-home .pst.live { color: var(--live) !important; }
+/* Blog and text blocks */
+.v9-site .v-home .gdp-h b, .v9-site .v-home .gdp-h { color: var(--text) !important; }
+.v9-site .v-home .gdp-h em { color: var(--mute) !important; }
+.v9-site .v-home .gd-pair svg { display: none !important; }
+/* Muted helper text */
+.v9-site .v-home .v-cap, .v9-site .v-home .v-note, .v9-site .v-home .v-cl { color: var(--mute); }
+
+/* ===== Round 3: match rows, accumulator tabs, sliding slips ===== */
+/* Match row: one line for pick, odds, chance and Stats, aligned */
+.v9-site .v-home .v-m .v-foot { display:flex !important; flex-wrap:nowrap; align-items:center; gap:8px; }
+.v9-site .v-home .v-m .v-p { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:6px; overflow:hidden; }
+.v9-site .v-home .v-m .v-od { padding:1px 6px !important; font-size:12px !important; line-height:1.4 !important; min-width:0 !important; border-radius:6px !important; }
+.v9-site .v-home .v-m .gd-pc { font-size:12px; padding:2px 7px; border:0.5px solid var(--border-strong); border-radius:999px; color:var(--text); }
+.v9-site .v-home .v-m .v-fb { font-size:12px; padding:3px 8px; border:0.5px solid var(--border-strong); background:transparent; color:var(--text); border-radius:6px; }
+/* Accumulator tabs: all four visible at a glance */
+.v9-site .v-home .v-tabs { overflow:visible !important; }
+.v9-site .v-home .v-tabs > * { flex:1 1 0 !important; min-width:0 !important; font-size:12px; padding:6px 2px; text-align:center; white-space:normal; line-height:1.25; }
+/* Slips slide: one slip at a time, swipe or tap a tab */
+.v9-site .v-home .v-slips { display:flex !important; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+.v9-site .v-home .v-slips::-webkit-scrollbar { display:none; }
+.v9-site .v-home .v-slips > .v-slip { flex:0 0 100%; width:100%; scroll-snap-align:start; }
+
+/* Numbered slip circles: outline only; the total row is not a circle */
+.v9-site .v-home .v-leg i { border:0.5px solid var(--line2) !important; background:transparent !important; color:var(--text) !important; border-radius:50% !important; }
