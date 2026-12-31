@@ -646,7 +646,7 @@ export function layout(ctx, o) {
 <div class="v-big"><a class="v-hot" href="/live"><b>${(ctx.liveItems || []).length}</b>Live right now ›</a><a href="/#pod"><b>★</b>Pick of the day ›</a><a href="/#slips"><b>2·3·5</b>Odds slips ›</a><button type="button" data-cal><b>📅</b>Month record ›</button></div>
 <h3>Markets</h3><div class="v-markets">${[["home-wins", "Home wins", "1"], ["draws", "Draws", "X"], ["away-wins", "Away wins", "2"], ["over-1-5-goals", "Over 1.5", "1.5"], ["over-2-5-goals", "Over 2.5", "2.5"], ["under-2-5-goals", "Under 2.5", "U2.5"], ["both-teams-to-score", "Both score", "BTS"], ["double-chance", "Double chance", "1X"]].map(([h, t, i]) => link(`/predictions/${h}`, t, `<i>${i}</i>`)).join("")}</div>
 <details><summary>Every prediction page</summary><div class="v-links">${link("/predictions", "All bet types")}${CATEGORIES.map((c) => link(`/predictions/${c.slug}`, esc(c.name))).join("")}</div></details>
-<h3>Site</h3><div class="v-links">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/results", "Results"], ["/leagues", "Leagues"], ["/teams", "Clubs"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"], ["/build-slip", "AI slip builder"], ["/contact", "Contact"]].map(([h, t]) => link(h, t)).join("")}</div></div></div>`;
+<h3>Tools and specials</h3><div class="v-markets">${[["/tonight-football-predictions", "Tonight", "T"], ["/midnight-football-predictions", "Midnight", "00"], ["/3pm-kickoff-predictions", "3pm kick-offs", "15"], ["/correct-score-predictions", "Correct score", "2-1"], ["/draw-no-bet-predictions", "Draw no bet", "DNB"], ["/accumulator-calculator", "Accumulator calculator", "∑"], ["/glossary", "Betting terms", "A-Z"]].map(([h, t, ic]) => link(h, t, `<i>${ic}</i>`)).join("")}</div><h3>Site</h3><div class="v-links">${[["/football-predictions-today", "Today"], ["/football-predictions-tomorrow", "Tomorrow"], ["/predictions/weekend-match-predictions", "Weekend"], ["/results", "Results"], ["/leagues", "Leagues"], ["/teams", "Clubs"], ["/the-know-how", "Guides"], ["/news", "Blog"], ["/favourites", "Favourites"], ["/track-record", "Track record"], ["/build-slip", "AI slip builder"], ["/contact", "Contact"]].map(([h, t]) => link(h, t)).join("")}</div></div></div>`;
   const desc = cut(String(o.desc || "").replace(/\s+/g, " ").trim(), 158);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -685,9 +685,9 @@ ${withIntro(o)}
 <footer class="foot foot-card">
   <div class="foot-grid">
     <div class="foot-brand"><a class="logo" href="/"><span class="logo-mark" aria-hidden="true"></span><span class="logo-t">Goal<b>Dossier</b></span></a><p>Free football predictions with win probabilities, odds and a public track record.</p><p class="foot-join foot-soc"><button type="button" class="soc ic-telegram" data-contact="channel" aria-label="Telegram channel" title="Telegram channel">${cIcon("channel", 20)}</button><button type="button" class="soc ic-whatsapp" data-contact="whatsapp" aria-label="WhatsApp" title="WhatsApp">${cIcon("whatsapp", 20)}</button><button type="button" class="soc ic-email" data-contact="email" aria-label="Email us" title="Email us">${cIcon("email", 20)}</button>${CONTACT.xLink ? `<a class="soc ic-x" href="${esc(CONTACT.xLink)}" target="_blank" rel="noopener" aria-label="X (Twitter)" title="X (Twitter)">${cIcon("x", 18)}</a>` : ""}</p><p class="foot-tel"><a href="tel:${CONTACT.phoneIntl}" aria-label="Call or WhatsApp ${CONTACT.whatsapp}"><span aria-hidden="true">&#9742;</span> ${CONTACT.whatsapp}</a></p></div>
-    <div class="foot-col"><h5>Predictions</h5><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
+    <div class="foot-col"><h5>Predictions</h5><a href="/tonight-football-predictions">Tonight</a><a href="/midnight-football-predictions">Midnight games</a><a href="/3pm-kickoff-predictions">3pm kick-offs</a><a href="/correct-score-predictions">Correct score</a><a href="/draw-no-bet-predictions">Draw no bet</a><a href="/football-predictions-today">Today</a><a href="/football-predictions-tomorrow">Tomorrow</a><a href="/predictions/weekend-match-predictions">Weekend match predictions</a>${CATEGORIES.slice(0, 6).map((c) => `<a href="/predictions/${c.slug}">${esc(c.name)}</a>`).join("")}<a href="/predictions">All bet types</a></div>
     <div class="foot-col"><h5>Football</h5><a href="/live">Live scores</a><a href="/results">Results</a><a href="/leagues">All leagues</a><a href="/african-football-predictions">African football</a>${topLeagues.map((l) => `<a class="lg-link" href="${leaguePath(l)}">${esc(topLeagues.filter((o) => o.name === l.name).length > 1 ? whereOf(l.name) : l.name)}</a>`).join("")}<a href="/teams">Clubs</a></div>
-    <div class="foot-col"><h5>Site</h5><a href="/the-know-how">The Know-How</a><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
+    <div class="foot-col"><h5>Site</h5><a href="/accumulator-calculator">Accumulator calculator</a><a href="/glossary">Betting terms</a><a href="/the-know-how">The Know-How</a><a href="/ai-football-predictions">Scout AI helper</a><a href="/build-slip">AI slip builder</a><a href="/about">About us</a><a href="/how-it-works">How it works</a><a href="/track-record">Track record</a><a href="/advertise">Advertise with us</a><a href="/contact">Contact</a><a href="/responsible-gambling">Responsible gambling</a><a href="/terms">Terms of use</a><a href="/privacy">Privacy policy</a></div>
   </div>
   <div class="foot-bar"><p><b class="age-pill">18+</b> ${SITE_NAME} is an information site, not a bookmaker, and takes no bets. Odds can change at any time. Predictions are estimates, not guarantees. Bet only where it is legal and only what you can afford to lose.</p><span>&copy; ${new Date().getFullYear()} ${SITE_NAME}</span></div>
 </footer>
@@ -844,6 +844,15 @@ function homeV9(o) {
   <div id="pod"></div>${pod ? `<a class="v-ticket" href="${matchPath(pod)}"><div>PICK OF THE DAY · ${timeEl(pod, "")}<br><b>${esc(pod.home.name)} v ${esc(pod.away.name)}</b><br>${esc(tp.label)}</div>${tp.odd ? `<div class="v-o">${fmtOdd(tp.odd)}</div>` : ""}</a>` : ""}
   <section id="matches" aria-label="Matches"><div id="gdList">${groups.map((g) => `<div class="v-group"><div class="v-lh">${lgIcon(g.league)}<a href="${leaguePath(g.league)}">${esc(g.league.name)}</a><span>${plural(g.matches.length, "match")}</span></div>${g.matches.map(v9Row).join("")}</div>`).join("")}</div>
   <div class="v-note" id="gdNone" ${groups.length ? "hidden" : ""}>No match here. Try another filter.</div></section>
+  <section class="v-sec" id="tools" aria-labelledby="h-tools"><h2 id="h-tools">Tools and specials</h2><nav class="v-navlg" aria-label="Tools and specials">
+    <a href="/tonight-football-predictions"><span>Tonight's predictions</span></a>
+    <a href="/midnight-football-predictions"><span>Midnight games</span></a>
+    <a href="/3pm-kickoff-predictions"><span>3pm kick-offs</span></a>
+    <a href="/correct-score-predictions"><span>Correct score</span></a>
+    <a href="/draw-no-bet-predictions"><span>Draw no bet</span></a>
+    <a href="/accumulator-calculator"><span>Accumulator calculator</span></a>
+    <a href="/glossary"><span>Betting terms explained</span></a>
+  </nav></section>
   ${accas.length ? `<div id="slips"></div><h2>Accumulators</h2><div class="v-tabs">${tabs}</div><div class="v-slips" id="gdSlips">${slides}</div>` : ""}
   ${pod && pod.ts > Date.now() ? `<h2>Your call</h2><div class="v-call" data-mid="${pod.id}"><b>${esc(pod.home.name)} v ${esc(pod.away.name)}</b><br><span class="v-cmsg">Who wins? Vote to see what others think.</span><div class="v-b3">${[["h", pod.home.name], ["d", "Draw"], ["a", pod.away.name]].map(([k, t]) => `<button type="button" data-vote="${k}">${esc(t)}<b></b></button>`).join("")}</div></div>` : ""}
   ${yesterdayBlock(ctx.yday)}
@@ -2312,4 +2321,159 @@ export function advertisePage(ctx) {
     <p>Your brand name, the link you want visitors to land on, a short line of copy, a logo or banner in the size above, the dates you want, and the markets you serve. We will reply with availability and a price.</p></section>`;
   const desc = "Advertise on GoalDossier: top banner, in-feed, sidebar and match page placements for brands that want to reach football fans before kick-off.";
   return { title: `Advertise on GoalDossier | Football Sponsorship`, desc, path, body, ld: [crumbLd(ctx.origin, [["Home", "/"], ["Advertise", path]]), pageLd(ctx, { name: "Advertise on GoalDossier", desc, path })] };
+}
+
+export function glossaryPage(ctx) {
+  const terms = [
+    ["Decimal odds", "The amount a bookmaker pays back for each 1 you stake, including your stake. Odds of 2.00 return 2 for every 1 staked, so 1 becomes 2: your 1 back plus 1 profit."],
+    ["Implied chance", "The chance a price suggests. Divide 1 by the decimal odds: odds of 2.00 imply a 50% chance."],
+    ["Bookmaker margin", "The built-in edge a bookmaker keeps. It is why the implied chances of all outcomes in one match add up to more than 100%."],
+    ["Win chance (our estimate)", "Our estimate of how likely an outcome is, shown as a percentage. It is an estimate, not a guarantee."],
+    ["Home, draw, away (1, X, 2)", "The three results of a match. 1 is a home win, X is a draw, 2 is an away win."],
+    ["Double chance", "A bet that covers two of the three results. 1X covers home or draw, X2 covers draw or away, and 12 covers home or away with no draw."],
+    ["Draw no bet", "If the match ends in a draw, your stake is returned. You are betting on one team to win."],
+    ["Over / under 2.5 goals", "Over 2.5 wins if the match has three or more goals. Under 2.5 wins if it has two or fewer."],
+    ["Both teams to score (BTTS, also GG)", "Wins if both teams score at least one goal."],
+    ["Correct score", "A bet on the exact final score, such as 2-1. It is hard to win, so the odds are much higher than a simple result."],
+    ["Accumulator (acca)", "Several bets joined into one. Every pick has to win, and the odds multiply together."],
+    ["Head to head", "The recent meetings between two teams, with the results and goals from each game."],
+    ["Form", "A team's recent results, usually the last five. W is a win, D a draw, L a loss."],
+    ["Kick-off time (WAT)", "Kick-off times on GoalDossier are in West Africa Time (WAT, UTC+1). Your device shows them in your own time zone where it can."]
+  ];
+  const faq = [
+    ["What does odds of 2.00 mean?", "It means a 1 stake returns 2 if the bet wins, which is your 1 back plus 1 profit. The price suggests a 50% chance."],
+    ["Are the win chances on GoalDossier guaranteed?", "No. Each chance is an estimate based on the data we have, and every pick can lose. Our track record shows how past picks have landed."]
+  ];
+  const body = `${crumbs([["Home", "/"], ["Glossary", "/glossary"]])}
+  <div class="v9 v-wrap gl9">
+    <h1 class="v-f">Betting terms explained</h1>
+    <p class="v-cap">Plain meanings of the terms you will see on match pages, market pages and slips.</p>
+    <dl class="gl9-list">${terms.map(([t, d]) => `<div class="gl9-row"><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl>
+    <p class="v-cap">For the longer explanations, read our <a href="/the-know-how">guides</a>, or check <a href="/track-record">how past picks landed</a>.</p>
+  </div>
+  ${faqHtml(faq, "Glossary: frequently asked questions")}`;
+  return {
+    title: "Betting Terms Explained: Odds, Markets & Accumulators | GoalDossier",
+    desc: "Plain meanings of football betting terms: decimal odds, implied chance, double chance, BTTS, over 2.5 goals, accumulators and more.",
+    path: "/glossary", body,
+    ld: [crumbLd(ctx.origin, [["Home", "/"], ["Glossary", "/glossary"]]), faqLd(faq)]
+  };
+}
+
+
+function scoreRow(m, extra) {
+  return `<article class="v-m"><div class="v-cl">${lgIcon(m.league)} ${esc(m.league.name)}</div><a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${esc(m.home.name)}</span><span class="v-sc">${extra.centre}</span><span class="v-tm">${esc(m.away.name)}</span></a><div class="v-foot"><time>${clock(m.ts)}</time><span class="v-p">${extra.note}</span></div></article>`;
+}
+
+export function correctScorePage(ctx, { matches }) {
+  const rows = matches.filter((m) => m.prediction && m.prediction.most_likely_score && m.ts > Date.now() - 3 * 3600 * 1000).sort((a, b) => a.ts - b.ts);
+  const faq = [
+    ["What is a correct score prediction?", "It is the single final score our data rates as most likely for a match, such as 2-1. A bet on a correct score wins only if the match ends with exactly that score."],
+    ["Why is the correct score so often wrong?", "Many scores are possible in one match, so even the most likely one usually has a low chance. Treat it as the centre of the range, not a sure result."]
+  ];
+  const list = rows.length
+    ? rows.map((m) => scoreRow(m, { centre: esc(m.prediction.most_likely_score), note: "Most likely score" })).join("")
+    : `<p class="v-cap">No matches with a most likely score are listed right now. This page fills in as fixtures are added.</p>`;
+  const body = `${crumbs([["Home", "/"], ["Correct score predictions", "/correct-score-predictions"]])}
+  <div class="v9 v-wrap gl9">
+    <h1 class="v-f">Correct score predictions today</h1>
+    <p class="v-cap">The single scoreline our data rates as most likely for each match. Exact scores are hard to hit, so use these as the centre of the range rather than a pick.</p>
+    ${list}
+  </div>
+  ${faqHtml(faq, "Correct score predictions: frequently asked questions")}`;
+  return {
+    title: "Correct Score Predictions Today: Most Likely Scores | GoalDossier",
+    desc: `Most likely correct scores for ${rows.length} football matches today, with kick-off times. Exact scores are hard to hit, so read them as the centre of the range.`,
+    path: "/correct-score-predictions", body, noindex: rows.length < 3,
+    ld: [crumbLd(ctx.origin, [["Home", "/"], ["Correct score predictions", "/correct-score-predictions"]]), faqLd(faq)]
+  };
+}
+
+export function drawNoBetPage(ctx, { matches }) {
+  const rows = matches
+    .filter((m) => m.prediction && num(m.prediction.home_win_pct) !== null && num(m.prediction.away_win_pct) !== null && m.ts > Date.now() - 3 * 3600 * 1000)
+    .map((m) => {
+      const h = num(m.prediction.home_win_pct), a = num(m.prediction.away_win_pct), sum = h + a;
+      const homeDnb = sum > 0 ? Math.round((h / sum) * 100) : 50;
+      const side = homeDnb >= 50 ? m.home.name : m.away.name;
+      return { m, side, chance: Math.max(homeDnb, 100 - homeDnb) };
+    })
+    .sort((x, y) => y.chance - x.chance);
+  const faq = [
+    ["What does draw no bet mean?", "If the match ends in a draw, your stake is returned. You are betting only on which team wins."],
+    ["How is the draw no bet chance worked out?", "We take the home and away chances, leave the draw out, and rescale the two so they add to 100%. The stronger side is shown with its share."]
+  ];
+  const list = rows.length
+    ? rows.map((r) => scoreRow(r.m, { centre: `${r.chance}%`, note: `${esc(r.side)} to win, draw no bet` })).join("")
+    : `<p class="v-cap">No matches with home and away chances are listed right now. This page fills in as fixtures are added.</p>`;
+  const body = `${crumbs([["Home", "/"], ["Draw no bet predictions", "/draw-no-bet-predictions"]])}
+  <div class="v9 v-wrap gl9">
+    <h1 class="v-f">Draw no bet predictions today</h1>
+    <p class="v-cap">Draw no bet returns your stake if the match is drawn, so you are only betting on one side winning. These are the stronger sides, with their chance once the draw is left out.</p>
+    ${list}
+  </div>
+  ${faqHtml(faq, "Draw no bet predictions: frequently asked questions")}`;
+  return {
+    title: "Draw No Bet Predictions Today: Stronger Side & Chance | GoalDossier",
+    desc: `Draw no bet predictions for ${rows.length} football matches today: the stronger side and its chance, with the draw left out.`,
+    path: "/draw-no-bet-predictions", body, noindex: rows.length < 3,
+    ld: [crumbLd(ctx.origin, [["Home", "/"], ["Draw no bet predictions", "/draw-no-bet-predictions"]]), faqLd(faq)]
+  };
+}
+
+
+export function calculatorPage(ctx) {
+  const faq = [
+    ["How are accumulator odds worked out?", "Multiply the decimal odds of every game together. Two games at 1.50 and 2.00 give 1.50 x 2.00 = 3.00 total odds, so a 10 stake returns 30."],
+    ["Does this calculator predict the results?", "No. It only does the arithmetic. The win chances you type in are your own estimates, and the calculator does not check them."],
+    ["Why does the combined chance fall so fast?", "Each game has to win, so the chances multiply. Five games at 70% each give about 17% for all five to win."]
+  ];
+  const body = `${crumbs([["Home", "/"], ["Accumulator calculator", "/accumulator-calculator"]])}
+  <div class="v9 v-wrap gl9 calc">
+    <h1 class="v-f">Accumulator calculator</h1>
+    <p class="v-cap">Enter the odds for each game in your accumulator. See the total odds, the return and the profit before you place the bet. Nothing is saved.</p>
+    <label class="calc-stake">Stake <input id="calc-stake" type="number" min="0" step="100" value="1000"></label>
+    <div id="calc-legs"></div>
+    <div class="calc-btns"><button type="button" id="calc-add">Add a game</button></div>
+    <div id="calc-out" class="calc-out" aria-live="polite"></div>
+    <h2>Worked example</h2>
+    <p>A 1,000 stake on three games at 1.50 each. The total odds are 1.50 x 1.50 x 1.50 = 3.375, so the return is 3,375 and the profit is 2,375. If one game loses, the whole bet loses.</p>
+  </div>
+  <script>
+  (function () {
+    var legs = document.getElementById("calc-legs"), out = document.getElementById("calc-out"), stake = document.getElementById("calc-stake");
+    function leg() {
+      var d = document.createElement("div");
+      d.className = "calc-leg";
+      d.innerHTML = '<label>Odds <input class="o" type="number" step="0.01" min="1.01" value="1.50"></label><label>Win chance % <input class="c" type="number" step="1" min="1" max="99" placeholder="optional"></label><button type="button" class="rm">Remove</button>';
+      return d;
+    }
+    function render() {
+      var s = parseFloat(stake.value) || 0, total = 1, n = 0, chance = 1, allC = true;
+      legs.querySelectorAll(".calc-leg").forEach(function (r) {
+        var o = parseFloat(r.querySelector(".o").value), c = parseFloat(r.querySelector(".c").value);
+        if (o > 1) { total *= o; n++; } else { return; }
+        if (c > 0 && c < 100) { chance *= c / 100; } else { allC = false; }
+      });
+      if (n < 1) { out.innerHTML = "Enter at least one odds value above 1.00."; return; }
+      var ret = s * total;
+      out.innerHTML = '<div class="calc-row"><span>Total odds</span><b>' + total.toFixed(2) + '</b></div>' +
+        '<div class="calc-row"><span>Return</span><b>' + ret.toFixed(2) + '</b></div>' +
+        '<div class="calc-row"><span>Profit if it wins</span><b>' + (ret - s).toFixed(2) + '</b></div>' +
+        (allC ? '<div class="calc-row"><span>Combined win chance (your estimates)</span><b>' + (chance * 100).toFixed(1) + '%</b></div>' : '<p class="v-cap">Add each game win chance to see the combined chance.</p>');
+    }
+    for (var i = 0; i < 3; i++) legs.appendChild(leg());
+    document.getElementById("calc-add").addEventListener("click", function () { legs.appendChild(leg()); render(); });
+    legs.addEventListener("click", function (e) { if (e.target.classList.contains("rm") && legs.children.length > 1) { e.target.parentNode.remove(); render(); } });
+    document.addEventListener("input", render);
+    render();
+  })();
+  </script>
+  ${faqHtml(faq, "Accumulator calculator: frequently asked questions")}`;
+  return {
+    title: "Accumulator Calculator: Total Odds, Return & Profit | GoalDossier",
+    desc: "Free accumulator calculator. Enter the odds for each game to see total odds, return and profit. Optionally add win chances for a combined chance.",
+    path: "/accumulator-calculator", body, noindex: false,
+    ld: [crumbLd(ctx.origin, [["Home", "/"], ["Accumulator calculator", "/accumulator-calculator"]]), faqLd(faq)]
+  };
 }

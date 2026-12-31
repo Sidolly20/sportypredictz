@@ -295,6 +295,28 @@ app.get("/", route(async ({ ctx, board, live }) => { Object.assign(ctx, await ho
 
 app.get("/football-predictions-today", route(({ ctx, board }) => V.dayPage(ctx, { matches: board.matches, days: dayList(board), key: todayKey() }), { needsBoard: true }));
 app.get("/football-predictions-tomorrow", route(({ ctx, board }) => V.dayPage(ctx, { matches: board.matches, days: dayList(board), key: addDays(todayKey(), 1) }), { needsBoard: true }));
+app.get("/tonight-football-predictions", route(({ ctx, board }) => {
+  const hourOf = (ts) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).format(new Date(ts)));
+  const evening = board.matches.filter((m) => hourOf(m.ts) >= 17);
+  const page = V.dayPage(ctx, { matches: evening, days: dayList(board), key: todayKey() });
+  return { ...page, title: "Tonight's Football Predictions Today | GoalDossier", desc: `Tonight's football predictions: ${evening.length} matches kicking off from 17:00 West Africa Time, with odds, win chances and our picks.`, path: "/tonight-football-predictions", noindex: evening.length < 3 };
+}, { needsBoard: true }));
+app.get("/midnight-football-predictions", route(({ ctx, board }) => {
+  const hourOf = (ts) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).format(new Date(ts)));
+  const late = board.matches.filter((m) => hourOf(m.ts) >= 22 || hourOf(m.ts) <= 4);
+  const page = V.dayPage(ctx, { matches: late, days: dayList(board), key: todayKey() });
+  return { ...page, title: "Midnight Football Predictions: Late-Night Tips | GoalDossier", desc: `Midnight football predictions: ${late.length} matches kicking off between 22:00 and 04:59 West Africa Time, with odds and win chances.`, path: "/midnight-football-predictions", noindex: late.length < 3 };
+}, { needsBoard: true }));
+app.get("/3pm-kickoff-predictions", route(({ ctx, board }) => {
+  const hourOf = (ts) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).format(new Date(ts)));
+  const three = board.matches.filter((m) => hourOf(m.ts) === 15);
+  const page = V.dayPage(ctx, { matches: three, days: dayList(board), key: todayKey() });
+  return { ...page, title: "3pm Kick-Off Football Predictions Today | GoalDossier", desc: `3pm kick-off football predictions: ${three.length} matches starting at 15:00 West Africa Time, with odds and win chances.`, path: "/3pm-kickoff-predictions", noindex: three.length < 3 };
+}, { needsBoard: true }));
+app.get("/correct-score-predictions", route(({ ctx, board }) => V.correctScorePage(ctx, { matches: board.matches }), { needsBoard: true }));
+app.get("/draw-no-bet-predictions", route(({ ctx, board }) => V.drawNoBetPage(ctx, { matches: board.matches }), { needsBoard: true }));
+app.get("/accumulator-calculator", route(({ ctx }) => V.calculatorPage(ctx)));
+app.get("/glossary", route(({ ctx }) => V.glossaryPage(ctx)));
 app.get("/football-predictions/:date", route(({ req, ctx, board }) => {
   const key = req.params.date;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !dayList(board).includes(key)) return null;
@@ -1167,7 +1189,7 @@ app.get("/sitemap.xml", async (req, res) => {
   const board = await getBoard();
   const today = todayKey();
   const urls = [
-    ["/", 1.0], ["/build-slip", 0.9], ["/football-predictions-today", 0.9], ["/football-predictions-tomorrow", 0.9], ["/predictions", 0.8],
+    ["/", 1.0], ["/build-slip", 0.9], ["/football-predictions-today", 0.9], ["/football-predictions-tomorrow", 0.9], ["/tonight-football-predictions", 0.9], ["/midnight-football-predictions", 0.9], ["/3pm-kickoff-predictions", 0.9], ["/glossary", 0.6], ["/correct-score-predictions", 0.8], ["/draw-no-bet-predictions", 0.8], ["/accumulator-calculator", 0.8], ["/predictions", 0.8],
     ...CATEGORIES.filter((c) => c.kind === "acca" || c.kind === "acca-hub" || rankPicks(c.slug, board.matches.filter((m) => !m.res || m.res.state === "pre")).length >= 3).map((c) => [`/predictions/${c.slug}`, 0.8]),
     ["/predictions/weekend-match-predictions", 0.9],
     ["/leagues", 0.7], ["/results", 0.5], ["/results/archive", 0.5], ["/track-record", 0.6], ["/odds-converter", 0.6], ["/advertise", 0.3],
