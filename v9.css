@@ -1151,3 +1151,48 @@ html[data-theme=light] .v9-site .v-home { --acid: #4d6c71; }
 .v9-site .v-home a.v-more { color: var(--text-secondary) !important; border-color: var(--border-strong) !important; background: transparent !important; }
 .v9-site .v-home .v-rank i,
 .v9-site .v-home .v-rank b { color: var(--text-secondary) !important; }
+
+/* ===== Homepage: neutralise the second accent (bars, slider, View-all buttons, Sat highlight) ===== */
+.v9-site .v-home,
+html[data-theme=light] .v9-site .v-home,
+html[data-theme=dark] .v9-site .v-home {
+  --accent: #8fa3a7;
+}
+html[data-theme=light] .v9-site .v-home { --accent: #4d6c71; }
+.v9-site .v-home .gx-bar.gx-mine i { background: var(--text-primary) !important; }
+.v9-site .v-home .gx-more,
+.v9-site .v-home a.gx-more { border-color: var(--border-strong) !important; color: var(--text-secondary) !important; background: transparent !important; }
+.v9-site .v-home .v-navlg a { padding: 10px 8px; min-height: 40px; }
+
+/* ===== Homepage: explicit LIGHT theme (no pink, readable text) ===== */
+html[data-theme=light] body.v9-site { background: #e6f0f0; color: #072428; }
+html[data-theme=light] .v9-site .v-home {
+  --ink: #e6f0f0;
+  --panel: #fbfefe;
+  --surface-2: #fbfefe;
+  --surface-0: #fbfefe;
+  --bg-neutral: #dbe9e9;
+  --text-primary: #072428;
+  --text-secondary: #3d5a5f;
+  --text-muted: #5f7d82;
+  --border: #c6dbdc;
+  --border-strong: #8fb0b4;
+  --acid: #4d6c71;
+  --accent: #4d6c71;
+  --live: #855c00;
+  --win: #08704a;
+  --loss: #b32d14;
+  --text-success: #08704a;
+  --text-danger: #b32d14;
+  color: #072428;
+}
+html[data-theme=light] .v9-site .v-home .v-on,
+html[data-theme=light] .v9-site .v-home .v-tabs button.v-on,
+html[data-theme=light] .v9-site .v-home .v-row2 button.v-on,
+html[data-theme=light] .v9-site .v-home .v-days a.v-on {
+  background: #072428 !important; color: #fbfefe !important; border-color: #072428 !important;
+}
+html[data-theme=light] .v9-site .v-home .v-ticket { background: #fbfefe !important; color: #072428 !important; border-left-color: #072428 !important; }
+html[data-theme=light] .v9-site .v-home .v-m { border-bottom-color: #c6dbdc !important; }
+html[data-theme=light] .v9-site .v-home .v-navlg a,
+html[data-theme=light] .v9-site .v-home .gx-more { color: #072428 !important; border-color: #8fb0b4 !important; }
