@@ -786,7 +786,7 @@ function slipsTeaser(upcoming) {
 function v9Row(m) {
   const r = resOf(m), tp = topPick(m);
   const fin = Number.isFinite(r.h) && Number.isFinite(r.a);
-  const sc = fin ? `<b class="sc">${r.h}</b> - <b class="sc">${r.a}</b>` : "v";
+  const sc = fin ? `<b class="sc">${r.h}</b> - <b class="sc">${r.a}</b>` : (r.state === "pre" ? "v" : "–");
   const st = r.state === "ft" ? "FT" : r.state === "pre" ? "" : esc(r.label || "Live");
   const ps = tp ? pickState(m, tp.k) : null;
   const pl = ps ? `<span class="pst ${ps}">${PICK_TXT[ps]}</span>` : "";
@@ -795,7 +795,7 @@ function v9Row(m) {
   for (const x of Object.values(marketsOf(m)).flat()) if (["1", "X", "2", "O1.5", "O2.5", "O3.5"].includes(x.k)) od[x.k] = [Number(x.odd) > 1 ? fmtOdd(x.odd) : "–", Number(x.pct) > 0 ? Math.round(x.pct) : null];
   return `<article class="v-m" data-x="${esc(JSON.stringify(od))}" ${rowAttrs(m, tp ? tp.k : "")} data-ts="${m.ts}" data-lg="${esc(m.league.name)}" data-name="${esc(`${m.home.name} ${m.away.name} ${m.league.name}`.toLowerCase())}">
     <div class="v-cl">${esc(m.league.name)}</div>
-    <a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${crest(m.home)}${esc(m.home.name)}</span><span class="v-sc">${sc}</span><span class="v-tm">${crest(m.away)}${esc(m.away.name)}</span></a>
+    <a class="v-line" href="${matchPath(m)}"><span class="v-tm v-h">${esc(m.home.name)}${crest(m.home)}</span><span class="v-sc">${sc}</span><span class="v-tm">${crest(m.away)}${esc(m.away.name)}</span></a>
     <div class="v-foot">${timeEl(m)}${st ? `<span class="w-top">${st}</span>` : ""}${pl}${m.ht && r.state === "ft" ? `<span class="w-top">HT ${m.ht.h}-${m.ht.a}</span>` : ""}<span class="v-p">${tp ? esc(tp.label) : "No clear pick"}${odd}</span>${tp ? `<b class="gd-pc" title="Our chance">${Math.round(tp.pct)}%</b>` : ""}<button type="button" class="v-fb">Stats ▾</button>${starBtn(m)}</div>
   </article>`;
 }
