@@ -1371,3 +1371,67 @@ html[data-theme=light] .v9-site .pickcard {
 
 /* ===== Odds boxes: smaller, in line with the other row items ===== */
 .v9-site .v-home .v-m .v-od { width:74px !important; font-size:12px !important; padding:1px 4px !important; }
+
+/* ===== Predictions-today page: match cards use the same flat row design as the homepage ===== */
+.v9-site article.fx {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 0.5px solid var(--line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 10px 0 !important;
+  margin: 0 !important;
+}
+.v9-site .fx-top { font-size: 12px; color: var(--mute); gap: 8px; }
+.v9-site .fx-teams { font-size: 14px; color: var(--text); }
+.v9-site .fx-rule { margin: 6px 0 4px; }
+.v9-site .fx-draw { font-size: 12px; color: var(--mute); }
+.v9-site .fx-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.v9-site .fx-pick { flex: 1 1 180px; min-width: 0; }
+.v9-site .fx-pick b { font-size: 14px; color: var(--text); font-weight: 500; }
+.v9-site .fx-pick i { font-size: 12px; color: var(--mute); font-style: normal; }
+.v9-site .fx-k { font-size: 11px; color: var(--mute); text-transform: none; letter-spacing: 0; }
+.v9-site article.fx .v-od, .v9-site article.fx button.v-od { width: 74px !important; font-size: 12px !important; padding: 1px 4px !important; border: 0.5px solid var(--border-strong) !important; background: transparent !important; color: var(--text) !important; border-radius: 6px !important; }
+.v9-site article.fx .more { border: 0.5px solid var(--border-strong) !important; background: transparent !important; color: var(--text) !important; font-size: 12px !important; padding: 3px 8px !important; border-radius: 6px !important; }
+.v9-site .mks { border-top: 0.5px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.v9-site .mks-go { font-size: 12px; color: var(--accent); }
+
+/* ===== Odds buttons on the homepage rows: fixed small box, never overlapping the pick text ===== */
+.v9-site .v-home .v-m .v-p { grid-template-columns: minmax(0,1fr) 72px !important; column-gap: 6px !important; }
+.v9-site .v-home .v-m .v-p > * { min-width: 0; }
+.v9-site .v-home .v-m button.odd,
+.v9-site .v-home .v-m .v-p button {
+  width: 72px !important; min-width: 72px !important; max-width: 72px !important;
+  height: 26px !important; padding: 0 4px !important; margin: 0 !important;
+  font-size: 12px !important; line-height: 26px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; overflow: hidden !important; white-space: nowrap !important;
+  justify-self: end !important; border-radius: 6px !important;
+}
+.v9-site .v-home .v-m button.odd b, .v9-site .v-home .v-m button.odd span { font-size: 12px !important; }
+.v9-site .v-home .v-m .v-p { white-space: normal !important; }
+
+/* ===== Every odds button on the homepage (today, tomorrow, any list): same fixed small box ===== */
+.v9-site .v-home button.odd {
+  width: 72px !important; min-width: 72px !important; max-width: 72px !important;
+  height: 26px !important; padding: 0 4px !important; margin: 0 !important;
+  font-size: 12px !important; line-height: 26px !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; overflow: hidden !important; white-space: nowrap !important;
+  border-radius: 6px !important;
+}
+.v9-site .v-home button.odd b, .v9-site .v-home button.odd span, .v9-site .v-home button.odd i { font-size: 12px !important; }
+
+/* ===== Odds box: same size as the Stats button ===== */
+.v9-site .v-home button.odd {
+  width: 57px !important; min-width: 57px !important; max-width: 57px !important;
+  height: 24px !important; line-height: 22px !important; font-size: 11px !important;
+}
+.v9-site .v-home button.odd b, .v9-site .v-home button.odd span, .v9-site .v-home button.odd i { font-size: 11px !important; }
+
+/* Same size as the Stats button, using the most specific selector used by the match rows */
+.v9-site .v-home .v-m button.odd,
+.v9-site .v-home .v-m .v-p button {
+  width: 57px !important; min-width: 57px !important; max-width: 57px !important;
+  height: 24px !important; line-height: 22px !important; font-size: 11px !important;
+}
