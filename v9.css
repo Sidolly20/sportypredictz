@@ -1343,3 +1343,31 @@ html[data-theme=light] body.v9-site, body.v9-site { background: var(--ink); colo
 
 /* Numbered slip circles: outline only; the total row is not a circle */
 .v9-site .v-home .v-leg i { border:0.5px solid var(--line2) !important; background:transparent !important; color:var(--text) !important; border-radius:50% !important; }
+
+/* ===== By-league rows: odds sit in one straight column ===== */
+.v9-site .v-home .v-m .v-p { display:grid !important; grid-template-columns:minmax(0,1fr) 88px; align-items:center; column-gap:8px; }
+.v9-site .v-home .v-m .v-od { width:88px; justify-self:end; text-align:center; box-sizing:border-box; }
+
+/* ===== Match page pick card: same quiet card as the homepage (no bright teal block) ===== */
+.v9-site .pickcard,
+html[data-theme=light] .v9-site .pickcard {
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  border: 0.5px solid var(--line) !important;
+  border-left: 3px solid var(--text) !important;
+}
+.v9-site .pickcard * { color: inherit; }
+.v9-site .pickcard .odds, .v9-site .pickcard small { color: var(--mute) !important; }
+
+/* ===== Homepage intro: short, same font and size as the prediction cards ===== */
+.v9-site .gd-intro {
+  font-family: 'Saira Semi Condensed', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--dim);
+  margin: 6px 0 10px;
+}
+
+/* ===== Odds boxes: smaller, in line with the other row items ===== */
+.v9-site .v-home .v-m .v-od { width:74px !important; font-size:12px !important; padding:1px 4px !important; }

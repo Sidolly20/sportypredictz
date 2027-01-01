@@ -1,6 +1,6 @@
 // intros.js - the opening words for each page, in our own voice. Edit the text here.
 const PAGE = {
-  "/": "We pick today’s games one by one and put our call beside the price. Start with the pick of the day, then tap Stats on any match to see how both sides have been playing.",
+  "/": "Today’s picks, one match at a time. Tap Stats for form.",
   "/football-predictions-today": "This is our card for today, in kick-off order. We say what we fancy in each game and how strongly, so you can skip the ones that look too close.",
   "/football-predictions-tomorrow": "Tomorrow’s games are up early, so take your time. We will keep an eye on the prices, and a pick can look different by kick-off.",
   "/predictions/weekend-match-predictions": "Saturday and Sunday bring the long list. We have set out our weekend calls here so you can compare leagues before choosing where to look.",

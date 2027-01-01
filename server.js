@@ -305,9 +305,13 @@ app.get("/tonight-football-predictions", route(({ ctx, board }) => {
 }, { needsBoard: true }));
 app.get("/midnight-football-predictions", route(({ ctx, board }) => {
   const hourOf = (ts) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).format(new Date(ts)));
-  const late = board.matches.filter((m) => hourOf(m.ts) >= 22 || hourOf(m.ts) <= 4);
-  const page = V.dayPage(ctx, { matches: late, days: dayList(board), key: todayKey() });
-  return { ...page, title: "Midnight Football Predictions: Late-Night Tips | GoalDossier", desc: `Midnight football predictions: ${late.length} matches kicking off between 22:00 and 04:59 West Africa Time, with odds and win chances.`, path: "/midnight-football-predictions", noindex: late.length < 3 };
+  const inWindow = (m) => hourOf(m.ts) <= 4;
+  const lateAll = board.matches.filter(inWindow).sort((a, b) => a.ts - b.ts);
+  const lateToday = lateAll.filter((m) => dayKey(m.ts) === todayKey());
+  const late = lateToday.length ? lateToday : lateAll;
+  const key = lateToday.length || !lateAll.length ? todayKey() : dayKey(lateAll[0].ts);
+  const page = V.dayPage(ctx, { matches: late, days: dayList(board), key });
+  return { ...page, title: "Midnight Football Predictions: Late-Night Tips | GoalDossier", desc: `Midnight football predictions: matches kicking off between 00:00 and 04:59 West Africa Time. ${lateToday.length ? `${lateToday.length} today.` : "None today, so the next ones are shown."}`, path: "/midnight-football-predictions", noindex: late.length < 3 };
 }, { needsBoard: true }));
 app.get("/early-kick-offs", route(({ ctx, board }) => {
   const minuteOfDay = (ts) => { const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).formatToParts(new Date(ts)); const h = Number(parts.find((p) => p.type === "hour").value), mi = Number(parts.find((p) => p.type === "minute").value); return h * 60 + mi; };
